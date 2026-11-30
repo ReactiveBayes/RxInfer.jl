@@ -408,7 +408,7 @@ function inference_process_error(
         # bad examples or failing tests that print this error
         # The tests that fail intentionally must use the `disable_inference_error_hint` option set to true
         if get(ENV, "THROW_ON_INFERENCE_ERROR_HINT", "false") === "true"
-            error("Inference error hint has been displayed.")
+            Base.error("Inference error hint has been displayed.")
         end
     end
     if rethrow

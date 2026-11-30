@@ -143,6 +143,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   checkout: they say how to test against one, and give `test_args` examples that match the test
   files.
 
+### Fixed
+- With `THROW_ON_INFERENCE_ERROR_HINT=true`, as on CI, a displayed inference error hint raises
+  "Inference error hint has been displayed." rather than a `MethodError`: the call reached the
+  caught exception, which shadowed `error` inside `inference_process_error`.
+
 ## [6.1.3] - 2026-11-04
 
 ### Fixed

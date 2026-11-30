@@ -121,7 +121,9 @@ end
 
     # Without a backend the average energy is missing; with one, the free energy is
     # -log ∫ N(a; 0, 1) Toy(a)(y) da = -log N(y; 0, 2) - log √(2π).
-    @test_throws ReactiveMP.RuleNotFoundError infer(model = toy(), data = (y = 0.8,), free_energy = true, options = (rulefallback = NodeFunctionRuleFallback(),))
+    @test_throws ReactiveMP.RuleNotFoundError infer(
+        model = toy(), data = (y = 0.8,), free_energy = true, options = (rulefallback = NodeFunctionRuleFallback(),), disable_inference_error_hint = true
+    )
     result = infer(
         model = toy(), data = (y = 0.8,), free_energy = true, iterations = 3,
         options = (rulefallback = NodeFunctionRuleFallback(), context = (expectation = ThreePoints(),)),
@@ -148,7 +150,7 @@ end
     # its form; a Delta node with no method is otherwise an error. Only x is asked for: towards z
     # the fallback plugs in a point mass, and BayesBase has no product of a point mass with the
     # message from y.
-    @test_throws ReactiveMP.RuleNotFoundError infer(model = warped(), data = (y = y,), returnvars = (x = KeepLast(),))
+    @test_throws ReactiveMP.RuleNotFoundError infer(model = warped(), data = (y = y,), returnvars = (x = KeepLast(),), disable_inference_error_hint = true)
     result = infer(
         model = warped(), data = (y = y,), returnvars = (x = KeepLast(),),
         options = (rulefallback = NodeFunctionRuleFallback(), default_form_constraint = ProjectedTo(NormalMeanVariance)),
