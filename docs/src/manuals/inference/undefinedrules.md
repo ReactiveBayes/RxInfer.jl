@@ -386,7 +386,7 @@ Gaussian inputs, or a closed-form message of another family. A target in a Gauss
 computed with 16 Gauss–Hermite points per dimension, and a target in another family with 128
 Gauss–Legendre points in the unconstrained coordinate of its domain.
 
-With [ClosedFormExpectations](https://github.com/biaslab/ClosedFormExpectations.jl) loaded
+With [ClosedFormExpectations](https://github.com/ReactiveBayes/ClosedFormExpectations.jl) loaded
 (`using ClosedFormExpectations`), a target is computed in closed form, without quadrature,
 wherever that package has a closed form for the message and the variable's family. This covers
 several of the messages above whose log-density is that of a distribution: the message of a
