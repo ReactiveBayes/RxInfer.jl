@@ -36,7 +36,7 @@ makedocs(;
     warnonly=draft,
     # External links are checked too; these publishers answer scripted requests with 403.
     linkcheck=!draft,
-    linkcheck_ignore=[r"doi\.org/", r"mdpi\.com/", r"dl\.acm\.org/", r"ieeexplore\.ieee\.org/"],
+    linkcheck_ignore=[r"doi\.org/", r"mdpi\.com/", r"dl\.acm\.org/", r"ieeexplore\.ieee\.org/", r"linkedin\.com/"],
     modules=[RxInfer],
     authors="Bagaev Dmitry <d.v.bagaev@tue.nl> and contributors",
     sitename="RxInfer.jl",
