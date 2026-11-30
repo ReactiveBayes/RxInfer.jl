@@ -34,7 +34,8 @@ draft = get(ENV, "DOCS_DRAFT", "false") == "true"
 makedocs(;
     draft=draft,
     warnonly=draft,
-    # External links are checked too; these publishers answer scripted requests with 403.
+    # External links are checked too; these publishers answer scripted requests with 403, and
+    # LinkedIn with 429.
     linkcheck=!draft,
     linkcheck_ignore=[r"doi\.org/", r"mdpi\.com/", r"dl\.acm\.org/", r"ieeexplore\.ieee\.org/", r"linkedin\.com/"],
     modules=[RxInfer],
