@@ -8,6 +8,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [6.2.1] - Unreleased fork
+
+### Added
+- Optional `LogDensityProblems` extension with `logdensity_model`: prepare an
+  exact joint density from scalar continuous model graphs, with explicit latent
+  ordering, identity/exponential transforms and their Jacobians, and compiled
+  deterministic evaluation. Includes both PosteriorDB eight-schools models.
+
 ## [6.2.0] - 2026-12-01
 
 ### Added

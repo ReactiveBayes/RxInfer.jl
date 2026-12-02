@@ -1,6 +1,6 @@
 name = "RxInfer"
 uuid = "86711068-29c9-4ff7-b620-ae75d7495b3d"
-version = "6.2.0"
+version = "6.2.1"
 authors = ["Bagaev Dmitry <d.v.bagaev@tue.nl> and contributors"]
 
 [deps]
@@ -42,6 +42,7 @@ TupleTools = "9d95972d-f1c8-5527-a6e0-b4b365fa01f6"
 UUIDs = "cf7118a7-6976-5b1a-9a39-7adc72f591a4"
 
 [weakdeps]
+LogDensityProblems = "6fdf6af0-433a-55f7-b3ed-c6c6e0b8df7c"
 ExponentialFamilyProjection = "17f509fa-9a96-44ba-99b2-1c5f01f0931b"
 Optim = "429524aa-4258-5aef-a3af-852621145aeb"
 PrettyTables = "08abe8d2-0d0c-5749-adfa-8a2ac140af0d"
@@ -49,6 +50,7 @@ Reactant = "3c362404-f566-11ee-1572-e11a4b42c853"
 TensorBoardLogger = "899adc3e-224a-11e9-021f-63837185c80f"
 
 [extensions]
+LogDensityProblemsExt = "LogDensityProblems"
 OptimExt = "Optim"
 PrettyTablesExt = "PrettyTables"
 ProjectionExt = "ExponentialFamilyProjection"
@@ -56,6 +58,9 @@ ReactantExt = "Reactant"
 TensorBoardLoggerExt = "TensorBoardLogger"
 
 [compat]
+Enzyme = "0.13"
+LogDensityProblems = "2"
+LogDensityProblemsAD = "1"
 AutoregressiveMessagePassingRules = "1"
 BIFMMessagePassingRules = "1"
 ContinuousTransitionMessagePassingRules = "1"
@@ -106,6 +111,9 @@ UUIDs = "1.10"
 julia = "1.10"
 
 [extras]
+Enzyme = "7da242da-08ed-463a-9acd-ee780be4f1d9"
+LogDensityProblems = "6fdf6af0-433a-55f7-b3ed-c6c6e0b8df7c"
+LogDensityProblemsAD = "996a588d-648d-4e1f-a8f0-a84b347e47b1"
 Aqua = "4c88cf16-eb10-579e-8560-4a9242c79595"
 BenchmarkTools = "6e4b80f9-dd63-53aa-95a3-0cdb28fa8baf"
 BIFMMessagePassingRules = "3092217e-9fde-41d8-8729-057ea730fd7c"
@@ -134,4 +142,4 @@ TestItemRunner = "f8b46487-2199-4994-9208-9a1283c18c0a"
 TOML = "fa267f1f-6049-4f14-aa54-33bafae1ed76"
 
 [targets]
-test = ["Optim", "BIFMMessagePassingRules", "ContinuousTransitionMessagePassingRules", "FlowMessagePassingRules", "PolyaMessagePassingRules", "Test", "Pkg", "Logging", "InteractiveUtils", "TOML", "Dates", "Distributed", "Documenter", "ExponentialFamilyProjection", "Plots", "BenchmarkTools", "PkgBenchmark", "Aqua", "StableRNGs", "StatsFuns", "Optimisers", "TestItemRunner", "TensorBoardLogger", "OffsetArrays", "PrettyTables", "SpecialFunctions"]
+test = ["LogDensityProblems", "LogDensityProblemsAD", "Enzyme", "Optim", "BIFMMessagePassingRules", "ContinuousTransitionMessagePassingRules", "FlowMessagePassingRules", "PolyaMessagePassingRules", "Test", "Pkg", "Logging", "InteractiveUtils", "TOML", "Dates", "Distributed", "Documenter", "ExponentialFamilyProjection", "Plots", "BenchmarkTools", "PkgBenchmark", "Aqua", "StableRNGs", "StatsFuns", "Optimisers", "TestItemRunner", "TensorBoardLogger", "OffsetArrays", "PrettyTables", "SpecialFunctions"]

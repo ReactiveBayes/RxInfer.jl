@@ -41,6 +41,7 @@ include("score/diagnostics.jl")
 
 include("model/model.jl")
 include("model/graphppl.jl")
+include("model/logdensity.jl")
 include("model/plugins/reactivemp_inference.jl")
 include("model/plugins/reactivemp_free_energy.jl")
 include("model/plugins/reactivemp_force_marginal_computation_plugin.jl")
