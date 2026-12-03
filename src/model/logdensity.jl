@@ -3,7 +3,7 @@ export logdensity_model
 """
     logdensity_model(generator; data = (;), parameters, transforms = (;))
 
-Prepare the exact joint log density of a scalar, continuous RxInfer model for
+Prepare the exact joint log density of an RxInfer model with scalar continuous latents for
 `LogDensityProblems.jl`. Load `LogDensityProblems` to enable this optional backend.
 
 `parameters` is a tuple of top-level variable names in the desired vector order.
@@ -18,8 +18,11 @@ or `logpdf` for ordinary distribution constructors. Deterministic functions are
 evaluated in dependency order, once per call, without adding Dirac density terms.
 The prepared model owns a snapshot of its data. Rebuild it to change the data.
 
-This initial backend supports scalar continuous univariate distribution factors
-and scalar deterministic outputs. It does not marginalize discrete variables,
+This backend supports univariate distribution factors, including discrete
+observations, native `Uninformative()` factors, and scalar deterministic outputs.
+An uninformative factor adds no prior term. Its parameter still contributes the
+Jacobian of any declared transform. Discrete latent variables are rejected.
+It does not marginalize discrete variables,
 export vector-valued nodes, handle deterministic observations, or transform
 simplexes, bounded intervals, or covariance matrices. It evaluates a joint density;
 it does not run RxInfer message passing or evaluate variational free energy.

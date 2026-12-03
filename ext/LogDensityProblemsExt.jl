@@ -174,9 +174,20 @@ function prepare(model, data, parameters, transforms)
             args = positional_inputs(inputs[2:end])
             producers[out] = (deepcopy(f), args)
         else
-            (f isa Type && f <: ContinuousUnivariateDistribution) ||
-                f isa ContinuousUnivariateDistribution ||
-                throw(ArgumentError("only continuous univariate distribution factors are supported: $f"))
+            if f === Uninformative || f isa Uninformative
+                # RxInfer's native flat factor is the multiplicative identity.
+                # It contributes zero to the target, but its free variable still
+                # has to be declared below and keeps its coordinate Jacobian.
+                length(inputs) == 1 || throw(ArgumentError("unexpected inputs for Uninformative"))
+                return
+            end
+            (f isa Type && f <: UnivariateDistribution) || f isa UnivariateDistribution ||
+                throw(ArgumentError("only univariate distribution factors are supported: $f"))
+            if (f isa Type && f <: DiscreteUnivariateDistribution) || f isa DiscreteUnivariateDistribution
+                # A continuous LDP may have discrete observations. It must not
+                # turn a discrete latent variable into a differentiable real.
+                haskey(refs, out) || throw(ArgumentError("discrete factor $f requires an observed output"))
+            end
             if applicable(MessagePassingRulesBase.nodefunction, f)
                 fn = KeywordFactor{Tuple(names), typeof(MessagePassingRulesBase.nodefunction(f))}(MessagePassingRulesBase.nodefunction(f))
                 push!(factors, (fn, Tuple(inputs)))

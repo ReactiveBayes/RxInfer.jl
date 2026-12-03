@@ -52,16 +52,23 @@ computed, not sampled. Conditioned inputs are snapshotted at preparation, so
 changing data requires preparing another problem. Density evaluation has no
 shared mutable workspace and does not modify the parameter vector.
 
-The initial scope is scalar continuous univariate factors and scalar deterministic
-functions. Discrete and vector-valued factors, deterministic observations, latent
-topology changes, other constraints, and generic PosteriorDB loading are outside
-this adapter. Graph topology is specialized at preparation, so larger graphs can
+The backend supports scalar continuous latent variables, univariate factors,
+discrete observations such as Bernoulli and Poisson likelihoods, and scalar
+deterministic functions. Native `x ~ Uninformative()` represents a flat factor:
+it contributes no prior term, while the declared coordinate transform still adds
+its Jacobian. Discrete latent variables are rejected rather than relaxed to reals
+or silently marginalized.
+
+Vector-valued factors, deterministic observations, latent topology changes, other
+constraints, and generic PosteriorDB loading are outside this adapter.
+Graph topology is specialized at preparation, so larger graphs can
 increase compilation costs; this is a small-model pilot, not a coverage claim.
 
 Run the focused checks and timing script:
 
 ```sh
 julia --project=examples/logdensity test/logdensity_tests.jl
+julia --project=examples/logdensity test/logdensity_factor_tests.jl
 julia --project=examples/logdensity examples/logdensity/benchmark.jl
 ```
 

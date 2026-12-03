@@ -8,6 +8,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [6.2.2] - Unreleased fork
+
+### Added
+- The exact-density backend accepts observed discrete univariate factors and
+  native `Uninformative()` factors. Discrete latent variables remain unsupported;
+  an uninformative factor adds no prior term, while declared parameter transforms
+  still contribute their Jacobians.
+
 ## [6.2.1] - Unreleased fork
 
 ### Added
