@@ -55,11 +55,12 @@ end
 An additional pipeline stage for the `@model` macro from `GraphPPL`. 
 This pipeline converts simple multi-argument operators to their corresponding bracketed expression. 
 E.g. the expression `x ~ x1 + x2 + x3 + x4` becomes `x ~ ((x1 + x2) + x3) + x4`.
-The operators to compose are `+` and `*`.
+The operators to compose are `+` and `*`, in both `~` and `:=` statements.
 """
 function compose_simple_operators_with_brackets(e::Expr)
     operators_to_compose = (:+, :*)
-    if @capture(e, lhs_ ~ rhs_)
+    is_deterministic = @capture(e, lhs_ := rhs_)
+    if is_deterministic || @capture(e, lhs_ ~ rhs_)
         newrhs = MacroTools.postwalk(rhs) do subexpr
             for operator in operators_to_compose
                 if @capture(subexpr, $(operator)(args__))
@@ -68,7 +69,7 @@ function compose_simple_operators_with_brackets(e::Expr)
             end
             return subexpr
         end
-        return :($lhs ~ $newrhs)
+        return is_deterministic ? :($lhs := $newrhs) : :($lhs ~ $newrhs)
     end
     return e
 end

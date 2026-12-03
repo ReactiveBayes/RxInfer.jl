@@ -31,6 +31,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and the library binomial coefficient, including zero-trial and endpoint
   counts, without rounding active logits to probabilities.
 
+### Fixed
+- Chained addition and multiplication in deterministic `:=` model statements
+  now use the same binary-node rewrite as `~` statements. Expressions such as
+  `eta[i] := beta * x1[i] * x2[i]` no longer fail with an input-interface count
+  error during graph construction.
+
 ## [6.2.5] - Unreleased fork
 
 ### Fixed
