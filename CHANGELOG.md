@@ -10,6 +10,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [6.2.6] - Unreleased fork
 
+### Fixed
+- The normal package test runner now includes the batched log-density, native
+  factor, and coordinate-transform regression suites.
+- Load the direct TransformVariables dependency with RxInfer, so package hygiene
+  checks succeed before the optional LogDensityProblems extension is activated.
+
 ### Added
 - `BinomialLogit(n, logitp)` supports observed binomial counts on the logit
   scale in native models. Its log density reuses stable Bernoulli-logit scores

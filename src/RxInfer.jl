@@ -1,6 +1,7 @@
 module RxInfer
 
 using Reexport
+import TransformVariables
 
 # The engine, the rule system a model's nodes are declared with, the node packages RxInfer
 # loads by default (the standard nodes with Probit, the Delta node, which `:=` with any function
