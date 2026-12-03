@@ -65,6 +65,38 @@ it contributes no prior term, while the declared coordinate transform still adds
 its Jacobian. Discrete latent variables are rejected rather than relaxed to reals
 or silently marginalized.
 
+For binomial counts, use the native `BinomialLogit(n, logitp)` distribution:
+
+```julia
+using RxInfer, LogDensityProblems, LogDensityProblemsAD, Enzyme
+
+@model function binomial_regression(y, n, x)
+    beta ~ Normal(mean = 0.0, var = 9.0)
+    for i in eachindex(y)
+        y[i] ~ BinomialLogit(n[i], beta * x[i])
+    end
+end
+
+problem = logdensity_model(
+    binomial_regression(n = [0, 10, 10], x = [1.0, -0.5, 1.0]);
+    data = (y = [0, 3, 10],), parameters = (:beta,))
+LogDensityProblems.logdensity(problem, [0.2])
+gradient_problem = ADgradient(:Enzyme, problem; mode = Enzyme.Reverse)
+LogDensityProblems.logdensity_and_gradient(gradient_problem, [0.2])
+```
+
+`n` is a nonnegative integer trial count, and `logitp` is the success log odds.
+The log density uses stable Bernoulli-logit scores and a library binomial
+coefficient. Active logits are not converted to probabilities, so logits such as
+`-1000.0` and `1000.0` retain their tail scores. Zero trials require a zero
+observed count; counts outside `0:n` have log density `-Inf`.
+
+`BinomialLogit` is available with `using RxInfer`; preparing the joint density
+requires the optional `LogDensityProblems` extension. This example supplies a
+target and gradient for an external MCMC algorithm. It does not run a sampler
+or message passing, and this distribution adds no message-passing rules.
+Its observed-count support does not enable discrete latent sampling.
+
 Vector-valued factors, deterministic observations, latent topology changes, other
 constraints, and generic PosteriorDB loading are outside this adapter.
 
@@ -83,12 +115,25 @@ costs. Compact evaluation allocates per-call workspaces, allowing concurrent cal
 without shared mutable state. Compilation and workspace size depend on the graph's
 operation structure as well as its number of parameters.
 
-Run the focused checks and timing script:
+The new binomial-logit checks are a normal TestItemRunner item. From the repository
+root, run them through the package's usual test target:
+
+```sh
+make test test_args="ext:LogDensityProblemsExt:binomial_logit_tests"
+```
+
+The item checks the distribution and native small/batched graphs against
+independent density and gradient formulas, including extreme logits, zero trials,
+endpoint counts, data ownership and discrete-latent rejection.
+
+The example environment also supports running the focused scripts directly:
 
 ```sh
 julia --project=examples/logdensity test/logdensity_tests.jl
 julia --project=examples/logdensity test/logdensity_factor_tests.jl
 julia --project=examples/logdensity test/logdensity_batch_tests.jl
+julia --project=examples/logdensity test/logdensity_transform_tests.jl
+julia --project=examples/logdensity test/logdensity_binomial_logit_tests.jl
 julia --project=examples/logdensity examples/logdensity/benchmark.jl
 ```
 
