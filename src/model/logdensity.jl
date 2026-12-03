@@ -17,6 +17,11 @@ The graph is prepared once. Stochastic factors use their declared `nodefunction`
 or `logpdf` for ordinary distribution constructors. Deterministic functions are
 evaluated in dependency order, once per call, without adding Dirac density terms.
 The prepared model owns a snapshot of its data. Rebuild it to change the data.
+Repeated scalar arithmetic and factors can use compact loops, with shared
+arithmetic evaluated once. Native factor arithmetic is traced during preparation
+where supported; other factors retain their original calls. Small graphs and
+graphs with custom deterministic functions retain a typed straight-line evaluator.
+Evaluation owns its workspace and does not modify the parameter vector.
 
 This backend supports univariate distribution factors, including discrete
 observations, native `Uninformative()` factors, and scalar deterministic outputs.

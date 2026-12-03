@@ -8,6 +8,15 @@ import RxInfer: GraphPPL, MessagePassingRulesBase, logdensity_model
 struct ParameterRef{I} end
 struct ConstantRef{I} end
 struct ResultRef{I} end
+struct RuntimeParameterRef
+    index::Int
+end
+struct RuntimeConstantRef
+    index::Int
+end
+struct RuntimeResultRef
+    index::Int
+end
 
 struct Operation{F, A}
     f::F
@@ -28,6 +37,8 @@ struct FixedDistributionFactor{D}
     distribution::D
 end
 @inline (f::FixedDistributionFactor)(out) = logpdf(f.distribution, out)
+
+include("logdensity_trace.jl")
 
 struct GraphLogDensity{T, C, O, S}
     transforms::T
@@ -75,6 +86,237 @@ reference_expr(::Type{T}) where {T <: Tuple} = Expr(:tuple, map(reference_expr, 
     end
     push!(body.args, :(return lp))
     return body
+end
+
+# Repeated scalar graph nodes share compact kernels. Indices and numerical
+# constants are data, so adding observations does not grow the kernel's type
+# or generated code. A batch contains only independent nodes at one DAG depth.
+struct ParameterColumn
+    indices::Vector{Int}
+end
+struct ResultColumn
+    indices::Vector{Int}
+end
+struct ConstantColumn{T}
+    values::Vector{T}
+end
+struct SharedColumn{C}
+    column::C
+end
+struct ScalarArgument{T}
+    value::T
+end
+struct FusedExpression{F, A}
+    f::F
+    args::A
+end
+struct CallColumn{F, A}
+    functions::Vector{F}
+    arguments::A
+end
+struct OperationBatch{F, A}
+    functions::Vector{F}
+    arguments::A
+    outputs::Vector{Int}
+end
+struct ScoreBatch{F, A}
+    functions::Vector{F}
+    arguments::A
+end
+struct BatchedGraphLogDensity{C, B}
+    exponential::Vector{Bool}
+    batches::B
+    nresults::Int
+end
+
+LogDensityProblems.dimension(p::BatchedGraphLogDensity) = length(p.exponential)
+LogDensityProblems.capabilities(::Type{<:BatchedGraphLogDensity}) = LogDensityProblems.LogDensityOrder{0}()
+
+@inline column_value(c::ParameterColumn, i, parameters, results) = @inbounds parameters[c.indices[i]]
+@inline column_value(c::ResultColumn, i, parameters, results) = @inbounds results[c.indices[i]]
+@inline column_value(c::ConstantColumn, i, parameters, results) = @inbounds c.values[i]
+@inline column_value(c::SharedColumn, i, parameters, results) = column_value(c.column, 1, parameters, results)
+@inline column_value(c::ScalarArgument, i, parameters, results) = c.value
+@inline function column_value(c::CallColumn, i, parameters, results)
+    value = (@inbounds c.functions[i])(map(a -> column_value(a, i, parameters, results), c.arguments)...)
+    value isa Real || throw(ArgumentError("only scalar real node outputs are supported"))
+    return value
+end
+@inline column_value(c::Tuple, i, parameters, results) = map(x -> column_value(x, i, parameters, results), c)
+@inline batch_argument(c, parameters, results) = c
+@inline batch_argument(c::SharedColumn, parameters, results) = ScalarArgument(column_value(c, 1, parameters, results))
+@inline batch_argument(c::Tuple, parameters, results) = map(x -> batch_argument(x, parameters, results), c)
+@inline batch_argument(c::CallColumn, parameters, results) =
+    CallColumn(c.functions, map(x -> batch_argument(x, parameters, results), c.arguments))
+
+function evaluate_batch!(results, parameters, batch::OperationBatch)
+    arguments = map(c -> batch_argument(c, parameters, results), batch.arguments)
+    @inbounds for i in eachindex(batch.outputs)
+        args = map(c -> column_value(c, i, parameters, results), arguments)
+        value = batch.functions[i](args...)
+        value isa Real || throw(ArgumentError("only scalar real node outputs are supported"))
+        results[batch.outputs[i]] = value
+    end
+    return zero(eltype(results))
+end
+
+function evaluate_batch!(results, parameters, batch::ScoreBatch)
+    arguments = map(c -> batch_argument(c, parameters, results), batch.arguments)
+    lp = zero(eltype(results))
+    @inbounds @simd for i in eachindex(batch.functions)
+        args = map(c -> column_value(c, i, parameters, results), arguments)
+        value = batch.functions[i](args...)
+        value isa Real || throw(ArgumentError("only scalar real node outputs are supported"))
+        lp += value
+    end
+    return lp
+end
+@inline evaluate_batches!(results, parameters, ::Tuple{}) = zero(eltype(results))
+@inline evaluate_batches!(results, parameters, batches::Tuple) =
+    evaluate_batch!(results, parameters, first(batches)) + evaluate_batches!(results, parameters, Base.tail(batches))
+
+function LogDensityProblems.logdensity(problem::BatchedGraphLogDensity{C}, x::AbstractVector{<:Real}) where {C}
+    Base.require_one_based_indexing(x)
+    n = length(problem.exponential)
+    length(x) == n || throw(DimensionMismatch("expected $n parameters"))
+    R = promote_type(float(eltype(x)), C)
+    parameters = Vector{R}(undef, n)
+    results = Vector{R}(undef, problem.nresults)
+    lp = zero(R)
+    @inbounds for i in eachindex(x)
+        if problem.exponential[i]
+            value = exp(x[i])
+            isfinite(value) && value > 0 || return oftype(lp, -Inf)
+            parameters[i] = value
+            lp += x[i]
+        else
+            parameters[i] = x[i]
+        end
+    end
+    return lp + evaluate_batches!(results, parameters, problem.batches)
+end
+
+reference_index(::Union{ParameterRef{I}, ConstantRef{I}, ResultRef{I}}) where {I} = I
+reference_index(r::Union{RuntimeParameterRef, RuntimeConstantRef, RuntimeResultRef}) = r.index
+reference_depth(::Union{ParameterRef, ConstantRef, RuntimeParameterRef, RuntimeConstantRef}, depths) = 0
+reference_depth(r::Union{ResultRef, RuntimeResultRef}, depths) = depths[reference_index(r)]
+reference_depth(rs::Tuple, depths) = maximum(r -> reference_depth(r, depths), rs; init = 0)
+reference_depth(r::FusedExpression, depths) = reference_depth(r.args, depths)
+reference_kind(::Union{ParameterRef, RuntimeParameterRef}, constants) = ParameterColumn
+reference_kind(::Union{ResultRef, RuntimeResultRef}, constants) = ResultColumn
+reference_kind(r::Union{ConstantRef, RuntimeConstantRef}, constants) = ConstantColumn{typeof(constants[reference_index(r)])}
+reference_kind(rs::Tuple, constants) = map(r -> reference_kind(r, constants), rs)
+reference_kind(r::FusedExpression, constants) = (CallColumn, typeof(r.f), reference_kind(r.args, constants))
+
+function reference_column(refs, constants)
+    r = first(refs)
+    if length(refs) > 1 && all(item -> isequal(item, r), refs)
+        return SharedColumn(reference_column([r], constants))
+    end
+    r isa Union{ParameterRef, RuntimeParameterRef} && return ParameterColumn(reference_index.(refs))
+    r isa Union{ResultRef, RuntimeResultRef} && return ResultColumn(reference_index.(refs))
+    if r isa Union{ConstantRef, RuntimeConstantRef}
+        T = typeof(constants[reference_index(r)])
+        return ConstantColumn(T[constants[reference_index(item)] for item in refs])
+    end
+    if r isa FusedExpression
+        F = typeof(r.f)
+        return CallColumn(F[item.f for item in refs],
+            ntuple(i -> reference_column([item.args[i] for item in refs], constants), length(r.args)))
+    end
+    return ntuple(i -> reference_column([item[i] for item in refs], constants), length(r))
+end
+
+static_reference(r::RuntimeParameterRef) = ParameterRef{r.index}()
+static_reference(r::RuntimeConstantRef) = ConstantRef{r.index}()
+static_reference(r::RuntimeResultRef) = ResultRef{r.index}()
+static_reference(rs::Tuple) = map(static_reference, rs)
+
+# The dense workspace is for floating scalar arithmetic. User-defined nodes
+# can return other Real types required by a later node's dispatch; retain the
+# existing typed straight-line evaluator for those graphs.
+function batchable_function(f)
+    f isa Union{KeywordFactor, DistributionFactor, FixedDistributionFactor} && return true
+    return f === identity || f === (+) || f === (-) || f === (*) || f === (/) || f === (^) ||
+        f === exp || f === log || f === log1p || f === sqrt || f === abs || f === abs2 ||
+        f === sin || f === cos || f === tanh
+end
+
+visit_results(f, r) = nothing
+visit_results(f, r::RuntimeResultRef) = f(r.index)
+visit_results(f, rs::Tuple) = foreach(r -> visit_results(f, r), rs)
+remap_results(r, indices) = r
+remap_results(r::RuntimeResultRef, indices) = RuntimeResultRef(indices[r.index])
+remap_results(rs::Tuple, indices) = map(r -> remap_results(r, indices), rs)
+remap_results(r::FusedExpression, indices) = FusedExpression(r.f, remap_results(r.args, indices))
+
+# Fuse a bounded tree of single-use producers into its consuming kernel.
+# Shared intermediates stay explicit; every original producer is evaluated once.
+function fused_operations(operations, scores)
+    uses = zeros(Int, length(operations))
+    foreach(op -> visit_results(i -> uses[i] += 1, op.args), operations)
+    is_score = falses(length(operations))
+    foreach(r -> is_score[r.index] = true, scores)
+    expressions, costs = Any[], Int[]
+    omitted = falses(length(operations))
+    for op in operations
+        budget = Ref(32)
+        function expand(r)
+            r isa Tuple && return map(expand, r)
+            if r isa RuntimeResultRef
+                i = r.index
+                if uses[i] == 1 && !is_score[i] && costs[i] <= budget[]
+                    budget[] -= costs[i]
+                    omitted[i] = true
+                    return expressions[i]
+                end
+            end
+            return r
+        end
+        push!(expressions, FusedExpression(op.f, map(expand, op.args)))
+        push!(costs, 33 - budget[])
+    end
+    kept = findall(!, omitted)
+    indices = zeros(Int, length(operations))
+    nresults = 0
+    for i in kept
+        if !is_score[i]
+            indices[i] = nresults += 1
+        end
+    end
+    ops = [Operation(expressions[i].f, remap_results(expressions[i].args, indices)) for i in kept]
+    return ops, indices[kept], is_score[kept], nresults
+end
+
+function batch_density(transforms, constants, original_operations, scores)
+    operations, outputs, score_flags, nresults = fused_operations(original_operations, scores)
+    depths = zeros(Int, nresults)
+    groups = Dict{Any, Vector{Int}}()
+    order = Any[]
+    for (i, operation) in enumerate(operations)
+        depth = 1 + reference_depth(operation.args, depths)
+        score_flags[i] || (depths[outputs[i]] = depth)
+        key = (depth, typeof(operation.f), reference_kind(operation.args, constants), score_flags[i])
+        if !haskey(groups, key)
+            groups[key] = Int[]
+            push!(order, key)
+        end
+        push!(groups[key], i)
+    end
+    sort!(order; by = first, alg = Base.Sort.MergeSort)
+    batches = map(order) do key
+        indices = groups[key]
+        first_op = operations[first(indices)]
+        F = typeof(first_op.f)
+        functions = F[operations[i].f for i in indices]
+        arguments = ntuple(length(first_op.args)) do j
+            reference_column([operations[i].args[j] for i in indices], constants)
+        end
+        last(key) ? ScoreBatch(functions, arguments) : OperationBatch(functions, arguments, outputs[indices])
+    end
+    C = foldl(promote_type, (typeof(float(value)) for value in constants); init = Bool)
+    blocks = Tuple(batches)
+    return BatchedGraphLogDensity{C, typeof(blocks)}(Bool[t === exp for t in transforms], blocks, nresults)
 end
 
 # GraphPPL represents interface groups as several edges with the same name and
@@ -129,6 +371,7 @@ function prepare(model, data, parameters, transforms)
     factors = Any[]
     randoms = Set{GraphPPL.NodeLabel}()
     fixed_values = Dict{GraphPPL.NodeLabel, Any}()
+    constant_refs = Dict{Any, Any}()
     function fixed_value(label)
         haskey(fixed_values, label) && return fixed_values[label]
         node = model[label]
@@ -155,8 +398,11 @@ function prepare(model, data, parameters, transforms)
         if GraphPPL.is_random(properties)
             push!(randoms, label)
         else
-            push!(constants, fixed_value(label))
-            refs[label] = ConstantRef{length(constants)}()
+            value = fixed_value(label)
+            refs[label] = get!(constant_refs, (typeof(value), value)) do
+                push!(constants, value)
+                RuntimeConstantRef(length(constants))
+            end
         end
     end
     GraphPPL.factor_nodes(model) do label, node
@@ -213,7 +459,7 @@ function prepare(model, data, parameters, transforms)
             haskey(producers, label) && throw(ArgumentError("$name is a deterministic output"))
             haskey(refs, label) && throw(ArgumentError("duplicate parameter $name"))
             push!(scalar_transforms, get(transforms, name, identity))
-            refs[label] = ParameterRef{length(scalar_transforms)}()
+            refs[label] = RuntimeParameterRef(length(scalar_transforms))
         end
     end
     for label in randoms
@@ -222,6 +468,7 @@ function prepare(model, data, parameters, transforms)
     end
 
     visiting = Set{GraphPPL.NodeLabel}()
+    common_arithmetic = Dict{Any, Any}()
     function resolve(label)
         label isa Tuple && return map(resolve, label)
         haskey(refs, label) && return refs[label]
@@ -230,21 +477,50 @@ function prepare(model, data, parameters, transforms)
         push!(visiting, label)
         f, inputs = producers[label]
         args = map(resolve, inputs)
-        push!(operations, Operation(f, args))
-        ref = ResultRef{length(operations)}()
+        # These Base scalar operations are pure. Coalesce repeated arithmetic
+        # such as sigma^2 before batching so a likelihood's shared scale stays
+        # shared. Arbitrary user functions retain their individual evaluations.
+        reusable = f === (+) || f === (-) || f === (*) || f === (/) || f === (^) ||
+            f === exp || f === log || f === log1p || f === sqrt
+        key = (f, args)
+        ref = if reusable && haskey(common_arithmetic, key)
+            common_arithmetic[key]
+        else
+            push!(operations, Operation(f, args))
+            result = RuntimeResultRef(length(operations))
+            reusable && (common_arithmetic[key] = result)
+            result
+        end
         refs[label] = ref
         delete!(visiting, label)
         return ref
     end
+    tracer = FactorTraceBuilder(operations, constants, constant_refs, common_arithmetic)
+    trace_failures = Set{Any}()
     for (f, inputs) in factors
         args = map(resolve, inputs)
+        if length(factors) >= 128 && traceable_factor(f)
+            key = (typeof(f), reference_kind(args, constants))
+            if !(key in trace_failures)
+                traced = trace_factor!(tracer, f, args)
+                if !isnothing(traced)
+                    push!(scores, traced)
+                    continue
+                end
+                push!(trace_failures, key)
+            end
+        end
         push!(operations, Operation(f, args))
-        push!(scores, ResultRef{length(operations)}())
+        push!(scores, RuntimeResultRef(length(operations)))
     end
     # Resolve unused deterministic outputs too, so unsupported nodes/cycles do
     # not disappear silently. Each one is still evaluated only once.
     foreach(resolve, keys(producers))
-    return GraphLogDensity(Tuple(scalar_transforms), Tuple(constants), Tuple(operations), Tuple(scores))
+    if length(operations) >= 128 && all(op -> batchable_function(op.f), operations)
+        return batch_density(scalar_transforms, constants, operations, scores)
+    end
+    static_ops = Tuple(Operation(op.f, static_reference(op.args)) for op in operations)
+    return GraphLogDensity(Tuple(scalar_transforms), Tuple(constants), static_ops, Tuple(static_reference.(scores)))
 end
 
 end

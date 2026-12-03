@@ -8,6 +8,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [6.2.3] - Unreleased fork
+
+### Changed
+- The exact-density backend compiles repeated scalar graph operations into compact
+  loops, keeping observation indices and values in runtime arrays. It shares pure
+  arithmetic, fuses single-use intermediates, and reduces factor scores directly.
+- Preparation can trace the existing native factors' arithmetic to share work such
+  as a Gaussian likelihood's log variance across observations. Unsupported factor
+  operations or symbolic control flow retain the original factor call. Custom
+  deterministic nodes retain the typed straight-line evaluator.
+- Added analytic density/ordinary Enzyme gradient checks for large Gaussian and
+  logistic models, duplicate-factor multiplicity, tracing rollback, data ownership,
+  transform extremes, and typed custom-node fallback. No model-specific density or
+  derivative implementation is introduced.
+
 ## [6.2.2] - Unreleased fork
 
 ### Added

@@ -6,9 +6,10 @@ The adapter reads the resulting GraphPPL graph once and compiles its stochastic
 factors and deterministic functions into a concrete Julia evaluation program.
 It reuses the factors' `nodefunction`/`logpdf` implementations.
 
-This is a new exact-density backend for RxInfer models. Timings describe that
-backend, not RxInfer message passing, approximate posterior marginals, or free
-energy. No eight-schools-specific density or derivative is used by the adapter.
+This backend targets MCMC log density and gradient evaluation from ordinary
+RxInfer model declarations. Gradients use ordinary Enzyme differentiation of the
+generated Julia program. No model-specific density or derivative is used by the
+adapter.
 
 From the root of this fork, prepare the example environment:
 
@@ -61,21 +62,37 @@ or silently marginalized.
 
 Vector-valued factors, deterministic observations, latent topology changes, other
 constraints, and generic PosteriorDB loading are outside this adapter.
-Graph topology is specialized at preparation, so larger graphs can
-increase compilation costs; this is a small-model pilot, not a coverage claim.
+
+For repeated scalar arithmetic and factors, preparation emits compact loops with
+observation indices and values stored as runtime data. It shares repeated pure
+arithmetic, fuses single-use intermediates, and reduces scores directly. Where
+supported, it traces the existing native factor implementation to expose shared
+work such as a Gaussian likelihood's log variance. Factors with unsupported
+operations or symbolic control flow retain their original runtime call. Custom
+factor functions are never symbolically probed.
+
+Small graphs and graphs with custom deterministic functions keep the original
+typed straight-line evaluator; this preserves intermediate types needed by custom
+dispatch. Large custom graphs can therefore still incur substantial compilation
+costs. Compact evaluation allocates per-call workspaces, allowing concurrent calls
+without shared mutable state. Compilation and workspace size depend on the graph's
+operation structure as well as its number of parameters.
 
 Run the focused checks and timing script:
 
 ```sh
 julia --project=examples/logdensity test/logdensity_tests.jl
 julia --project=examples/logdensity test/logdensity_factor_tests.jl
+julia --project=examples/logdensity test/logdensity_batch_tests.jl
 julia --project=examples/logdensity examples/logdensity/benchmark.jl
 ```
 
 The tests compare density and ordinary Enzyme Reverse gradients with independent
 analytic formulas at many points and school counts, verify the centered versus
 noncentered Jacobian relationship, and check data ownership and unsupported
-inputs. The timing script reports warm density and value-plus-gradient runtime,
+inputs. Compact-kernel checks include Gaussian and logistic data, duplicate
+likelihood terms, tracing rollback, and typed custom-node fallback. The timing
+script reports warm density and value-plus-gradient runtime,
 allocations, and preparation/first-call costs separately. It sets BLAS to one
 thread. It does not impose host-wide exclusive timing; record host load when
 interpreting measurements.
