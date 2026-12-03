@@ -49,9 +49,9 @@ end
                 expected, expected_gradient = schools_reference(kind, q, y, sigma)
                 value = @inferred LogDensityProblems.logdensity(problem, q)
                 advalue, actual_gradient = LogDensityProblems.logdensity_and_gradient(gradient, q)
-                @test value ≈ expected rtol = 5e-13 atol = 2e-11
-                @test advalue ≈ expected rtol = 5e-13 atol = 2e-11
-                @test actual_gradient ≈ expected_gradient rtol = 5e-12 atol = 2e-9
+                @test value ≈ expected rtol = 5.0e-13 atol = 2.0e-11
+                @test advalue ≈ expected rtol = 5.0e-13 atol = 2.0e-11
+                @test actual_gradient ≈ expected_gradient rtol = 5.0e-12 atol = 2.0e-9
                 @test q == original
             end
             @test_throws DimensionMismatch LogDensityProblems.logdensity(problem, zeros(J + 1))
@@ -104,8 +104,10 @@ end
     for x in (-2.0, 0.0, 1.7)
         @test LogDensityProblems.logdensity(p, [x]) ≈ logpdf(Normal(0, 1), x) + logpdf(Normal(sin(x), 2), 0.7)
     end
-    fixed = logdensity_model(fixed_distribution_model(prior = Cauchy(0, 2));
-        data = (y = 0.7,), parameters = (:x,))
+    fixed = logdensity_model(
+        fixed_distribution_model(prior = Cauchy(0, 2));
+        data = (y = 0.7,), parameters = (:x,)
+    )
     @test LogDensityProblems.logdensity(fixed, [0.2]) ≈ logpdf(Cauchy(0, 2), 0.2) + logpdf(Normal(0.2, sqrt(2)), 0.7)
     @test_throws ArgumentError logdensity_model(generator; data = (y = 1.0, sigma = 1.0), parameters = ())
     @test_throws ArgumentError logdensity_model(generator; data = (y = 1.0, sigma = 1.0), parameters = (:x, :x))

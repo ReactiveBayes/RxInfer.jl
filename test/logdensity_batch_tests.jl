@@ -24,11 +24,13 @@ end
 function batched_regression_reference(q, y, x)
     alpha, beta, sigma = q[1], q[2], exp(q[3])
     residual = y .- alpha .- beta .* x
-    lp = -log(2) - log(2pi)/2 - alpha^2/8 - log(3) - log(2pi)/2 - beta^2/18 -
-        log(pi) - log1p(sigma^2) + q[3] - length(y)*(log(sigma) + log(2pi)/2) - sum(abs2, residual)/(2sigma^2)
-    g = [-alpha/4 + sum(residual)/sigma^2,
-        -beta/9 + sum(residual .* x)/sigma^2,
-        1 - 2sigma^2/(1 + sigma^2) - length(y) + sum(abs2, residual)/sigma^2]
+    lp = -log(2) - log(2pi) / 2 - alpha^2 / 8 - log(3) - log(2pi) / 2 - beta^2 / 18 -
+        log(pi) - log1p(sigma^2) + q[3] - length(y) * (log(sigma) + log(2pi) / 2) - sum(abs2, residual) / (2sigma^2)
+    g = [
+        -alpha / 4 + sum(residual) / sigma^2,
+        -beta / 9 + sum(residual .* x) / sigma^2,
+        1 - 2sigma^2 / (1 + sigma^2) - length(y) + sum(abs2, residual) / sigma^2,
+    ]
     return lp, g
 end
 
@@ -43,8 +45,8 @@ end
 @testset "Compact factor kernels" begin
     ext = Base.get_extension(RxInfer, :LogDensityProblemsExt)
     # Tracing must refuse data-dependent equality and undo partial arithmetic.
-    builder = ext.FactorTraceBuilder(Any[], Any[], Dict{Any,Any}(), Dict{Any,Any}())
-    branch(x) = (z = x*x; x == 0 ? 123.0 : z)
+    builder = ext.FactorTraceBuilder(Any[], Any[], Dict{Any, Any}(), Dict{Any, Any}())
+    branch(x) = (z = x * x; x == 0 ? 123.0 : z)
     @test isnothing(ext.trace_factor!(builder, branch, (ext.RuntimeParameterRef(1),)))
     @test isempty(builder.operations) && isempty(builder.constants) && isempty(builder.common) && isempty(builder.constant_refs)
     invalid_score = ext.ScoreBatch([complex], (ext.ConstantColumn([1.0]),))
@@ -52,10 +54,12 @@ end
 
     large_types = []
     for N in (7, 129, 513)
-        x = [sin(i*0.17) for i in 1:N]
-        y = [cos(i*0.11) for i in 1:N]
-        p = logdensity_model(batched_regression(; x, N); data = (; y),
-            parameters = (:alpha, :beta, :sigma), transforms = (sigma = exp,))
+        x = [sin(i * 0.17) for i in 1:N]
+        y = [cos(i * 0.11) for i in 1:N]
+        p = logdensity_model(
+            batched_regression(; x, N); data = (; y),
+            parameters = (:alpha, :beta, :sigma), transforms = (sigma = exp,)
+        )
         if N >= 129
             @test nameof(typeof(p)) == :BatchedGraphLogDensity
             push!(large_types, typeof(p))
@@ -63,12 +67,14 @@ end
         for q in ([0.2, -0.5, -2.0], [-0.8, 1.3, 0.1], [1.2, 0.4, 2.0])
             original = copy(q)
             expected, gradient = batched_regression_reference(q, y, x)
-            @test LogDensityProblems.logdensity(p, q) ≈ expected rtol=2e-13 atol=2e-10
+            @test LogDensityProblems.logdensity(p, q) ≈ expected rtol = 2.0e-13 atol = 2.0e-10
             g = zero(q)
-            _, actual = Enzyme.autodiff(ReverseWithPrimal, LogDensityProblems.logdensity,
-                Active, Const(p), Duplicated(q, g))
-            @test actual ≈ expected rtol=2e-13 atol=2e-10
-            @test g ≈ gradient rtol=2e-12 atol=2e-9
+            _, actual = Enzyme.autodiff(
+                ReverseWithPrimal, LogDensityProblems.logdensity,
+                Active, Const(p), Duplicated(q, g)
+            )
+            @test actual ≈ expected rtol = 2.0e-13 atol = 2.0e-10
+            @test g ≈ gradient rtol = 2.0e-12 atol = 2.0e-9
             @test q == original
         end
         @test_throws DimensionMismatch LogDensityProblems.logdensity(p, zeros(2))
@@ -85,17 +91,21 @@ end
     # Identical factors may share arithmetic, but every likelihood occurrence
     # still contributes to the target and its derivative.
     x, y = ones(257), fill(0.7, 257)
-    p = logdensity_model(batched_regression(; x, N=257); data=(; y),
-        parameters=(:alpha, :beta, :sigma), transforms=(sigma=exp,))
+    p = logdensity_model(
+        batched_regression(; x, N = 257); data = (; y),
+        parameters = (:alpha, :beta, :sigma), transforms = (sigma = exp,)
+    )
     q, g = [0.2, -0.5, 0.1], zeros(3)
     expected, expected_gradient = batched_regression_reference(q, y, x)
-    _, actual = Enzyme.autodiff(ReverseWithPrimal, LogDensityProblems.logdensity,
-        Active, Const(p), Duplicated(q, g))
-    @test actual ≈ expected rtol=2e-13 atol=2e-10
-    @test g ≈ expected_gradient rtol=2e-12 atol=2e-9
+    _, actual = Enzyme.autodiff(
+        ReverseWithPrimal, LogDensityProblems.logdensity,
+        Active, Const(p), Duplicated(q, g)
+    )
+    @test actual ≈ expected rtol = 2.0e-13 atol = 2.0e-10
+    @test g ≈ expected_gradient rtol = 2.0e-12 atol = 2.0e-9
 
     N = 513
-    x = [sin(i*0.17) for i in 1:N]
+    x = [sin(i * 0.17) for i in 1:N]
     y = Int[isodd(i) for i in 1:N]
     p = logdensity_model(batched_logistic(; x, N); data = (; y), parameters = (:beta,))
     @test nameof(typeof(p)) == :BatchedGraphLogDensity
@@ -104,91 +114,97 @@ end
         expected = sum(y .* eta .- max.(eta, 0) .- log1p.(exp.(-abs.(eta))))
         derivative = sum(x .* (y .- 1 ./ (1 .+ exp.(-eta))))
         g = zeros(1)
-        _, actual = Enzyme.autodiff(ReverseWithPrimal, LogDensityProblems.logdensity,
-            Active, Const(p), Duplicated([b], g))
-        @test actual ≈ expected rtol=2e-13 atol=1e-10
-        @test only(g) ≈ derivative rtol=2e-12 atol=1e-10
+        _, actual = Enzyme.autodiff(
+            ReverseWithPrimal, LogDensityProblems.logdensity,
+            Active, Const(p), Duplicated([b], g)
+        )
+        @test actual ≈ expected rtol = 2.0e-13 atol = 1.0e-10
+        @test only(g) ≈ derivative rtol = 2.0e-12 atol = 1.0e-10
     end
 
     # A shared user-defined integer intermediate keeps its type. Floating
     # kernel storage must not turn it into Float64 before a typed consumer.
-    p = logdensity_model(typed_batch_intermediate(N=129); data=(y=zeros(129),), parameters=(:x,))
+    p = logdensity_model(typed_batch_intermediate(N = 129); data = (y = zeros(129),), parameters = (:x,))
     @test nameof(typeof(p)) == :GraphLogDensity
-    @test LogDensityProblems.logdensity(p, [1.2]) ≈ -130log(2pi)/2 - 1.2^2/2 - 129/2
+    @test LogDensityProblems.logdensity(p, [1.2]) ≈ -130log(2pi) / 2 - 1.2^2 / 2 - 129 / 2
 end
 
 @model function batched_changepoint_regression(y, t, D, Xa, Xm, sigmas, tau, N, K, S)
     local delta, beta, cp_sum, add_sum, mult_sum, trend, mu
-    k ~ Normal(mean=0.0,var=25.0)
-    m ~ Normal(mean=0.0,var=25.0)
-    sigma_obs ~ Normal(mean=0.0,var=0.25)
+    k ~ Normal(mean = 0.0, var = 25.0)
+    m ~ Normal(mean = 0.0, var = 25.0)
+    sigma_obs ~ Normal(mean = 0.0, var = 0.25)
     for s in 1:S
-        delta[s] ~ Laplace(0.0,tau)
+        delta[s] ~ Laplace(0.0, tau)
     end
     for j in 1:K
-        beta[j] ~ Normal(mean=0.0,var=sigmas[j]^2)
+        beta[j] ~ Normal(mean = 0.0, var = sigmas[j]^2)
     end
     for i in 1:N
         if S > 0
-            cp_sum[i,1] := D[i,1]*delta[1]
+            cp_sum[i, 1] := D[i, 1] * delta[1]
             for s in 2:S
-                cp_sum[i,s] := cp_sum[i,s-1]+D[i,s]*delta[s]
+                cp_sum[i, s] := cp_sum[i, s - 1] + D[i, s] * delta[s]
             end
-            trend[i] := k*t[i]+m+cp_sum[i,S]
+            trend[i] := k * t[i] + m + cp_sum[i, S]
         else
-            trend[i] := k*t[i]+m
+            trend[i] := k * t[i] + m
         end
-        add_sum[i,1] := Xa[i,1]*beta[1]
-        mult_sum[i,1] := Xm[i,1]*beta[1]
+        add_sum[i, 1] := Xa[i, 1] * beta[1]
+        mult_sum[i, 1] := Xm[i, 1] * beta[1]
         for j in 2:K
-            add_sum[i,j] := add_sum[i,j-1]+Xa[i,j]*beta[j]
-            mult_sum[i,j] := mult_sum[i,j-1]+Xm[i,j]*beta[j]
+            add_sum[i, j] := add_sum[i, j - 1] + Xa[i, j] * beta[j]
+            mult_sum[i, j] := mult_sum[i, j - 1] + Xm[i, j] * beta[j]
         end
-        mu[i] := trend[i]*(1.0+mult_sum[i,K])+add_sum[i,K]
-        y[i] ~ Normal(mean=mu[i],var=sigma_obs^2)
+        mu[i] := trend[i] * (1.0 + mult_sum[i, K]) + add_sum[i, K]
+        y[i] ~ Normal(mean = mu[i], var = sigma_obs^2)
     end
 end
 
 @testset "Nested shared columns keep static activity" begin
-    N,K,S = 129,5,7
-    t = collect(range(0.0,1.0;length=N))
-    tc = collect(range(0.2,0.8;length=S))
+    N, K, S = 129, 5, 7
+    t = collect(range(0.0, 1.0; length = N))
+    tc = collect(range(0.2, 0.8; length = S))
     A = Float64.(t .>= transpose(tc))
-    X = [0.2sin(i*j/17) for i in 1:N,j in 1:K]
-    sa,sm = Float64.([isodd(j) for j in 1:K]),Float64.([iseven(j) for j in 1:K])
-    D,Xa,Xm = A.*(t.-transpose(tc)),X.*transpose(sa),X.*transpose(sm)
-    sigmas,tau = [0.5+0.3j for j in 1:K],0.2
-    y = [0.3cos(i/7) for i in 1:N]
-    p = logdensity_model(batched_changepoint_regression(;t,D,Xa,Xm,sigmas,tau,N,K,S);
-        data=(;y),parameters=(:k,:m,:delta,:sigma_obs,:beta),transforms=(sigma_obs=exp,))
+    X = [0.2sin(i * j / 17) for i in 1:N,j in 1:K]
+    sa, sm = Float64.([isodd(j) for j in 1:K]), Float64.([iseven(j) for j in 1:K])
+    D, Xa, Xm = A .* (t .- transpose(tc)), X .* transpose(sa), X .* transpose(sm)
+    sigmas, tau = [0.5 + 0.3j for j in 1:K], 0.2
+    y = [0.3cos(i / 7) for i in 1:N]
+    p = logdensity_model(
+        batched_changepoint_regression(; t, D, Xa, Xm, sigmas, tau, N, K, S);
+        data = (; y), parameters = (:k, :m, :delta, :sigma_obs, :beta), transforms = (sigma_obs = exp,)
+    )
     @test nameof(typeof(p)) == :BatchedGraphLogDensity
-    reference = function(q)
-        k,m = q[1:2]
-        delta = q[3:2+S]
-        logsigma = q[3+S]
+    reference = function (q)
+        k, m = q[1:2]
+        delta = q[3:(2 + S)]
+        logsigma = q[3 + S]
         sigma = exp(logsigma)
-        beta = q[4+S:end]
-        trend = (k .+ A*delta).*t .+ m .- A*(tc.*delta)
-        mu = trend.*(1 .+ X*(beta.*sm)) .+ X*(beta.*sa)
-        logpdf(Normal(0,5),k)+logpdf(Normal(0,5),m)+logpdf(Normal(0,0.5),sigma)+logsigma+
-            sum(logpdf(Laplace(0,tau),v) for v in delta)+
-            sum(logpdf(Normal(0,sigmas[j]),beta[j]) for j in 1:K)+
-            sum(logpdf(Normal(mu[i],sigma),y[i]) for i in 1:N)
+        beta = q[(4 + S):end]
+        trend = (k .+ A * delta) .* t .+ m .- A * (tc .* delta)
+        mu = trend .* (1 .+ X * (beta .* sm)) .+ X * (beta .* sa)
+        logpdf(Normal(0, 5), k) + logpdf(Normal(0, 5), m) + logpdf(Normal(0, 0.5), sigma) + logsigma +
+            sum(logpdf(Laplace(0, tau), v) for v in delta) +
+            sum(logpdf(Normal(0, sigmas[j]), beta[j]) for j in 1:K) +
+            sum(logpdf(Normal(mu[i], sigma), y[i]) for i in 1:N)
     end
-    for scale in (0.1,0.2,-0.3)
-        q = scale.*sin.(collect(1:K+S+3))
-        original,g = copy(q),zero(q)
-        _,actual = Enzyme.autodiff(ReverseWithPrimal,LogDensityProblems.logdensity,
-            Active,Const(p),Duplicated(q,g))
-        @test actual ≈ reference(q) atol=2e-8 rtol=2e-11
+    for scale in (0.1, 0.2, -0.3)
+        q = scale .* sin.(collect(1:(K + S + 3)))
+        original, g = copy(q), zero(q)
+        _, actual = Enzyme.autodiff(
+            ReverseWithPrimal, LogDensityProblems.logdensity,
+            Active, Const(p), Duplicated(q, g)
+        )
+        @test actual ≈ reference(q) atol = 2.0e-8 rtol = 2.0e-11
         finite_difference = map(eachindex(q)) do j
-            h = cbrt(eps(Float64))*max(1,abs(q[j]))
-            plus,minus = copy(q),copy(q)
+            h = cbrt(eps(Float64)) * max(1, abs(q[j]))
+            plus, minus = copy(q), copy(q)
             plus[j] += h
             minus[j] -= h
-            (reference(plus)-reference(minus))/(2h)
+            (reference(plus) - reference(minus)) / (2h)
         end
-        @test maximum(abs.(g-finite_difference)./max.(1,abs.(g),abs.(finite_difference))) < 3e-6
+        @test maximum(abs.(g - finite_difference) ./ max.(1, abs.(g), abs.(finite_difference))) < 3.0e-6
         @test q == original
     end
 end

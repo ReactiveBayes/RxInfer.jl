@@ -38,17 +38,21 @@ end
             q, g = [x], zeros(1)
             expected = transform === exp ? x : 0.0
             @test LogDensityProblems.logdensity(density, q) == expected
-            _, lp = Enzyme.autodiff(Enzyme.ReverseWithPrimal, LogDensityProblems.logdensity,
-                Enzyme.Active, Enzyme.Const(density), Enzyme.Duplicated(q, g))
+            _, lp = Enzyme.autodiff(
+                Enzyme.ReverseWithPrimal, LogDensityProblems.logdensity,
+                Enzyme.Active, Enzyme.Const(density), Enzyme.Duplicated(q, g)
+            )
             @test lp == expected
             @test g == [transform === exp ? 1.0 : 0.0]
         end
     end
 
     for y in ([0], [1], [1, 0, 1, 0, 1])
-        counts = collect(0:length(y)-1)
-        density = logdensity_model(observed_discrete_density(N = length(y));
-            data = (; y, counts), parameters = (:beta,))
+        counts = collect(0:(length(y) - 1))
+        density = logdensity_model(
+            observed_discrete_density(N = length(y));
+            data = (; y, counts), parameters = (:beta,)
+        )
         observed_y, observed_counts = copy(y), copy(counts)
         for x in (-8.0, -0.5, 0.0, 2.3, 5.0)
             q, g = [x], zeros(1)
@@ -58,11 +62,13 @@ end
                 sum(counts) * x - length(counts) * exp(x) -
                 sum(sum(log.(1:c); init = 0.0) for c in counts)
             derivative = sum(y) - length(y) / (1 + exp(-x)) + sum(counts) - length(counts) * exp(x)
-            @test LogDensityProblems.logdensity(density, q) ≈ expected atol = 2e-12 rtol = 2e-13
-            _, lp = Enzyme.autodiff(Enzyme.ReverseWithPrimal, LogDensityProblems.logdensity,
-                Enzyme.Active, Enzyme.Const(density), Enzyme.Duplicated(q, g))
-            @test lp ≈ expected atol = 2e-12 rtol = 2e-13
-            @test only(g) ≈ derivative atol = 2e-12 rtol = 2e-13
+            @test LogDensityProblems.logdensity(density, q) ≈ expected atol = 2.0e-12 rtol = 2.0e-13
+            _, lp = Enzyme.autodiff(
+                Enzyme.ReverseWithPrimal, LogDensityProblems.logdensity,
+                Enzyme.Active, Enzyme.Const(density), Enzyme.Duplicated(q, g)
+            )
+            @test lp ≈ expected atol = 2.0e-12 rtol = 2.0e-13
+            @test only(g) ≈ derivative atol = 2.0e-12 rtol = 2.0e-13
             @test q == [x]
         end
         @test y == observed_y && counts == observed_counts
@@ -73,14 +79,18 @@ end
     end
 
     # Native distribution instances use logpdf, independently of nodefunction.
-    fixed = logdensity_model(fixed_discrete_density(observation_law = Poisson(2.0));
-        data = (y = 3,), parameters = (:beta,))
+    fixed = logdensity_model(
+        fixed_discrete_density(observation_law = Poisson(2.0));
+        data = (y = 3,), parameters = (:beta,)
+    )
     @test LogDensityProblems.logdensity(fixed, [0.4]) ≈
-        -log(2) - log(2pi)/2 - (0.4/2)^2/2 + 3log(2) - 2 - log(6)
+        -log(2) - log(2pi) / 2 - (0.4 / 2)^2 / 2 + 3log(2) - 2 - log(6)
     # This continuous backend does not silently relax or marginalize a latent
     # discrete variable. Such a model requires a separate discrete algorithm.
-    @test_throws ArgumentError logdensity_model(latent_discrete_density();
-        data = (y = 0.1,), parameters = (:x,))
+    @test_throws ArgumentError logdensity_model(
+        latent_discrete_density();
+        data = (y = 0.1,), parameters = (:x,)
+    )
 end
 
 @testset "Native logit distribution at extreme continuous inputs" begin
@@ -88,12 +98,14 @@ end
         density = logdensity_model(observed_logit_density(); data = (; y), parameters = (:beta,))
         for x in (-1000.0, -40.0, 0.0, 40.0, 1000.0)
             q, g = [x], zeros(1)
-            expected = y*x - max(x,0) - log1p(exp(-abs(x)))
-            @test LogDensityProblems.logdensity(density,q) ≈ expected
-            _, lp = Enzyme.autodiff(Enzyme.ReverseWithPrimal, LogDensityProblems.logdensity,
-                Enzyme.Active, Enzyme.Const(density), Enzyme.Duplicated(q,g))
+            expected = y * x - max(x, 0) - log1p(exp(-abs(x)))
+            @test LogDensityProblems.logdensity(density, q) ≈ expected
+            _, lp = Enzyme.autodiff(
+                Enzyme.ReverseWithPrimal, LogDensityProblems.logdensity,
+                Enzyme.Active, Enzyme.Const(density), Enzyme.Duplicated(q, g)
+            )
             @test lp ≈ expected
-            @test only(g) ≈ y - 1/(1+exp(-x)) atol = 2e-15
+            @test only(g) ≈ y - 1 / (1 + exp(-x)) atol = 2.0e-15
         end
     end
 end
