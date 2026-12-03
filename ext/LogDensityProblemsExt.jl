@@ -117,9 +117,6 @@ end
 struct SharedColumn{C}
     column::C
 end
-struct ScalarArgument{T}
-    value::T
-end
 # Preparation IR stays untyped; only the final runtime columns specialize.
 struct FusedExpression
     f::Any
@@ -184,7 +181,6 @@ LogDensityProblems.capabilities(::Type{<:BatchedGraphLogDensity}) = LogDensityPr
 @inline column_value(c::ResultColumn, i, parameters, results) = @inbounds results[c.indices[i]]
 @inline column_value(c::ConstantColumn, i, parameters, results) = @inbounds c.values[i]
 @inline column_value(c::SharedColumn, i, parameters, results) = column_value(c.column, 1, parameters, results)
-@inline column_value(c::ScalarArgument, i, parameters, results) = c.value
 # Emit a complete bounded expression, without recursive callbacks or relying
 # on the compiler to inline a chain of nested column_value specializations.
 column_expression(::Type, c, i) = :(column_value($c, $i, parameters, results))
@@ -203,27 +199,44 @@ end
 @inline @generated function column_value(c::T, i, parameters, results) where {T<:Union{Tuple, CallColumn}}
     return column_expression(T, :c, :i)
 end
-@inline batch_argument(c, parameters, results) = c
-@inline batch_argument(c::SharedColumn, parameters, results) = ScalarArgument(column_value(c, 1, parameters, results))
-@inline batch_argument(c::Tuple, parameters, results) = map(x -> batch_argument(x, parameters, results), c)
-@inline batch_argument(c::CallColumn, parameters, results) =
-    CallColumn(c.functions, map(x -> batch_argument(x, parameters, results), c.arguments))
-
-function evaluate_batch!(results, parameters, batch::Union{OperationBatch, ScoreBatch})
-    arguments = map(c -> batch_argument(c, parameters, results), batch.arguments)
-    return evaluate_batch_kernel!(results, parameters, batch, arguments)
+# Hoist shared scalars into generated local variables. The column descriptors
+# remain part of the constant density, so differentiation never reconstructs
+# a nested object that mixes constant vectors and active scalar fields.
+batch_column_expression(::Type{T}, c, i, hoisted) where {T} = column_expression(T, c, i)
+function batch_column_expression(::Type{T}, c, i, hoisted) where {T<:Tuple}
+    return Expr(:tuple, [batch_column_expression(fieldtype(T, j), :($c[$j]), i, hoisted) for j in 1:fieldcount(T)]...)
 end
+function batch_column_expression(::Type{<:SharedColumn}, c, i, hoisted)
+    value = gensym(:shared)
+    push!(hoisted, :($value = column_value($c, 1, parameters, results)))
+    return value
+end
+function batch_column_expression(::Type{CallColumn{F, A}}, c, i, hoisted) where {F, A}
+    args = [batch_column_expression(fieldtype(A, j), :($c.arguments[$j]), i, hoisted) for j in 1:fieldcount(A)]
+    value = gensym(:value)
+    return quote
+        $value = (@inbounds $c.functions[$i])($(args...))
+        $value isa Real || throw(ArgumentError("only scalar real node outputs are supported"))
+        $value
+    end
+end
+
+@inline evaluate_batch!(results, parameters, batch::Union{OperationBatch, ScoreBatch}) =
+    evaluate_batch_kernel!(results, parameters, batch)
 
 # Generate the observation loop itself, so its bounded arithmetic cannot turn
 # back into a non-inlined expression call on every row.
-@generated function evaluate_batch_kernel!(results, parameters, batch::B, arguments::A) where {B<:Union{OperationBatch, ScoreBatch}, A}
-    args = [column_expression(fieldtype(A, j), :(arguments[$j]), :i) for j in 1:fieldcount(A)]
+@generated function evaluate_batch_kernel!(results, parameters, batch::B) where {B<:Union{OperationBatch, ScoreBatch}}
+    A = fieldtype(B, :arguments)
+    hoisted = Expr[]
+    args = [batch_column_expression(fieldtype(A, j), :(batch.arguments[$j]), :i, hoisted) for j in 1:fieldcount(A)]
     call = quote
         value = batch.functions[i]($(args...))
         value isa Real || throw(ArgumentError("only scalar real node outputs are supported"))
     end
     if B <: ScoreBatch
         return quote
+            $(hoisted...)
             lp = zero(eltype(results))
             @inbounds @simd for i in eachindex(batch.functions)
                 $call
@@ -233,6 +246,7 @@ end
         end
     else
         return quote
+            $(hoisted...)
             @inbounds for i in eachindex(batch.outputs)
                 $call
                 results[batch.outputs[i]] = value

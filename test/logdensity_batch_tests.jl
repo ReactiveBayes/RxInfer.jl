@@ -116,3 +116,79 @@ end
     @test nameof(typeof(p)) == :GraphLogDensity
     @test LogDensityProblems.logdensity(p, [1.2]) ≈ -130log(2pi)/2 - 1.2^2/2 - 129/2
 end
+
+@model function batched_changepoint_regression(y, t, D, Xa, Xm, sigmas, tau, N, K, S)
+    local delta, beta, cp_sum, add_sum, mult_sum, trend, mu
+    k ~ Normal(mean=0.0,var=25.0)
+    m ~ Normal(mean=0.0,var=25.0)
+    sigma_obs ~ Normal(mean=0.0,var=0.25)
+    for s in 1:S
+        delta[s] ~ Laplace(0.0,tau)
+    end
+    for j in 1:K
+        beta[j] ~ Normal(mean=0.0,var=sigmas[j]^2)
+    end
+    for i in 1:N
+        if S > 0
+            cp_sum[i,1] := D[i,1]*delta[1]
+            for s in 2:S
+                cp_sum[i,s] := cp_sum[i,s-1]+D[i,s]*delta[s]
+            end
+            trend[i] := k*t[i]+m+cp_sum[i,S]
+        else
+            trend[i] := k*t[i]+m
+        end
+        add_sum[i,1] := Xa[i,1]*beta[1]
+        mult_sum[i,1] := Xm[i,1]*beta[1]
+        for j in 2:K
+            add_sum[i,j] := add_sum[i,j-1]+Xa[i,j]*beta[j]
+            mult_sum[i,j] := mult_sum[i,j-1]+Xm[i,j]*beta[j]
+        end
+        mu[i] := trend[i]*(1.0+mult_sum[i,K])+add_sum[i,K]
+        y[i] ~ Normal(mean=mu[i],var=sigma_obs^2)
+    end
+end
+
+@testset "Nested shared columns keep static activity" begin
+    N,K,S = 129,5,7
+    t = collect(range(0.0,1.0;length=N))
+    tc = collect(range(0.2,0.8;length=S))
+    A = Float64.(t .>= transpose(tc))
+    X = [0.2sin(i*j/17) for i in 1:N,j in 1:K]
+    sa,sm = Float64.([isodd(j) for j in 1:K]),Float64.([iseven(j) for j in 1:K])
+    D,Xa,Xm = A.*(t.-transpose(tc)),X.*transpose(sa),X.*transpose(sm)
+    sigmas,tau = [0.5+0.3j for j in 1:K],0.2
+    y = [0.3cos(i/7) for i in 1:N]
+    p = logdensity_model(batched_changepoint_regression(;t,D,Xa,Xm,sigmas,tau,N,K,S);
+        data=(;y),parameters=(:k,:m,:delta,:sigma_obs,:beta),transforms=(sigma_obs=exp,))
+    @test nameof(typeof(p)) == :BatchedGraphLogDensity
+    reference = function(q)
+        k,m = q[1:2]
+        delta = q[3:2+S]
+        logsigma = q[3+S]
+        sigma = exp(logsigma)
+        beta = q[4+S:end]
+        trend = (k .+ A*delta).*t .+ m .- A*(tc.*delta)
+        mu = trend.*(1 .+ X*(beta.*sm)) .+ X*(beta.*sa)
+        logpdf(Normal(0,5),k)+logpdf(Normal(0,5),m)+logpdf(Normal(0,0.5),sigma)+logsigma+
+            sum(logpdf(Laplace(0,tau),v) for v in delta)+
+            sum(logpdf(Normal(0,sigmas[j]),beta[j]) for j in 1:K)+
+            sum(logpdf(Normal(mu[i],sigma),y[i]) for i in 1:N)
+    end
+    for scale in (0.1,0.2,-0.3)
+        q = scale.*sin.(collect(1:K+S+3))
+        original,g = copy(q),zero(q)
+        _,actual = Enzyme.autodiff(ReverseWithPrimal,LogDensityProblems.logdensity,
+            Active,Const(p),Duplicated(q,g))
+        @test actual ≈ reference(q) atol=2e-8 rtol=2e-11
+        finite_difference = map(eachindex(q)) do j
+            h = cbrt(eps(Float64))*max(1,abs(q[j]))
+            plus,minus = copy(q),copy(q)
+            plus[j] += h
+            minus[j] -= h
+            (reference(plus)-reference(minus))/(2h)
+        end
+        @test maximum(abs.(g-finite_difference)./max.(1,abs.(g),abs.(finite_difference))) < 3e-6
+        @test q == original
+    end
+end
