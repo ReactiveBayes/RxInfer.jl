@@ -106,9 +106,10 @@ end
 struct ScalarArgument{T}
     value::T
 end
-struct FusedExpression{F, A}
-    f::F
-    args::A
+# Preparation IR stays untyped; only the final runtime columns specialize.
+struct FusedExpression
+    f::Any
+    args::Tuple
 end
 struct CallColumn{F, A}
     functions::Vector{F}
@@ -137,39 +138,61 @@ LogDensityProblems.capabilities(::Type{<:BatchedGraphLogDensity}) = LogDensityPr
 @inline column_value(c::ConstantColumn, i, parameters, results) = @inbounds c.values[i]
 @inline column_value(c::SharedColumn, i, parameters, results) = column_value(c.column, 1, parameters, results)
 @inline column_value(c::ScalarArgument, i, parameters, results) = c.value
-@inline function column_value(c::CallColumn, i, parameters, results)
-    value = (@inbounds c.functions[i])(map(a -> column_value(a, i, parameters, results), c.arguments)...)
-    value isa Real || throw(ArgumentError("only scalar real node outputs are supported"))
-    return value
+# Emit a complete bounded expression, without recursive callbacks or relying
+# on the compiler to inline a chain of nested column_value specializations.
+column_expression(::Type, c, i) = :(column_value($c, $i, parameters, results))
+function column_expression(::Type{T}, c, i) where {T<:Tuple}
+    return Expr(:tuple, [column_expression(fieldtype(T, j), :($c[$j]), i) for j in 1:fieldcount(T)]...)
 end
-@inline column_value(c::Tuple, i, parameters, results) = map(x -> column_value(x, i, parameters, results), c)
+function column_expression(::Type{CallColumn{F, A}}, c, i) where {F, A}
+    args = [column_expression(fieldtype(A, j), :($c.arguments[$j]), i) for j in 1:fieldcount(A)]
+    value = gensym(:value)
+    return quote
+        $value = (@inbounds $c.functions[$i])($(args...))
+        $value isa Real || throw(ArgumentError("only scalar real node outputs are supported"))
+        $value
+    end
+end
+@inline @generated function column_value(c::T, i, parameters, results) where {T<:Union{Tuple, CallColumn}}
+    return column_expression(T, :c, :i)
+end
 @inline batch_argument(c, parameters, results) = c
 @inline batch_argument(c::SharedColumn, parameters, results) = ScalarArgument(column_value(c, 1, parameters, results))
 @inline batch_argument(c::Tuple, parameters, results) = map(x -> batch_argument(x, parameters, results), c)
 @inline batch_argument(c::CallColumn, parameters, results) =
     CallColumn(c.functions, map(x -> batch_argument(x, parameters, results), c.arguments))
 
-function evaluate_batch!(results, parameters, batch::OperationBatch)
+function evaluate_batch!(results, parameters, batch::Union{OperationBatch, ScoreBatch})
     arguments = map(c -> batch_argument(c, parameters, results), batch.arguments)
-    @inbounds for i in eachindex(batch.outputs)
-        args = map(c -> column_value(c, i, parameters, results), arguments)
-        value = batch.functions[i](args...)
-        value isa Real || throw(ArgumentError("only scalar real node outputs are supported"))
-        results[batch.outputs[i]] = value
-    end
-    return zero(eltype(results))
+    return evaluate_batch_kernel!(results, parameters, batch, arguments)
 end
 
-function evaluate_batch!(results, parameters, batch::ScoreBatch)
-    arguments = map(c -> batch_argument(c, parameters, results), batch.arguments)
-    lp = zero(eltype(results))
-    @inbounds @simd for i in eachindex(batch.functions)
-        args = map(c -> column_value(c, i, parameters, results), arguments)
-        value = batch.functions[i](args...)
+# Generate the observation loop itself, so its bounded arithmetic cannot turn
+# back into a non-inlined expression call on every row.
+@generated function evaluate_batch_kernel!(results, parameters, batch::B, arguments::A) where {B<:Union{OperationBatch, ScoreBatch}, A}
+    args = [column_expression(fieldtype(A, j), :(arguments[$j]), :i) for j in 1:fieldcount(A)]
+    call = quote
+        value = batch.functions[i]($(args...))
         value isa Real || throw(ArgumentError("only scalar real node outputs are supported"))
-        lp += value
     end
-    return lp
+    if B <: ScoreBatch
+        return quote
+            lp = zero(eltype(results))
+            @inbounds @simd for i in eachindex(batch.functions)
+                $call
+                lp += value
+            end
+            lp
+        end
+    else
+        return quote
+            @inbounds for i in eachindex(batch.outputs)
+                $call
+                results[batch.outputs[i]] = value
+            end
+            zero(eltype(results))
+        end
+    end
 end
 @inline evaluate_batches!(results, parameters, ::Tuple{}) = zero(eltype(results))
 @inline evaluate_batches!(results, parameters, batches::Tuple) =
