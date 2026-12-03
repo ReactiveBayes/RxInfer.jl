@@ -78,9 +78,11 @@ reference_expr(::Type{T}) where {T <: Tuple} = Expr(:tuple, map(reference_expr, 
     ) where {T, C, O, S}
     n = fieldcount(T)
     dimension_error = "expected $n parameters"
-    body = Expr(:block, :(Base.require_one_based_indexing(x)),
+    body = Expr(
+        :block, :(Base.require_one_based_indexing(x)),
         :(length(x) == $n || throw(DimensionMismatch($dimension_error))),
-        :(lp = zero(float(eltype(x)))))
+        :(lp = zero(float(eltype(x))))
+    )
     for i in 1:n
         p = Symbol(:p_, i)
         jacobian = Symbol(:jacobian_, i)
@@ -142,10 +144,12 @@ end
 
 function coordinate_batches(transforms)
     types = unique(typeof.(transforms))
-    return Tuple(map(types) do T
-        indices = findall(t -> typeof(t) === T, transforms)
-        CoordinateBatch(indices, T[deepcopy(transforms[i]) for i in indices])
-    end)
+    return Tuple(
+        map(types) do T
+            indices = findall(t -> typeof(t) === T, transforms)
+            CoordinateBatch(indices, T[deepcopy(transforms[i]) for i in indices])
+        end
+    )
 end
 
 @inline function transform_coordinates!(parameters, x, batch::CoordinateBatch)
@@ -184,7 +188,7 @@ LogDensityProblems.capabilities(::Type{<:BatchedGraphLogDensity}) = LogDensityPr
 # Emit a complete bounded expression, without recursive callbacks or relying
 # on the compiler to inline a chain of nested column_value specializations.
 column_expression(::Type, c, i) = :(column_value($c, $i, parameters, results))
-function column_expression(::Type{T}, c, i) where {T<:Tuple}
+function column_expression(::Type{T}, c, i) where {T <: Tuple}
     return Expr(:tuple, [column_expression(fieldtype(T, j), :($c[$j]), i) for j in 1:fieldcount(T)]...)
 end
 function column_expression(::Type{CallColumn{F, A}}, c, i) where {F, A}
@@ -196,14 +200,14 @@ function column_expression(::Type{CallColumn{F, A}}, c, i) where {F, A}
         $value
     end
 end
-@inline @generated function column_value(c::T, i, parameters, results) where {T<:Union{Tuple, CallColumn}}
+@inline @generated function column_value(c::T, i, parameters, results) where {T <: Union{Tuple, CallColumn}}
     return column_expression(T, :c, :i)
 end
 # Hoist shared scalars into generated local variables. The column descriptors
 # remain part of the constant density, so differentiation never reconstructs
 # a nested object that mixes constant vectors and active scalar fields.
 batch_column_expression(::Type{T}, c, i, hoisted) where {T} = column_expression(T, c, i)
-function batch_column_expression(::Type{T}, c, i, hoisted) where {T<:Tuple}
+function batch_column_expression(::Type{T}, c, i, hoisted) where {T <: Tuple}
     return Expr(:tuple, [batch_column_expression(fieldtype(T, j), :($c[$j]), i, hoisted) for j in 1:fieldcount(T)]...)
 end
 function batch_column_expression(::Type{<:SharedColumn}, c, i, hoisted)
@@ -226,7 +230,7 @@ end
 
 # Generate the observation loop itself, so its bounded arithmetic cannot turn
 # back into a non-inlined expression call on every row.
-@generated function evaluate_batch_kernel!(results, parameters, batch::B) where {B<:Union{OperationBatch, ScoreBatch}}
+@generated function evaluate_batch_kernel!(results, parameters, batch::B) where {B <: Union{OperationBatch, ScoreBatch}}
     A = fieldtype(B, :arguments)
     hoisted = Expr[]
     args = [batch_column_expression(fieldtype(A, j), :(batch.arguments[$j]), :i, hoisted) for j in 1:fieldcount(A)]
@@ -296,8 +300,10 @@ function reference_column(refs, constants)
     end
     if r isa FusedExpression
         F = typeof(r.f)
-        return CallColumn(F[item.f for item in refs],
-            ntuple(i -> reference_column([item.args[i] for item in refs], constants), length(r.args)))
+        return CallColumn(
+            F[item.f for item in refs],
+            ntuple(i -> reference_column([item.args[i] for item in refs], constants), length(r.args))
+        )
     end
     return ntuple(i -> reference_column([item[i] for item in refs], constants), length(r))
 end
@@ -422,8 +428,10 @@ end
 
 positional_inputs(inputs) = Tuple(Iterators.flatten(v isa Tuple ? v : (v,) for v in inputs))
 
-function logdensity_model(generator::GraphPPL.ModelGenerator;
-        data = (;), parameters::Tuple, transforms::NamedTuple = (;))
+function logdensity_model(
+        generator::GraphPPL.ModelGenerator;
+        data = (;), parameters::Tuple, transforms::NamedTuple = (;)
+    )
     # No inference plugins: graph materialization must not require message rules
     # or initialize approximate beliefs just to evaluate a joint density.
     snapshot = deepcopy(NamedTuple(data))

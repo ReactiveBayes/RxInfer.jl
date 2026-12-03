@@ -8,6 +8,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [6.2.5] - Unreleased fork
+
+### Fixed
+- Nested shared expressions in compact log-density kernels now hoist scalar
+  values into local variables while retaining column descriptors in the prepared
+  model. Ordinary Enzyme reverse differentiation no longer constructs mixed
+  active and constant objects in these expressions. A native changepoint
+  regression checks the density and gradient against an independent formula.
+
 ## [6.2.4] - Unreleased fork
 
 ### Added

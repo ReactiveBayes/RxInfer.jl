@@ -25,7 +25,7 @@ traceable_factor(::FixedDistributionFactor{D}) where {D} = native_distribution_t
 
 Base.convert(::Type{FactorTrace}, x::FactorTrace) = x
 Base.convert(::Type{FactorTrace}, x::Real) = FactorTrace(x)
-Base.promote_rule(::Type{FactorTrace}, ::Type{T}) where {T<:Real} = FactorTrace
+Base.promote_rule(::Type{FactorTrace}, ::Type{T}) where {T <: Real} = FactorTrace
 Base.float(x::FactorTrace) = x
 Base.float(::Type{FactorTrace}) = FactorTrace
 Base.real(x::FactorTrace) = x
@@ -49,7 +49,7 @@ for f in (:isfinite, :isinf, :isnan, :iszero, :isone, :signbit)
 end
 
 function trace_constant!(builder, value)
-    get!(builder.constant_refs, (typeof(value), value)) do
+    return get!(builder.constant_refs, (typeof(value), value)) do
         push!(builder.constants, value)
         RuntimeConstantRef(length(builder.constants))
     end
