@@ -51,8 +51,9 @@ Julia column-major order. Transforms may be `identity`, `exp`, or scalar
 TransformVariables transformations. For example, with `using TransformVariables`,
 `transforms=(theta=as(Real, 0.0, 1.0),)` maps an unconstrained coordinate into
 the unit interval and includes its log Jacobian. Bounds remain runtime values.
-A transform on an array parameter applies independently to each element;
-simplex and covariance transforms are not supported. Support is explicit and
+A scalar transform on an array parameter applies independently to each element.
+An array parameter may instead use `UnitSimplex(K)` as a block, as shown below.
+Covariance transforms are not supported. Support is explicit and
 is not inferred from priors. Deterministic outputs are
 computed, not sampled. Conditioned inputs are snapshotted at preparation, so
 changing data requires preparing another problem. Density evaluation has no
@@ -127,6 +128,39 @@ values. Continuous mixture outputs may be latent; discrete outputs must be
 observed. This support belongs to the optional density extension and adds no
 message-passing rules.
 
+For K mixture weights, declare K scalar variables and one native simplex block:
+
+```julia
+using RxInfer, LogDensityProblems, TransformVariables
+
+@model function simplex_weights(K)
+    for k in 1:K
+        theta[k] ~ Uninformative()
+    end
+end
+
+problem = logdensity_model(simplex_weights(K = 3); parameters = (:theta,),
+    transforms = (theta = UnitSimplex(3),))
+@assert LogDensityProblems.dimension(problem) == 2
+LogDensityProblems.logdensity(problem, [0.2, -0.4])
+```
+
+`UnitSimplex(K)` consumes K-1 input coordinates at that parameter's position in
+`parameters`, produces K scalar graph values, and adds its log Jacobian once.
+K=1 consumes no coordinates and produces `[1.0]` with zero log Jacobian.
+Multiple simplex blocks can be combined with scalar transforms; for example,
+`transforms=(theta=UnitSimplex(K), sigma=as(Real, 0.0, 10.0))` uses one block for
+the weights and applies the scalar bound independently to each scale.
+`Uninformative()` contributes no prior density or normalization constant.
+
+The native TransformVariables 0.8.28 convention is centered stick breaking:
+for input coordinate `q[i]`, the break fraction is
+`logistic(q[i] - log(K - i))`. A zero input vector gives equal weights. This
+matches the [Stan 2.36 simplex chart](https://mc-stan.org/docs/2_36/reference-manual/transforms.html#unit-simplex).
+[Stan 2.37 and later use a different chart](https://mc-stan.org/docs/reference-manual/transforms.html#unit-simplex),
+so raw unconstrained coordinates must be converted before comparisons across
+those conventions.
+
 Vector-valued factors, deterministic observations, latent topology changes, other
 constraints, and generic PosteriorDB loading are outside this adapter.
 
@@ -151,6 +185,7 @@ root, run them through the package's usual test target:
 ```sh
 make test test_args="ext:LogDensityProblemsExt:binomial_logit_tests"
 make test test_args="ext:LogDensityProblemsExt:mixture_tests"
+make test test_args="ext:LogDensityProblemsExt:simplex_tests"
 ```
 
 The item checks the distribution and native small/batched graphs against
@@ -159,6 +194,8 @@ endpoint counts, data ownership and discrete-latent rejection.
 The mixture item checks native marginal densities and ordinary Enzyme gradients,
 including transformed weights and scales, small and batched graphs, component
 roles, and continuous and observed discrete outputs.
+The simplex item checks the block dimension and Jacobian, K=1, interleaved scalar
+and simplex parameters, and native mixture gradients with bounded scales.
 
 The example environment also supports running the focused scripts directly:
 
@@ -169,6 +206,7 @@ julia --project=examples/logdensity test/logdensity_batch_tests.jl
 julia --project=examples/logdensity test/logdensity_transform_tests.jl
 julia --project=examples/logdensity test/logdensity_binomial_logit_tests.jl
 julia --project=examples/logdensity test/logdensity_mixture_tests.jl
+julia --project=examples/logdensity test/logdensity_simplex_tests.jl
 julia --project=examples/logdensity examples/logdensity/benchmark.jl
 ```
 

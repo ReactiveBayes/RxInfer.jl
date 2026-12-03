@@ -13,7 +13,11 @@ variable must appear exactly once; deterministic outputs must not appear.
 parameters), or scalar TransformVariables transformations such as
 `as(Real, 0.0, 1.0)` for an interval. A transform on an array of scalar variables
 applies independently to each element. The log absolute Jacobian is included,
-once per scalar parameter.
+once per scalar parameter. An array parameter may instead use
+`TransformVariables.UnitSimplex(K)`: it consumes K-1 input coordinates in the
+parameter's position, produces K scalar graph values, and contributes one block
+Jacobian. K=1 consumes no input coordinates. This uses the library's centered
+stick-breaking convention. Multiple blocks and scalar transforms may coexist.
 Transforms are explicit: the adapter does not infer a support from a prior.
 
 The graph is prepared once. Stochastic factors use their declared `nodefunction`,
@@ -32,7 +36,7 @@ An uninformative factor adds no prior term. Its parameter still contributes the
 Jacobian of any declared transform. Discrete latent variables are rejected.
 It does not marginalize discrete variables,
 export vector-valued nodes, handle deterministic observations, or transform
-simplexes or covariance matrices. It evaluates a joint density;
+covariance matrices. It evaluates a joint density;
 it does not run RxInfer message passing or evaluate variational free energy.
 
 See `examples/logdensity/eight_schools.jl` for centered and noncentered models.

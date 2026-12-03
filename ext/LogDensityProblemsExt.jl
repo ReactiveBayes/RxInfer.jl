@@ -40,6 +40,7 @@ end
 @inline (f::FixedDistributionFactor)(out) = logpdf(f.distribution, out)
 
 include("logdensity_mixtures.jl")
+include("logdensity_coordinates.jl")
 include("logdensity_trace.jl")
 
 # Keep the transformation and its Jacobian together. Apart from the original
@@ -445,6 +446,8 @@ function prepare(model, data, parameters, transforms)
     length(unique(parameters)) == length(parameters) || throw(ArgumentError("duplicate parameter name"))
     parameter_names = Set(parameters)
     all(name -> name in parameter_names, keys(transforms)) || throw(ArgumentError("transform for an unknown parameter"))
+    any(t -> t isa TransformVariables.UnitSimplex, transforms) &&
+        return prepare_simplex_blocks(model, data, parameters, transforms)
     all(valid_transform, transforms) || throw(ArgumentError("transforms must be identity, exp, or scalar TransformVariables transformations"))
 
     refs = Dict{GraphPPL.NodeLabel, Any}()

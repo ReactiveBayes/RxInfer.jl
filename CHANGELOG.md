@@ -8,6 +8,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [6.2.8] - Unreleased fork
+
+### Added
+- Array parameters may use native `TransformVariables.UnitSimplex(K)` block
+  coordinates. The adapter expands K-1 unconstrained inputs into K scalar graph
+  values and adds one block Jacobian, while retaining elementwise scalar
+  transforms on other parameters. K=1 consumes no input coordinates.
+
 ## [6.2.7] - Unreleased fork
 
 ### Added
