@@ -39,6 +39,7 @@ struct FixedDistributionFactor{D}
 end
 @inline (f::FixedDistributionFactor)(out) = logpdf(f.distribution, out)
 
+include("logdensity_mixtures.jl")
 include("logdensity_trace.jl")
 
 # Keep the transformation and its Jacobian together. Apart from the original
@@ -317,7 +318,7 @@ static_reference(rs::Tuple) = map(static_reference, rs)
 # can return other Real types required by a later node's dispatch; retain the
 # existing typed straight-line evaluator for those graphs.
 function batchable_function(f)
-    f isa Union{KeywordFactor, DistributionFactor, FixedDistributionFactor} && return true
+    f isa Union{KeywordFactor, DistributionFactor, FixedDistributionFactor, MixtureFactor} && return true
     return f === identity || f === (+) || f === (-) || f === (*) || f === (/) || f === (^) ||
         f === exp || f === log || f === log1p || f === sqrt || f === abs || f === abs2 ||
         f === sin || f === cos || f === tanh
@@ -477,7 +478,9 @@ function prepare(model, data, parameters, transforms)
         return fixed_values[label] = deepcopy(value)
     end
 
+    mixtures, component_nodes, captured_constants = prepare_mixtures(model)
     GraphPPL.variable_nodes(model) do label, node
+        label in captured_constants && return
         properties = GraphPPL.getproperties(node)
         if GraphPPL.is_random(properties)
             push!(randoms, label)
@@ -489,6 +492,7 @@ function prepare(model, data, parameters, transforms)
             end
         end
     end
+    setdiff!(randoms, component_nodes)
     GraphPPL.factor_nodes(model) do label, node
         properties = GraphPPL.getproperties(node)
         f = GraphPPL.fform(properties)
@@ -496,6 +500,16 @@ function prepare(model, data, parameters, transforms)
         first(names) === :out || throw(ArgumentError("factor $label must have an out interface"))
         out = first(inputs)
         out isa GraphPPL.NodeLabel || throw(ArgumentError("vector-valued output at $label"))
+        # A nested component constructor is part of its mixture distribution,
+        # not a sampled latent or an additional density contribution.
+        out in component_nodes && return
+        if haskey(mixtures, label)
+            factor, component_inputs, weights, discrete = mixtures[label]
+            discrete && !haskey(refs, out) &&
+                throw(ArgumentError("a discrete mixture requires an observed output"))
+            push!(factors, (factor, (out, component_inputs, weights)))
+            return
+        end
         if GraphPPL.NodeBehaviour(model, f) isa GraphPPL.Deterministic
             haskey(producers, out) && throw(ArgumentError("multiple deterministic producers for $out"))
             haskey(refs, out) && throw(ArgumentError("deterministic observations are not supported: $out"))

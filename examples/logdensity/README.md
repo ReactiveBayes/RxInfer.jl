@@ -97,6 +97,36 @@ target and gradient for an external MCMC algorithm. It does not run a sampler
 or message passing, and this distribution adds no message-passing rules.
 Its observed-count support does not enable discrete latent sampling.
 
+Marginal mixtures use native `MixtureModel` with nested univariate constructors:
+
+```julia
+using RxInfer, LogDensityProblems, TransformVariables
+
+@model function normal_mixture(y)
+    theta ~ Beta(1.0, 1.0)
+    mu1 ~ Normal(mean = 0.0, var = 100.0)
+    mu2 ~ Normal(mean = 0.0, var = 100.0)
+    for i in eachindex(y)
+        y[i] ~ MixtureModel(
+            [Normal(mean = mu1, var = 1.0), Normal(mean = mu2, var = 1.0)],
+            [theta, 1.0 - theta])
+    end
+end
+
+problem = logdensity_model(normal_mixture(); data = (y = [-0.5, 0.2, 1.3],),
+    parameters = (:theta, :mu1, :mu2),
+    transforms = (theta = as(Real, 0.0, 1.0),))
+LogDensityProblems.logdensity(problem, [0.0, -0.7, 1.2])
+```
+
+The component constructors contribute to the mixture density only; they add no
+free variables or separate prior terms. A sampled variable cannot be used as a
+component constructor. The components must share continuous or discrete value
+support. Probability vectors may contain scalar graph expressions or fixed real
+values. Continuous mixture outputs may be latent; discrete outputs must be
+observed. This support belongs to the optional density extension and adds no
+message-passing rules.
+
 Vector-valued factors, deterministic observations, latent topology changes, other
 constraints, and generic PosteriorDB loading are outside this adapter.
 
@@ -120,11 +150,15 @@ root, run them through the package's usual test target:
 
 ```sh
 make test test_args="ext:LogDensityProblemsExt:binomial_logit_tests"
+make test test_args="ext:LogDensityProblemsExt:mixture_tests"
 ```
 
 The item checks the distribution and native small/batched graphs against
 independent density and gradient formulas, including extreme logits, zero trials,
 endpoint counts, data ownership and discrete-latent rejection.
+The mixture item checks native marginal densities and ordinary Enzyme gradients,
+including transformed weights and scales, small and batched graphs, component
+roles, and continuous and observed discrete outputs.
 
 The example environment also supports running the focused scripts directly:
 
@@ -134,6 +168,7 @@ julia --project=examples/logdensity test/logdensity_factor_tests.jl
 julia --project=examples/logdensity test/logdensity_batch_tests.jl
 julia --project=examples/logdensity test/logdensity_transform_tests.jl
 julia --project=examples/logdensity test/logdensity_binomial_logit_tests.jl
+julia --project=examples/logdensity test/logdensity_mixture_tests.jl
 julia --project=examples/logdensity examples/logdensity/benchmark.jl
 ```
 

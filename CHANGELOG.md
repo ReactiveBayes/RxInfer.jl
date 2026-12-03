@@ -8,6 +8,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [6.2.7] - Unreleased fork
+
+### Added
+- The LogDensityProblems adapter supports native univariate `MixtureModel`
+  factors with nested component constructors and probability vectors. Component
+  declarations are marginalized by the native distribution, without introducing
+  sampled component variables or extra prior terms. Continuous mixture outputs
+  and discrete observations retain ordinary Enzyme differentiation.
+
 ## [6.2.6] - Unreleased fork
 
 ### Fixed
