@@ -8,6 +8,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [6.2.6] - Unreleased fork
+
+### Added
+- `BinomialLogit(n, logitp)` supports observed binomial counts on the logit
+  scale in native models. Its log density reuses stable Bernoulli-logit scores
+  and the library binomial coefficient, including zero-trial and endpoint
+  counts, without rounding active logits to probabilities.
+
 ## [6.2.5] - Unreleased fork
 
 ### Fixed

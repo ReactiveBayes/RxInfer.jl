@@ -35,6 +35,7 @@ include("helpers.jl")
 include("rocket.jl")
 include("session.jl")
 include("telemetry.jl")
+include("distributions/binomial_logit.jl")
 
 include("score/actor.jl")
 include("score/diagnostics.jl")
