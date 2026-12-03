@@ -8,6 +8,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [6.2.4] - Unreleased fork
+
+### Added
+- The LogDensityProblems adapter accepts scalar TransformVariables transforms,
+  including bounded intervals and shifted positive or negative supports, with
+  their log Jacobians. Array parameters apply the transform elementwise.
+- Compact models group coordinate transforms by type, with runtime parameter
+  indices and bounds. Natural model factors and ordinary Enzyme differentiation
+  remain the density and gradient paths.
+
 ## [6.2.3] - Unreleased fork
 
 ### Changed

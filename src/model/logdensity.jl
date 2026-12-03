@@ -9,8 +9,11 @@ Prepare the exact joint log density of an RxInfer model with scalar continuous l
 `parameters` is a tuple of top-level variable names in the desired vector order.
 Arrays of scalar variables are flattened in Julia's column-major order. Every free
 variable must appear exactly once; deterministic outputs must not appear.
-`transforms` maps parameter names to `identity` (the default) or `exp` (positive
-parameters). The log absolute Jacobian is included, once per scalar parameter.
+`transforms` maps parameter names to `identity` (the default), `exp` (positive
+parameters), or scalar TransformVariables transformations such as
+`as(Real, 0.0, 1.0)` for an interval. A transform on an array of scalar variables
+applies independently to each element. The log absolute Jacobian is included,
+once per scalar parameter.
 Transforms are explicit: the adapter does not infer a support from a prior.
 
 The graph is prepared once. Stochastic factors use their declared `nodefunction`,
@@ -29,7 +32,7 @@ An uninformative factor adds no prior term. Its parameter still contributes the
 Jacobian of any declared transform. Discrete latent variables are rejected.
 It does not marginalize discrete variables,
 export vector-valued nodes, handle deterministic observations, or transform
-simplexes, bounded intervals, or covariance matrices. It evaluates a joint density;
+simplexes or covariance matrices. It evaluates a joint density;
 it does not run RxInfer message passing or evaluate variational free energy.
 
 See `examples/logdensity/eight_schools.jl` for centered and noncentered models.

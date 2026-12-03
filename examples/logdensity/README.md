@@ -47,8 +47,13 @@ problem = logdensity_model(eight_schools_centered(J=length(y), sigma=sigma);
 ```
 
 All free variables must appear once in `parameters`. Array variables flatten in
-Julia column-major order. Only `identity` and `exp` transforms are implemented;
-support is explicit and is not inferred from priors. Deterministic outputs are
+Julia column-major order. Transforms may be `identity`, `exp`, or scalar
+TransformVariables transformations. For example, with `using TransformVariables`,
+`transforms=(theta=as(Real, 0.0, 1.0),)` maps an unconstrained coordinate into
+the unit interval and includes its log Jacobian. Bounds remain runtime values.
+A transform on an array parameter applies independently to each element;
+simplex and covariance transforms are not supported. Support is explicit and
+is not inferred from priors. Deterministic outputs are
 computed, not sampled. Conditioned inputs are snapshotted at preparation, so
 changing data requires preparing another problem. Density evaluation has no
 shared mutable workspace and does not modify the parameter vector.

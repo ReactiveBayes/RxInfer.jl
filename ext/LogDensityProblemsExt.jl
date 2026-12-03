@@ -2,6 +2,7 @@ module LogDensityProblemsExt
 
 using RxInfer
 import LogDensityProblems
+import TransformVariables
 import RxInfer: GraphPPL, MessagePassingRulesBase, logdensity_model
 
 # Only structure is encoded in these types. Numerical data remain runtime fields.
@@ -40,6 +41,21 @@ end
 
 include("logdensity_trace.jl")
 
+# Keep the transformation and its Jacobian together. Apart from the original
+# identity/exp spellings, reuse TransformVariables' scalar transformation API.
+@inline coordinate_and_logjac(::typeof(identity), x) = (x, zero(x))
+@inline function coordinate_and_logjac(::typeof(exp), x)
+    value = exp(x)
+    return value, isfinite(value) && value > 0 ? x : oftype(float(x), -Inf)
+end
+@inline coordinate_and_logjac(t, x) = TransformVariables.transform_and_logjac(t, x)
+
+valid_transform(::typeof(identity)) = true
+valid_transform(::typeof(exp)) = true
+valid_transform(t) = applicable(TransformVariables.dimension, t) &&
+    TransformVariables.dimension(t) == 1 &&
+    applicable(TransformVariables.transform_and_logjac, t, 0.0)
+
 struct GraphLogDensity{T, C, O, S}
     transforms::T
     constants::C
@@ -65,15 +81,13 @@ reference_expr(::Type{T}) where {T <: Tuple} = Expr(:tuple, map(reference_expr, 
     body = Expr(:block, :(Base.require_one_based_indexing(x)),
         :(length(x) == $n || throw(DimensionMismatch($dimension_error))),
         :(lp = zero(float(eltype(x)))))
-    for (i, transform) in enumerate(fieldtypes(T))
+    for i in 1:n
         p = Symbol(:p_, i)
-        if transform === typeof(exp)
-            push!(body.args, :($p = exp(x[$i])))
-            push!(body.args, :(isfinite($p) && $p > 0 || return oftype(lp, -Inf)))
-            push!(body.args, :(lp += x[$i]))
-        else
-            push!(body.args, :($p = x[$i]))
-        end
+        jacobian = Symbol(:jacobian_, i)
+        push!(body.args, :(($p, $jacobian) = coordinate_and_logjac(problem.transforms[$i], x[$i])))
+        push!(body.args, :($p isa Real && $jacobian isa Real || throw(ArgumentError("transforms must return a scalar value and log Jacobian"))))
+        push!(body.args, :(isfinite($p) && isfinite($jacobian) || return oftype(lp, -Inf)))
+        push!(body.args, :(lp += $jacobian))
     end
     for (i, operation) in enumerate(fieldtypes(O))
         args = map(reference_expr, fieldtypes(fieldtype(operation, :args)))
@@ -124,13 +138,46 @@ struct ScoreBatch{F, A}
     functions::Vector{F}
     arguments::A
 end
-struct BatchedGraphLogDensity{C, B}
-    exponential::Vector{Bool}
+struct CoordinateBatch{T}
+    indices::Vector{Int}
+    transforms::Vector{T}
+end
+
+function coordinate_batches(transforms)
+    types = unique(typeof.(transforms))
+    return Tuple(map(types) do T
+        indices = findall(t -> typeof(t) === T, transforms)
+        CoordinateBatch(indices, T[deepcopy(transforms[i]) for i in indices])
+    end)
+end
+
+@inline function transform_coordinates!(parameters, x, batch::CoordinateBatch)
+    lp = zero(eltype(parameters))
+    @inbounds for j in eachindex(batch.indices)
+        i = batch.indices[j]
+        value, logjac = coordinate_and_logjac(batch.transforms[j], x[i])
+        value isa Real && logjac isa Real || throw(ArgumentError("transforms must return a scalar value and log Jacobian"))
+        isfinite(value) && isfinite(logjac) || return oftype(lp, -Inf)
+        parameters[i] = value
+        lp += logjac
+    end
+    return lp
+end
+@inline transform_coordinates!(parameters, x, ::Tuple{}) = zero(eltype(parameters))
+@inline function transform_coordinates!(parameters, x, batches::Tuple)
+    lp = transform_coordinates!(parameters, x, first(batches))
+    isfinite(lp) || return lp
+    return lp + transform_coordinates!(parameters, x, Base.tail(batches))
+end
+
+struct BatchedGraphLogDensity{C, T, B}
+    transforms::T
+    dimension::Int
     batches::B
     nresults::Int
 end
 
-LogDensityProblems.dimension(p::BatchedGraphLogDensity) = length(p.exponential)
+LogDensityProblems.dimension(p::BatchedGraphLogDensity) = p.dimension
 LogDensityProblems.capabilities(::Type{<:BatchedGraphLogDensity}) = LogDensityProblems.LogDensityOrder{0}()
 
 @inline column_value(c::ParameterColumn, i, parameters, results) = @inbounds parameters[c.indices[i]]
@@ -200,22 +247,13 @@ end
 
 function LogDensityProblems.logdensity(problem::BatchedGraphLogDensity{C}, x::AbstractVector{<:Real}) where {C}
     Base.require_one_based_indexing(x)
-    n = length(problem.exponential)
+    n = problem.dimension
     length(x) == n || throw(DimensionMismatch("expected $n parameters"))
     R = promote_type(float(eltype(x)), C)
     parameters = Vector{R}(undef, n)
     results = Vector{R}(undef, problem.nresults)
-    lp = zero(R)
-    @inbounds for i in eachindex(x)
-        if problem.exponential[i]
-            value = exp(x[i])
-            isfinite(value) && value > 0 || return oftype(lp, -Inf)
-            parameters[i] = value
-            lp += x[i]
-        else
-            parameters[i] = x[i]
-        end
-    end
+    lp = transform_coordinates!(parameters, x, problem.transforms)
+    isfinite(lp) || return lp
     return lp + evaluate_batches!(results, parameters, problem.batches)
 end
 
@@ -339,7 +377,8 @@ function batch_density(transforms, constants, original_operations, scores)
     end
     C = foldl(promote_type, (typeof(float(value)) for value in constants); init = Bool)
     blocks = Tuple(batches)
-    return BatchedGraphLogDensity{C, typeof(blocks)}(Bool[t === exp for t in transforms], blocks, nresults)
+    coordinates = coordinate_batches(transforms)
+    return BatchedGraphLogDensity{C, typeof(coordinates), typeof(blocks)}(coordinates, length(transforms), blocks, nresults)
 end
 
 # GraphPPL represents interface groups as several edges with the same name and
@@ -383,7 +422,7 @@ function prepare(model, data, parameters, transforms)
     length(unique(parameters)) == length(parameters) || throw(ArgumentError("duplicate parameter name"))
     parameter_names = Set(parameters)
     all(name -> name in parameter_names, keys(transforms)) || throw(ArgumentError("transform for an unknown parameter"))
-    all(t -> t === identity || t === exp, transforms) || throw(ArgumentError("supported transforms are identity and exp"))
+    all(valid_transform, transforms) || throw(ArgumentError("transforms must be identity, exp, or scalar TransformVariables transformations"))
 
     refs = Dict{GraphPPL.NodeLabel, Any}()
     constants = Any[]
@@ -481,7 +520,7 @@ function prepare(model, data, parameters, transforms)
             label in randoms || throw(ArgumentError("$name is not a free variable"))
             haskey(producers, label) && throw(ArgumentError("$name is a deterministic output"))
             haskey(refs, label) && throw(ArgumentError("duplicate parameter $name"))
-            push!(scalar_transforms, get(transforms, name, identity))
+            push!(scalar_transforms, deepcopy(get(transforms, name, identity)))
             refs[label] = RuntimeParameterRef(length(scalar_transforms))
         end
     end
