@@ -23,6 +23,37 @@ end
     end
 end
 
+# Rows select elements of a vector node: one centred multivariate variable ...
+@model function multivariate_centered_selector(y, K)
+    c ~ MvNormalMeanScalePrecision(zeros(K), 1.0)
+    m := mean(c)
+    for i in 1:K
+        y[i] ~ Normal(mean = getindex(c, i) - m, var = 1.0)
+    end
+end
+
+# ... or a linear predictor over scalar coefficients collected with `vcat`.
+@model function multivariate_assembled_selector(y, X, N, K)
+    local b
+    for k in 1:K
+        b[k] ~ Normal(mean = 0.0, var = 1.0)
+    end
+    bvec := vcat(b)
+    eta := X * bvec
+    for i in 1:N
+        y[i] ~ Normal(mean = getindex(eta, i), var = 1.0)
+    end
+end
+
+@model function multivariate_scalar_regression(y, x, N)
+    alpha ~ Normal(mean = 0.0, var = 4.0)
+    beta ~ Normal(mean = 0.0, var = 9.0)
+    sigma ~ Gamma(shape = 2.0, rate = 1.0)
+    for i in 1:N
+        y[i] ~ Normal(mean = alpha + beta * x[i], var = sigma^2)
+    end
+end
+
 multivariate_normal(x, m) = -(x - m)^2 / 2 - log(2pi) / 2
 multivariate_logpdf(x, m, S) = -dot(x - m, S \ (x - m)) / 2 - logdet(S) / 2 - length(x) * log(2pi) / 2
 
@@ -31,7 +62,7 @@ function multivariate_gradient_check(problem, q, expected, gradient)
     @test LogDensityProblems.logdensity(problem, q) ≈ expected rtol = 1.0e-12
     _, actual = Enzyme.autodiff(ReverseWithPrimal, LogDensityProblems.logdensity, Active, Const(problem), Duplicated(copy(q), g))
     @test actual ≈ expected rtol = 1.0e-12
-    @test g ≈ gradient rtol = 1.0e-10 atol = 1.0e-10
+    return @test g ≈ gradient rtol = 1.0e-10 atol = 1.0e-10
 end
 
 @testset "Multivariate variables, array constants and ordinary Enzyme" begin
@@ -71,4 +102,44 @@ end
         r = y .- X * q
         multivariate_gradient_check(problem, q, sum(multivariate_normal.(q, 0.0)) + sum(multivariate_normal.(y, X * q)), X' * r .- q)
     end
+end
+
+@testset "Array nodes in large graphs and evaluation modes" begin
+    # Each array result is computed once per call; the rows that index it run as one loop.
+    for K in (3, 200)
+        y = [sin(i) for i in 1:K]
+        problem = logdensity_model(multivariate_centered_selector(; K); data = (; y), parameters = (:c,))
+        @test nameof(typeof(problem)) == (K >= 128 ? :BatchedGraphLogDensity : :GraphLogDensity)
+        q = [0.2 * cos(i) for i in 1:K]
+        r = y .- (q .- sum(q) / K)
+        multivariate_gradient_check(problem, q, sum(multivariate_normal.(q, 0.0)) + sum(multivariate_normal.(r, 0.0)), r .- sum(r) / K .- q)
+    end
+    N, K = 300, 4
+    X = [sin(0.1 * i * k) for i in 1:N, k in 1:K]
+    y = [cos(0.3 * i) for i in 1:N]
+    q = [0.1 * cos(k) for k in 1:K]
+    r = y .- X * q
+    expected = sum(multivariate_normal.(q, 0.0)) + sum(multivariate_normal.(r, 0.0))
+    for evaluation in (:traced, :fused, :nodes)
+        problem = logdensity_model(multivariate_assembled_selector(; X, N, K); data = (; y), parameters = (:b,), evaluation)
+        @test nameof(typeof(problem)) == :BatchedGraphLogDensity
+        multivariate_gradient_check(problem, q, expected, X' * r .- q)
+    end
+
+    # The modes differ only in how much of a scalar graph is composed or traced.
+    N = 200
+    x = [sin(i) for i in 1:N]
+    y = [cos(0.3 * i) for i in 1:N]
+    q = [0.1, 0.2, 0.3]
+    a, b, s = q[1], q[2], exp(q[3])
+    r = y .- a .- b .* x
+    expected = -a^2 / 8 - log(8pi) / 2 - b^2 / 18 - log(18pi) / 2 + log(s) - s + q[3] -
+        sum(abs2, r) / (2s^2) - N * log(2pi * s^2) / 2
+    gradient = [sum(r) / s^2 - a / 4, sum(r .* x) / s^2 - b / 9, 1 - s + sum(abs2, r) / s^2 - N + 1]
+    for evaluation in (:traced, :fused, :nodes)
+        problem = logdensity_model(multivariate_scalar_regression(; x, N); data = (; y), parameters = (:alpha, :beta, :sigma), transforms = (sigma = exp,), evaluation)
+        @test nameof(typeof(problem)) == :BatchedGraphLogDensity
+        multivariate_gradient_check(problem, q, expected, gradient)
+    end
+    @test_throws ArgumentError logdensity_model(multivariate_scalar_regression(; x, N); data = (; y), parameters = (:alpha, :beta, :sigma), evaluation = :compiled)
 end

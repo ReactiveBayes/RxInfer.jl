@@ -8,6 +8,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [6.2.9] - Unreleased fork
+
+### Added
+- The LogDensityProblems adapter accepts multivariate variables, such as
+  `β ~ MvNormalMeanScalePrecision(zeros(K), 1.0)`, and array data and constants.
+  A multivariate variable takes as many coordinates as its distribution's length
+  and reaches its nodes as one vector, so `X * β`, `dot(X[i, :], β)`, `mean(c)`,
+  `vcat(b)` and `getindex(eta, i)` evaluate with RxInfer's own node functions.
+- Large graphs with array-valued nodes run as compact loops. Each array result is
+  computed once per call, and the nodes that index it read the same array.
+- `logdensity_model(...; evaluation = :traced)` chooses how much is done beyond
+  calling each node's function: `:traced` (the default, as before), `:fused`
+  (no factor tracing) or `:nodes` (no tracing and no composed chains).
+
 ## [6.2.8] - Unreleased fork
 
 ### Added

@@ -50,7 +50,7 @@ end
     @test isnothing(ext.trace_factor!(builder, branch, (ext.RuntimeParameterRef(1),)))
     @test isempty(builder.operations) && isempty(builder.constants) && isempty(builder.common) && isempty(builder.constant_refs)
     invalid_score = ext.ScoreBatch([complex], (ext.ConstantColumn([1.0]),))
-    @test_throws ArgumentError ext.evaluate_batch!(Float64[], Float64[], invalid_score)
+    @test_throws ArgumentError ext.evaluate_batch!(Float64[], (), Float64[], invalid_score)
 
     large_types = []
     for N in (7, 129, 513)

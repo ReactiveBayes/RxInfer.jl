@@ -18,6 +18,10 @@ end
 struct RuntimeResultRef
     index::Int
 end
+# An array-valued result in the batched evaluator, numbered in evaluation order.
+struct RuntimeArrayRef
+    index::Int
+end
 
 struct Operation{F, A}
     f::F
@@ -125,6 +129,8 @@ end
 struct SharedColumn{C}
     column::C
 end
+# Array result K, read by every node of a batch.
+struct ArrayColumn{K} end
 # Preparation IR stays untyped; only the final runtime columns specialize.
 struct FusedExpression
     f::Any
@@ -146,6 +152,15 @@ end
 struct CoordinateBatch{T}
     indices::Vector{Int}
     transforms::Vector{T}
+end
+# A node with an array output, such as `X * β`, evaluated once in batch order.
+struct ArrayBatch{F, A}
+    f::F
+    arguments::A
+end
+# The coordinates of a multivariate variable as one vector.
+struct CoordinateArrayBatch
+    indices::UnitRange{Int}
 end
 
 function coordinate_batches(transforms)
@@ -187,13 +202,14 @@ end
 LogDensityProblems.dimension(p::BatchedGraphLogDensity) = p.dimension
 LogDensityProblems.capabilities(::Type{<:BatchedGraphLogDensity}) = LogDensityProblems.LogDensityOrder{0}()
 
-@inline column_value(c::ParameterColumn, i, parameters, results) = @inbounds parameters[c.indices[i]]
-@inline column_value(c::ResultColumn, i, parameters, results) = @inbounds results[c.indices[i]]
-@inline column_value(c::ConstantColumn, i, parameters, results) = @inbounds c.values[i]
-@inline column_value(c::SharedColumn, i, parameters, results) = column_value(c.column, 1, parameters, results)
+@inline column_value(c::ParameterColumn, i, parameters, results, arrays) = @inbounds parameters[c.indices[i]]
+@inline column_value(c::ResultColumn, i, parameters, results, arrays) = @inbounds results[c.indices[i]]
+@inline column_value(c::ConstantColumn, i, parameters, results, arrays) = @inbounds c.values[i]
+@inline column_value(c::SharedColumn, i, parameters, results, arrays) = column_value(c.column, 1, parameters, results, arrays)
+@inline column_value(::ArrayColumn{K}, i, parameters, results, arrays) where {K} = arrays[K]
 # Emit a complete bounded expression, without recursive callbacks or relying
 # on the compiler to inline a chain of nested column_value specializations.
-column_expression(::Type, c, i) = :(column_value($c, $i, parameters, results))
+column_expression(::Type, c, i) = :(column_value($c, $i, parameters, results, arrays))
 function column_expression(::Type{T}, c, i) where {T <: Tuple}
     return Expr(:tuple, [column_expression(fieldtype(T, j), :($c[$j]), i) for j in 1:fieldcount(T)]...)
 end
@@ -206,7 +222,7 @@ function column_expression(::Type{CallColumn{F, A}}, c, i) where {F, A}
         $value
     end
 end
-@inline @generated function column_value(c::T, i, parameters, results) where {T <: Union{Tuple, CallColumn}}
+@inline @generated function column_value(c::T, i, parameters, results, arrays) where {T <: Union{Tuple, CallColumn}}
     return column_expression(T, :c, :i)
 end
 # Hoist shared scalars into generated local variables. The column descriptors
@@ -216,9 +232,9 @@ batch_column_expression(::Type{T}, c, i, hoisted) where {T} = column_expression(
 function batch_column_expression(::Type{T}, c, i, hoisted) where {T <: Tuple}
     return Expr(:tuple, [batch_column_expression(fieldtype(T, j), :($c[$j]), i, hoisted) for j in 1:fieldcount(T)]...)
 end
-function batch_column_expression(::Type{<:SharedColumn}, c, i, hoisted)
+function batch_column_expression(::Type{<:Union{SharedColumn, ArrayColumn}}, c, i, hoisted)
     value = gensym(:shared)
-    push!(hoisted, :($value = column_value($c, 1, parameters, results)))
+    push!(hoisted, :($value = column_value($c, 1, parameters, results, arrays)))
     return value
 end
 function batch_column_expression(::Type{CallColumn{F, A}}, c, i, hoisted) where {F, A}
@@ -231,12 +247,12 @@ function batch_column_expression(::Type{CallColumn{F, A}}, c, i, hoisted) where 
     end
 end
 
-@inline evaluate_batch!(results, parameters, batch::Union{OperationBatch, ScoreBatch}) =
-    evaluate_batch_kernel!(results, parameters, batch)
+@inline evaluate_batch!(results, arrays, parameters, batch::Union{OperationBatch, ScoreBatch}) =
+    evaluate_batch_kernel!(results, arrays, parameters, batch)
 
 # Generate the observation loop itself, so its bounded arithmetic cannot turn
 # back into a non-inlined expression call on every row.
-@generated function evaluate_batch_kernel!(results, parameters, batch::B) where {B <: Union{OperationBatch, ScoreBatch}}
+@generated function evaluate_batch_kernel!(results, arrays, parameters, batch::B) where {B <: Union{OperationBatch, ScoreBatch}}
     A = fieldtype(B, :arguments)
     hoisted = Expr[]
     args = [batch_column_expression(fieldtype(A, j), :(batch.arguments[$j]), :i, hoisted) for j in 1:fieldcount(A)]
@@ -265,9 +281,25 @@ end
         end
     end
 end
-@inline evaluate_batches!(results, parameters, ::Tuple{}) = zero(eltype(results))
-@inline evaluate_batches!(results, parameters, batches::Tuple) =
-    evaluate_batch!(results, parameters, first(batches)) + evaluate_batches!(results, parameters, Base.tail(batches))
+# Array results form a tuple that grows as their batches run, so each keeps its own type.
+@inline evaluate_batches!(results, arrays, parameters, ::Tuple{}) = zero(eltype(results))
+@inline evaluate_batches!(results, arrays, parameters, batches::Tuple) =
+    evaluate_batches!(results, arrays, parameters, first(batches), Base.tail(batches))
+@inline evaluate_batches!(results, arrays, parameters, batch, rest) =
+    evaluate_batch!(results, arrays, parameters, batch) + evaluate_batches!(results, arrays, parameters, rest)
+@inline evaluate_batches!(results, arrays, parameters, batch::Union{ArrayBatch, CoordinateArrayBatch}, rest) =
+    evaluate_batches!(results, (arrays..., evaluate_array(results, arrays, parameters, batch)), parameters, rest)
+@inline evaluate_array(results, arrays, parameters, batch::CoordinateArrayBatch) = parameters[batch.indices]
+@generated function evaluate_array(results, arrays, parameters, batch::ArrayBatch{F, A}) where {F, A}
+    hoisted = Expr[]
+    args = [batch_column_expression(fieldtype(A, j), :(batch.arguments[$j]), 1, hoisted) for j in 1:fieldcount(A)]
+    return quote
+        $(hoisted...)
+        value = batch.f($(args...))
+        value isa AbstractArray{<:Real} || throw(ArgumentError("array node outputs must be real arrays"))
+        value
+    end
+end
 
 function LogDensityProblems.logdensity(problem::BatchedGraphLogDensity{C}, x::AbstractVector{<:Real}) where {C}
     Base.require_one_based_indexing(x)
@@ -278,13 +310,14 @@ function LogDensityProblems.logdensity(problem::BatchedGraphLogDensity{C}, x::Ab
     results = Vector{R}(undef, problem.nresults)
     lp = transform_coordinates!(parameters, x, problem.transforms)
     isfinite(lp) || return lp
-    return lp + evaluate_batches!(results, parameters, problem.batches)
+    return lp + evaluate_batches!(results, (), parameters, problem.batches)
 end
 
 reference_index(::Union{ParameterRef{I}, ConstantRef{I}, ResultRef{I}}) where {I} = I
-reference_index(r::Union{RuntimeParameterRef, RuntimeConstantRef, RuntimeResultRef}) = r.index
+reference_index(r::Union{RuntimeParameterRef, RuntimeConstantRef, RuntimeResultRef, RuntimeArrayRef}) = r.index
 reference_depth(::Union{ParameterRef, ConstantRef, RuntimeParameterRef, RuntimeConstantRef}, depths) = 0
-reference_depth(r::Union{ResultRef, RuntimeResultRef}, depths) = depths[reference_index(r)]
+reference_depth(r::Union{ResultRef, RuntimeResultRef}, depths) = depths.results[reference_index(r)]
+reference_depth(r::RuntimeArrayRef, depths) = depths.arrays[r.index]
 reference_depth(rs::Tuple, depths) = maximum(r -> reference_depth(r, depths), rs; init = 0)
 reference_depth(r::FusedExpression, depths) = reference_depth(r.args, depths)
 reference_kind(::Union{ParameterRef, RuntimeParameterRef}, constants) = ParameterColumn
@@ -292,11 +325,17 @@ reference_kind(::Union{ResultRef, RuntimeResultRef}, constants) = ResultColumn
 reference_kind(r::Union{ConstantRef, RuntimeConstantRef}, constants) = ConstantColumn{typeof(constants[reference_index(r)])}
 reference_kind(rs::Tuple, constants) = map(r -> reference_kind(r, constants), rs)
 reference_kind(r::FusedExpression, constants) = (CallColumn, typeof(r.f), reference_kind(r.args, constants))
+reference_kind(r::RuntimeArrayRef, constants) = (ArrayColumn, r.index)
 
-function reference_column(refs, constants)
+# `slots` numbers array results in evaluation order.
+function reference_column(refs, constants, slots)
     r = first(refs)
+    if r isa RuntimeArrayRef
+        all(item -> isequal(item, r), refs) || throw(ArgumentError("a batch reads one array result"))
+        return ArrayColumn{slots[r.index]}()
+    end
     if length(refs) > 1 && all(item -> isequal(item, r), refs)
-        return SharedColumn(reference_column([r], constants))
+        return SharedColumn(reference_column([r], constants, slots))
     end
     r isa Union{ParameterRef, RuntimeParameterRef} && return ParameterColumn(reference_index.(refs))
     r isa Union{ResultRef, RuntimeResultRef} && return ResultColumn(reference_index.(refs))
@@ -308,10 +347,10 @@ function reference_column(refs, constants)
         F = typeof(r.f)
         return CallColumn(
             F[item.f for item in refs],
-            ntuple(i -> reference_column([item.args[i] for item in refs], constants), length(r.args))
+            ntuple(i -> reference_column([item.args[i] for item in refs], constants, slots), length(r.args))
         )
     end
-    return ntuple(i -> reference_column([item[i] for item in refs], constants), length(r))
+    return ntuple(i -> reference_column([item[i] for item in refs], constants, slots), length(r))
 end
 
 static_reference(r::RuntimeParameterRef) = ParameterRef{r.index}()
@@ -333,13 +372,13 @@ visit_results(f, r) = nothing
 visit_results(f, r::RuntimeResultRef) = f(r.index)
 visit_results(f, rs::Tuple) = foreach(r -> visit_results(f, r), rs)
 remap_results(r, indices) = r
-remap_results(r::RuntimeResultRef, indices) = RuntimeResultRef(indices[r.index])
-remap_results(rs::Tuple, indices) = map(r -> remap_results(r, indices), rs)
-remap_results(r::FusedExpression, indices) = FusedExpression(r.f, remap_results(r.args, indices))
+remap_results(r::RuntimeResultRef, targets) = targets[r.index]
+remap_results(rs::Tuple, targets) = map(r -> remap_results(r, targets), rs)
+remap_results(r::FusedExpression, targets) = FusedExpression(r.f, remap_results(r.args, targets))
 
 # Fuse a bounded tree of single-use producers into its consuming kernel.
 # Shared intermediates stay explicit; every original producer is evaluated once.
-function fused_operations(operations, scores)
+function fused_operations(operations, scores, is_array, fusion_budget)
     uses = zeros(Int, length(operations))
     foreach(op -> visit_results(i -> uses[i] += 1, op.args), operations)
     is_score = falses(length(operations))
@@ -347,12 +386,12 @@ function fused_operations(operations, scores)
     expressions, costs = Any[], Int[]
     omitted = falses(length(operations))
     for op in operations
-        budget = Ref(32)
+        budget = Ref(fusion_budget)
         function expand(r)
             r isa Tuple && return map(expand, r)
             if r isa RuntimeResultRef
                 i = r.index
-                if uses[i] == 1 && !is_score[i] && costs[i] <= budget[]
+                if uses[i] == 1 && !is_score[i] && !is_array[i] && costs[i] <= budget[]
                     budget[] -= costs[i]
                     omitted[i] = true
                     return expressions[i]
@@ -361,29 +400,42 @@ function fused_operations(operations, scores)
             return r
         end
         push!(expressions, FusedExpression(op.f, map(expand, op.args)))
-        push!(costs, 33 - budget[])
+        push!(costs, fusion_budget + 1 - budget[])
     end
     kept = findall(!, omitted)
     indices = zeros(Int, length(operations))
-    nresults = 0
+    targets = Vector{Any}(nothing, length(operations))
+    nresults = narrays = 0
     for i in kept
-        if !is_score[i]
+        is_score[i] && continue
+        if is_array[i]
+            indices[i] = narrays += 1
+            targets[i] = RuntimeArrayRef(indices[i])
+        else
             indices[i] = nresults += 1
+            targets[i] = RuntimeResultRef(indices[i])
         end
     end
-    ops = [Operation(expressions[i].f, remap_results(expressions[i].args, indices)) for i in kept]
-    return ops, indices[kept], is_score[kept], nresults
+    ops = [Operation(expressions[i].f, remap_results(expressions[i].args, targets)) for i in kept]
+    return ops, indices[kept], is_score[kept], is_array[kept], nresults, narrays
 end
 
-function batch_density(transforms, constants, original_operations, scores)
-    operations, outputs, score_flags, nresults = fused_operations(original_operations, scores)
-    depths = zeros(Int, nresults)
+# Each array-valued node is a batch of its own; scalar nodes that read it share its slot.
+function batch_density(transforms, constants, original_operations, scores, is_array, fusion_budget)
+    operations, outputs, score_flags, array_flags, nresults, narrays =
+        fused_operations(original_operations, scores, is_array, fusion_budget)
+    depths = (results = zeros(Int, nresults), arrays = zeros(Int, narrays))
     groups = Dict{Any, Vector{Int}}()
     order = Any[]
     for (i, operation) in enumerate(operations)
         depth = 1 + reference_depth(operation.args, depths)
-        score_flags[i] || (depths[outputs[i]] = depth)
-        key = (depth, typeof(operation.f), reference_kind(operation.args, constants), score_flags[i])
+        key = if array_flags[i]
+            depths.arrays[outputs[i]] = depth
+            (depth, :array, outputs[i])
+        else
+            score_flags[i] || (depths.results[outputs[i]] = depth)
+            (depth, typeof(operation.f), reference_kind(operation.args, constants), score_flags[i])
+        end
         if !haskey(groups, key)
             groups[key] = Int[]
             push!(order, key)
@@ -391,20 +443,54 @@ function batch_density(transforms, constants, original_operations, scores)
         push!(groups[key], i)
     end
     sort!(order; by = first, alg = Base.Sort.MergeSort)
+    slots = zeros(Int, narrays)
+    foreach(key -> key[2] === :array && (slots[key[3]] = count(!iszero, slots) + 1), order)
     batches = map(order) do key
         indices = groups[key]
         first_op = operations[first(indices)]
+        if key[2] === :array
+            return array_batch(first_op, constants, slots)
+        end
         F = typeof(first_op.f)
         functions = F[operations[i].f for i in indices]
         arguments = ntuple(length(first_op.args)) do j
-            reference_column([operations[i].args[j] for i in indices], constants)
+            reference_column([operations[i].args[j] for i in indices], constants, slots)
         end
         last(key) ? ScoreBatch(functions, arguments) : OperationBatch(functions, arguments, outputs[indices])
     end
-    C = foldl(promote_type, (typeof(float(value)) for value in constants); init = Bool)
+    C = foldl(promote_type, (constant_eltype(value) for value in constants); init = Bool)
     blocks = Tuple(batches)
     coordinates = coordinate_batches(transforms)
     return BatchedGraphLogDensity{C, typeof(coordinates), typeof(blocks)}(coordinates, length(transforms), blocks, nresults)
+end
+
+constant_eltype(value::AbstractArray) = float(eltype(value))
+constant_eltype(value) = typeof(float(value))
+
+function array_batch(operation, constants, slots)
+    args = operation.args
+    if operation.f === collect_coordinates && all(r -> r isa RuntimeParameterRef, args) &&
+            all(i -> args[i].index == args[1].index + i - 1, eachindex(args))
+        return CoordinateArrayBatch(args[1].index:args[end].index)
+    end
+    return ArrayBatch(operation.f, ntuple(j -> reference_column([args[j]], constants, slots), length(args)))
+end
+
+"""
+Representative values of a graph's operations: each coordinate at its transform's
+value at 0, constants as given, and each listed operation computed from those.
+`nothing` marks a factor score, which is scalar by construction and is not evaluated.
+"""
+function representative_values!(values, operations, scores_only, parameters, constants)
+    value(r::RuntimeParameterRef) = parameters[r.index]
+    value(r::RuntimeConstantRef) = constants[r.index]
+    value(r::RuntimeResultRef) = values[r.index]
+    value(rs::Tuple) = map(value, rs)
+    for i in (length(values) + 1):length(operations)
+        op = operations[i]
+        push!(values, i in scores_only ? nothing : op.f(map(value, op.args)...))
+    end
+    return values
 end
 
 # GraphPPL represents interface groups as several edges with the same name and
@@ -474,16 +560,18 @@ end
 
 function logdensity_model(
         generator::GraphPPL.ModelGenerator;
-        data = (;), parameters::Tuple, transforms::NamedTuple = (;)
+        data = (;), parameters::Tuple, transforms::NamedTuple = (;), evaluation::Symbol = :traced
     )
     # No inference plugins: graph materialization must not require message rules
     # or initialize approximate beliefs just to evaluate a joint density.
     snapshot = deepcopy(NamedTuple(data))
     model = RxInfer.getmodel(RxInfer.create_model(generator | snapshot))
-    return prepare(model, snapshot, parameters, transforms)
+    return prepare(model, snapshot, parameters, transforms, evaluation)
 end
 
-function prepare(model, data, parameters, transforms)
+function prepare(model, data, parameters, transforms, evaluation = :traced)
+    evaluation in (:traced, :fused, :nodes) ||
+        throw(ArgumentError("evaluation must be :traced, :fused or :nodes, got :$evaluation"))
     all(p -> p isa Symbol, parameters) || throw(ArgumentError("parameters must be variable names"))
     length(unique(parameters)) == length(parameters) || throw(ArgumentError("duplicate parameter name"))
     parameter_names = Set(parameters)
@@ -658,15 +746,37 @@ function prepare(model, data, parameters, transforms)
         return ref
     end
     scalar_graph = !any(c -> c isa AbstractArray, constants) && all(isnothing, map(lengths, collect(keys(parameter_transforms))))
+    # Which deterministic results are arrays, from one evaluation at a representative
+    # point. A graph whose representative evaluation fails keeps the scalar-only paths.
+    representative_parameters = [first(coordinate_and_logjac(t, 0.0)) for t in scalar_transforms]
+    values = Any[]
+    scalar_by_construction = Set{Int}()
+    probed = Ref(true)
+    function representative(n)
+        probed[] || return false
+        try
+            representative_values!(values, view(operations, 1:n), scalar_by_construction, representative_parameters, constants)
+        catch error
+            error isa Union{InterruptException, OutOfMemoryError, StackOverflowError} && rethrow()
+            probed[] = false
+        end
+        return probed[]
+    end
+    is_scalar(r::RuntimeParameterRef) = true
+    is_scalar(r::RuntimeConstantRef) = !(constants[r.index] isa AbstractArray)
+    is_scalar(r::RuntimeResultRef) = representative(r.index) && !(values[r.index] isa AbstractArray)
+    is_scalar(rs::Tuple) = all(is_scalar, rs)
     tracer = FactorTraceBuilder(operations, constants, constant_refs, common_arithmetic)
     trace_failures = Set{Any}()
     for (f, inputs) in factors
         args = map(resolve, inputs)
-        if scalar_graph && length(factors) >= 128 && traceable_factor(f)
+        if evaluation === :traced && length(factors) >= 128 && traceable_factor(f) && (scalar_graph || is_scalar(args))
             key = (typeof(f), reference_kind(args, constants))
             if !(key in trace_failures)
+                n = length(operations)
                 traced = trace_factor!(tracer, f, args)
                 if !isnothing(traced)
+                    union!(scalar_by_construction, (n + 1):length(operations))
                     push!(scores, traced)
                     continue
                 end
@@ -674,13 +784,27 @@ function prepare(model, data, parameters, transforms)
             end
         end
         push!(operations, Operation(f, args))
+        push!(scalar_by_construction, length(operations))
         push!(scores, RuntimeResultRef(length(operations)))
     end
     # Resolve unused deterministic outputs too, so unsupported nodes/cycles do
     # not disappear silently. Each one is still evaluated only once.
     foreach(resolve, keys(producers))
+    fusion_budget = evaluation === :nodes ? 0 : 32
     if scalar_graph && length(operations) >= 128 && all(op -> batchable_function(op.f), operations)
-        return batch_density(scalar_transforms, constants, operations, scores)
+        return batch_density(scalar_transforms, constants, operations, scores, falses(length(operations)), fusion_budget)
+    end
+    # Graphs with arrays batch their scalar nodes once they are large; an array
+    # result is computed once and its scalar readers share it.
+    large = length(operations) >= 128 || length(scalar_transforms) >= 128
+    if large && representative(length(operations)) && (!scalar_graph || any(v -> v isa AbstractArray, values))
+        is_array = [v isa AbstractArray for v in values]
+        batchable = all(eachindex(operations)) do i
+            f, v = operations[i].f, values[i]
+            i in scalar_by_construction ? batchable_function(f) :
+                v isa AbstractArray{<:Real} || v isa AbstractFloat || batchable_function(f) && v isa Real
+        end
+        batchable && return batch_density(scalar_transforms, constants, operations, scores, is_array, fusion_budget)
     end
     static_ops = Tuple(Operation(op.f, static_reference(op.args)) for op in operations)
     return GraphLogDensity(Tuple(scalar_transforms), Tuple(constants), static_ops, Tuple(static_reference.(scores)))
