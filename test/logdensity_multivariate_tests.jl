@@ -54,6 +54,22 @@ end
     end
 end
 
+# Scaled coefficients assembled with `vcat` over a vector of scalar variables,
+# as in a regularized horseshoe.
+@model function multivariate_gathered_coefficients(y, X, N, D)
+    local z, beta
+    s ~ Normal(mean = 1.0, var = 1.0)
+    for j in 1:D
+        z[j] ~ Normal(mean = 0.0, var = 1.0)
+        beta[j] := z[j] * s
+    end
+    coefficients := vcat(beta)
+    eta := X * coefficients
+    for i in 1:N
+        y[i] ~ Normal(mean = getindex(eta, i), var = 1.0)
+    end
+end
+
 multivariate_normal(x, m) = -(x - m)^2 / 2 - log(2pi) / 2
 multivariate_logpdf(x, m, S) = -dot(x - m, S \ (x - m)) / 2 - logdet(S) / 2 - length(x) * log(2pi) / 2
 
@@ -142,4 +158,25 @@ end
         multivariate_gradient_check(problem, q, expected, gradient)
     end
     @test_throws ArgumentError logdensity_model(multivariate_scalar_regression(; x, N); data = (; y), parameters = (:alpha, :beta, :sigma), evaluation = :compiled)
+end
+
+@testset "vcat of many scalar variables" begin
+    # The elements are the rows of one column, so the batches' types and their
+    # compiled gradient do not depend on how many elements there are (both
+    # sizes are past the 128 factors where factor tracing starts).
+    ext = Base.get_extension(RxInfer, :LogDensityProblemsExt)
+    N = 30
+    types = map((150, 400)) do D
+        X = [0.3sin(i * j / 11) for i in 1:N, j in 1:D]
+        y = [cos(0.3 * i) for i in 1:N]
+        problem = logdensity_model(multivariate_gathered_coefficients(; X, N, D); data = (; y), parameters = (:s, :z))
+        @test count(b -> b isa ext.GatheredArrayBatch, problem.batches) == 1
+        q = [0.7; [0.2 * cos(j) for j in 1:D]]
+        s, z = q[1], q[2:end]
+        r = y .- X * (s .* z)
+        expected = multivariate_normal(s, 1.0) + sum(multivariate_normal.(z, 0.0)) + sum(multivariate_normal.(r, 0.0))
+        multivariate_gradient_check(problem, q, expected, [1 - s + dot(z, X' * r); -z .+ s .* (X' * r)])
+        typeof(problem.batches)
+    end
+    @test types[1] === types[2]
 end

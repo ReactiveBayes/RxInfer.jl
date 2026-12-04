@@ -208,3 +208,45 @@ end
         @test q == original
     end
 end
+
+@model function wide_broadcast_regression(y, x1, x2, x3, x4, x5, x6, x7, x8)
+    local beta
+    for k in 1:9
+        beta[k] ~ Normal(mean = 0.0, var = 4.0)
+    end
+    sigma ~ Uninformative()
+    y .~ Normal(mean = beta[1] .+ beta[2] .* x1 .+ beta[3] .* x2 .+ beta[4] .* x3 .+ beta[5] .* x4 .+
+        beta[6] .* x5 .+ beta[7] .* x6 .+ beta[8] .* x7 .+ beta[9] .* x8, var = sigma^2)
+end
+
+@testset "32 or more batches run unrolled" begin
+    # Indicator-like covariates (zeros in varying rows, as in PosteriorDB's nes)
+    # give each row's fused mean chain its own shape. Fused graphs then have 32
+    # or more batches, where recursion over a tuple of batches stops unrolling.
+    for (N, evaluation) in ((60, :fused), (60, :nodes), (200, :traced))
+        X = [ones(N) [mod(i, j + 1) == 0 ? 0.0 : 0.3sin(i * j) for i in 1:N, j in 1:8]]
+        y = [0.4cos(i / 5) + 0.1i / N for i in 1:N]
+        p = logdensity_model(
+            wide_broadcast_regression(; (Symbol(:x, j) => X[:, j + 1] for j in 1:8)...);
+            data = (; y), parameters = (:beta, :sigma), transforms = (sigma = exp,), evaluation
+        )
+        @test nameof(typeof(p)) == :BatchedGraphLogDensity
+        evaluation === :nodes || @test length(p.batches) >= 32
+        for scale in (0.1, -0.2)
+            q = scale .* cos.(collect(1:10))
+            beta, sigma = q[1:9], exp(q[10])
+            residual = y .- X * beta
+            lp = sum(-b^2 / 8 - log(2) - log(2pi) / 2 for b in beta) + q[10] -
+                N * (log(sigma) + log(2pi) / 2) - sum(abs2, residual) / (2sigma^2)
+            expected = [-beta ./ 4 .+ X' * residual ./ sigma^2; 1 - N + sum(abs2, residual) / sigma^2]
+            original, g = copy(q), zero(q)
+            _, actual = Enzyme.autodiff(
+                ReverseWithPrimal, LogDensityProblems.logdensity,
+                Active, Const(p), Duplicated(q, g)
+            )
+            @test actual ≈ lp rtol = 1.0e-12
+            @test g ≈ expected rtol = 1.0e-10
+            @test q == original
+        end
+    end
+end

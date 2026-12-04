@@ -162,6 +162,14 @@ end
 struct CoordinateArrayBatch
     indices::UnitRange{Int}
 end
+# `vcat` of scalars, such as `vcat(beta)` over a vector of scalar variables.
+# Its arguments are the rows of one column, so neither the batch's type nor
+# the call grows with the number of elements.
+struct GatheredArrayBatch{C}
+    column::C
+    length::Int
+end
+const AnyArrayBatch = Union{ArrayBatch, CoordinateArrayBatch, GatheredArrayBatch}
 
 function coordinate_batches(transforms)
     types = unique(typeof.(transforms))
@@ -281,15 +289,38 @@ end
         end
     end
 end
-# Array results form a tuple that grows as their batches run, so each keeps its own type.
-@inline evaluate_batches!(results, arrays, parameters, ::Tuple{}) = zero(eltype(results))
-@inline evaluate_batches!(results, arrays, parameters, batches::Tuple) =
-    evaluate_batches!(results, arrays, parameters, first(batches), Base.tail(batches))
-@inline evaluate_batches!(results, arrays, parameters, batch, rest) =
-    evaluate_batch!(results, arrays, parameters, batch) + evaluate_batches!(results, arrays, parameters, rest)
-@inline evaluate_batches!(results, arrays, parameters, batch::Union{ArrayBatch, CoordinateArrayBatch}, rest) =
-    evaluate_batches!(results, (arrays..., evaluate_array(results, arrays, parameters, batch)), parameters, rest)
+# The batches run as straight-line code. Recursing with `Base.tail` stops being
+# unrolled at 32 batches, and the tuples it then builds on the heap defeat
+# Enzyme's static activity analysis. Array results form a tuple that grows as
+# their batches run, so each keeps its own type.
+@generated function evaluate_batches!(results, arrays, parameters, batches::Tuple)
+    body = Expr[:(lp = zero(eltype(results)))]
+    current = :arrays
+    for (k, B) in enumerate(fieldtypes(batches))
+        batch = :(getfield(batches, $k))
+        if B <: AnyArrayBatch
+            next = Symbol(:arrays_, k)
+            push!(body, :($next = ($current..., evaluate_array(results, $current, parameters, $batch))))
+            current = next
+        else
+            push!(body, :(lp += evaluate_batch!(results, $current, parameters, $batch)))
+        end
+    end
+    return Expr(:block, body..., :(return lp))
+end
 @inline evaluate_array(results, arrays, parameters, batch::CoordinateArrayBatch) = parameters[batch.indices]
+@generated function evaluate_array(results, arrays, parameters, batch::GatheredArrayBatch{C}) where {C}
+    hoisted = Expr[]
+    value = batch_column_expression(C, :(batch.column), :i, hoisted)
+    return quote
+        $(hoisted...)
+        array = Vector{eltype(results)}(undef, batch.length)
+        @inbounds for i in 1:batch.length
+            array[i] = $value
+        end
+        array
+    end
+end
 @generated function evaluate_array(results, arrays, parameters, batch::ArrayBatch{F, A}) where {F, A}
     hoisted = Expr[]
     args = [batch_column_expression(fieldtype(A, j), :(batch.arguments[$j]), 1, hoisted) for j in 1:fieldcount(A)]
@@ -385,8 +416,10 @@ function fused_operations(operations, scores, is_array, fusion_budget)
     foreach(r -> is_score[r.index] = true, scores)
     expressions, costs = Any[], Int[]
     omitted = falses(length(operations))
-    for op in operations
-        budget = Ref(fusion_budget)
+    for (k, op) in enumerate(operations)
+        # An array node reads its scalar arguments as stored results, so the
+        # scalar work feeding it forms ordinary batches.
+        budget = Ref(is_array[k] ? 0 : fusion_budget)
         function expand(r)
             r isa Tuple && return map(expand, r)
             if r isa RuntimeResultRef
@@ -465,6 +498,11 @@ function batch_density(transforms, constants, original_operations, scores, is_ar
 end
 
 constant_eltype(value::AbstractArray) = float(eltype(value))
+# Parameters, results and fused expressions are scalar; array results are not.
+scalar_reference(r::Union{ConstantRef, RuntimeConstantRef}, constants) = constants[reference_index(r)] isa Real
+scalar_reference(r::RuntimeArrayRef, constants) = false
+scalar_reference(r::Tuple, constants) = false
+scalar_reference(r, constants) = true
 constant_eltype(value) = typeof(float(value))
 
 function array_batch(operation, constants, slots)
@@ -472,6 +510,12 @@ function array_batch(operation, constants, slots)
     if operation.f === collect_coordinates && all(r -> r isa RuntimeParameterRef, args) &&
             all(i -> args[i].index == args[1].index + i - 1, eachindex(args))
         return CoordinateArrayBatch(args[1].index:args[end].index)
+    end
+    if operation.f === vcat && length(args) > 1 && all(r -> scalar_reference(r, constants), args)
+        kind = reference_kind(first(args), constants)
+        if all(r -> isequal(reference_kind(r, constants), kind), args)
+            return GatheredArrayBatch(reference_column(collect(args), constants, slots), length(args))
+        end
     end
     return ArrayBatch(operation.f, ntuple(j -> reference_column([args[j]], constants, slots), length(args)))
 end

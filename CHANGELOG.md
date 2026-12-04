@@ -22,6 +22,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   calling each node's function: `:traced` (the default, as before), `:fused`
   (no factor tracing) or `:nodes` (no tracing and no composed chains).
 
+### Fixed
+- Ordinary Enzyme Reverse differentiates graphs whose loops form 32 or more
+  batches, such as a regression with several indicator covariates; the batches
+  now run as straight-line code.
+- `vcat` of many scalar variables, as in a regularized horseshoe's coefficients,
+  is filled in one loop, so its compiled gradient no longer grows with the
+  number of elements.
+
 ## [6.2.8] - Unreleased fork
 
 ### Added
