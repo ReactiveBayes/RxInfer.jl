@@ -39,6 +39,10 @@ struct FixedDistributionFactor{D}
 end
 @inline (f::FixedDistributionFactor)(out) = logpdf(f.distribution, out)
 
+# The coordinates of a multivariate variable, such as `β ~ MvNormal(...)`, as
+# the vector its factors and deterministic nodes receive.
+@inline collect_coordinates(xs::Vararg{Real}) = [xs...]
+
 include("logdensity_mixtures.jl")
 include("logdensity_coordinates.jl")
 include("logdensity_trace.jl")
@@ -97,7 +101,7 @@ reference_expr(::Type{T}) where {T <: Tuple} = Expr(:tuple, map(reference_expr, 
         args = map(reference_expr, fieldtypes(fieldtype(operation, :args)))
         value = Symbol(:v_, i)
         push!(body.args, :($value = problem.operations[$i].f($(args...))))
-        push!(body.args, :($value isa Real || throw(ArgumentError("only scalar real node outputs are supported"))))
+        push!(body.args, :($value isa Union{Real, AbstractArray{<:Real}} || throw(ArgumentError("node outputs must be real scalars or real arrays"))))
     end
     for ref in fieldtypes(S)
         push!(body.args, :(lp += $(reference_expr(ref))))
@@ -430,6 +434,44 @@ end
 
 positional_inputs(inputs) = Tuple(Iterators.flatten(v isa Tuple ? v : (v,) for v in inputs))
 
+function parameter_labels(context, name)
+    labels = context[name]
+    return labels isa GraphPPL.NodeLabel ? (labels,) : vec(collect(labels))
+end
+
+"""
+The length of each multivariate stochastic variable, `nothing` for a scalar one.
+It is the length of the distribution that samples the variable, built from
+representative inputs: constants as given, a parameter at its transform's
+value at 0, and deterministic nodes computed from those.
+"""
+function variable_lengths(samplers, producers, parameter_transforms, fixed_value)
+    lengths = Dict{GraphPPL.NodeLabel, Union{Nothing, Int}}()
+    visiting = Set{GraphPPL.NodeLabel}()
+    function representative(label)
+        label isa Tuple && return map(representative, label)
+        GraphPPL.is_nodelabel(label) || return label
+        haskey(producers, label) && return let (f, args) = producers[label]
+            f(map(representative, args)...)
+        end
+        n = variable_length(label)
+        haskey(samplers, label) || haskey(parameter_transforms, label) || return fixed_value(label)
+        value = first(coordinate_and_logjac(get(parameter_transforms, label, identity), 0.0))
+        return isnothing(n) ? value : fill(value, n)
+    end
+    function variable_length(label)
+        haskey(lengths, label) && return lengths[label]
+        label in visiting && throw(ArgumentError("cyclic distribution inputs at $label"))
+        haskey(samplers, label) || return nothing
+        push!(visiting, label)
+        f, inputs = samplers[label]
+        distribution = f isa Distribution ? f : f(map(representative, inputs)...)
+        delete!(visiting, label)
+        return lengths[label] = distribution isa UnivariateDistribution ? nothing : length(distribution)
+    end
+    return variable_length
+end
+
 function logdensity_model(
         generator::GraphPPL.ModelGenerator;
         data = (;), parameters::Tuple, transforms::NamedTuple = (;)
@@ -477,10 +519,14 @@ function prepare(model, data, parameters, transforms)
                 value = f(map(arg -> GraphPPL.is_nodelabel(arg) ? fixed_value(arg) : arg, args)...)
             end
         end
-        value isa Real || throw(ArgumentError("data and constants must be scalar real values: $label"))
+        value isa Real || value isa AbstractArray{<:Real} ||
+            throw(ArgumentError("data and constants must be real scalars or real arrays: $label"))
         return fixed_values[label] = deepcopy(value)
     end
 
+    # The distribution and inputs that sample each stochastic variable, used to
+    # find the length of a multivariate parameter.
+    samplers = Dict{GraphPPL.NodeLabel, Any}()
     mixtures, component_nodes, captured_constants = prepare_mixtures(model)
     GraphPPL.variable_nodes(model) do label, node
         label in captured_constants && return
@@ -528,9 +574,11 @@ function prepare(model, data, parameters, transforms)
                 length(inputs) == 1 || throw(ArgumentError("unexpected inputs for Uninformative"))
                 return
             end
-            (f isa Type && f <: UnivariateDistribution) || f isa UnivariateDistribution ||
-                throw(ArgumentError("only univariate distribution factors are supported: $f"))
-            if (f isa Type && f <: DiscreteUnivariateDistribution) || f isa DiscreteUnivariateDistribution
+            SupportedDistribution = Distribution{<:Union{Univariate, Multivariate}}
+            (f isa Type && f <: SupportedDistribution) || f isa SupportedDistribution ||
+                throw(ArgumentError("only univariate and multivariate distribution factors are supported: $f"))
+            samplers[out] = (f, positional_inputs(inputs[2:end]))
+            if (f isa Type && f <: DiscreteDistribution) || f isa DiscreteDistribution
                 # A continuous LDP may have discrete observations. It must not
                 # turn a discrete latent variable into a differentiable real.
                 haskey(refs, out) || throw(ArgumentError("discrete factor $f requires an observed output"))
@@ -551,16 +599,29 @@ function prepare(model, data, parameters, transforms)
     end
 
     context = GraphPPL.getcontext(model)
+    parameter_transforms = Dict{GraphPPL.NodeLabel, Any}()
     for name in parameters
         haskey(context, name) || throw(ArgumentError("unknown parameter $name"))
-        labels = context[name]
-        labels = labels isa GraphPPL.NodeLabel ? (labels,) : vec(collect(labels))
-        for label in labels
+        for label in parameter_labels(context, name)
             label in randoms || throw(ArgumentError("$name is not a free variable"))
             haskey(producers, label) && throw(ArgumentError("$name is a deterministic output"))
-            haskey(refs, label) && throw(ArgumentError("duplicate parameter $name"))
-            push!(scalar_transforms, deepcopy(get(transforms, name, identity)))
+            haskey(parameter_transforms, label) && throw(ArgumentError("duplicate parameter $name"))
+            parameter_transforms[label] = get(transforms, name, identity)
+        end
+    end
+    lengths = variable_lengths(samplers, producers, parameter_transforms, fixed_value)
+    for name in parameters, label in parameter_labels(context, name)
+        transform = parameter_transforms[label]
+        n = lengths(label)
+        if isnothing(n)
+            push!(scalar_transforms, deepcopy(transform))
             refs[label] = RuntimeParameterRef(length(scalar_transforms))
+        else
+            # Each element is one coordinate with the parameter's scalar transform.
+            first = length(scalar_transforms) + 1
+            foreach(_ -> push!(scalar_transforms, deepcopy(transform)), 1:n)
+            push!(operations, Operation(collect_coordinates, Tuple(RuntimeParameterRef(i) for i in first:(first + n - 1))))
+            refs[label] = RuntimeResultRef(length(operations))
         end
     end
     for label in randoms
@@ -596,11 +657,12 @@ function prepare(model, data, parameters, transforms)
         delete!(visiting, label)
         return ref
     end
+    scalar_graph = !any(c -> c isa AbstractArray, constants) && all(isnothing, map(lengths, collect(keys(parameter_transforms))))
     tracer = FactorTraceBuilder(operations, constants, constant_refs, common_arithmetic)
     trace_failures = Set{Any}()
     for (f, inputs) in factors
         args = map(resolve, inputs)
-        if length(factors) >= 128 && traceable_factor(f)
+        if scalar_graph && length(factors) >= 128 && traceable_factor(f)
             key = (typeof(f), reference_kind(args, constants))
             if !(key in trace_failures)
                 traced = trace_factor!(tracer, f, args)
@@ -617,7 +679,7 @@ function prepare(model, data, parameters, transforms)
     # Resolve unused deterministic outputs too, so unsupported nodes/cycles do
     # not disappear silently. Each one is still evaluated only once.
     foreach(resolve, keys(producers))
-    if length(operations) >= 128 && all(op -> batchable_function(op.f), operations)
+    if scalar_graph && length(operations) >= 128 && all(op -> batchable_function(op.f), operations)
         return batch_density(scalar_transforms, constants, operations, scores)
     end
     static_ops = Tuple(Operation(op.f, static_reference(op.args)) for op in operations)
