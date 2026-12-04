@@ -1,6 +1,7 @@
 module RxInfer
 
 using Reexport
+import TransformVariables
 
 # The engine, the rule system a model's nodes are declared with, the node packages RxInfer
 # loads by default (the standard nodes with Probit, the Delta node, which `:=` with any function
@@ -35,12 +36,14 @@ include("helpers.jl")
 include("rocket.jl")
 include("session.jl")
 include("telemetry.jl")
+include("distributions/binomial_logit.jl")
 
 include("score/actor.jl")
 include("score/diagnostics.jl")
 
 include("model/model.jl")
 include("model/graphppl.jl")
+include("model/logdensity.jl")
 include("model/plugins/reactivemp_inference.jl")
 include("model/plugins/reactivemp_free_energy.jl")
 include("model/plugins/reactivemp_force_marginal_computation_plugin.jl")
