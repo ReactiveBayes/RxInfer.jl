@@ -4,6 +4,7 @@ using RxInfer
 import LogDensityProblems
 import TransformVariables
 import RxInfer: GraphPPL, MessagePassingRulesBase, logdensity_model
+import LinearAlgebra: UniformScaling
 
 # Only structure is encoded in these types. Numerical data remain runtime fields.
 struct ParameterRef{I} end
@@ -651,8 +652,10 @@ function prepare(model, data, parameters, transforms, evaluation = :traced)
                 value = f(map(arg -> GraphPPL.is_nodelabel(arg) ? fixed_value(arg) : arg, args)...)
             end
         end
-        value isa Real || value isa AbstractArray{<:Real} ||
-            throw(ArgumentError("data and constants must be real scalars or real arrays: $label"))
+        # `UniformScaling` is RxInfer's identity covariance (`covariance = I`);
+        # the distributions take it as is, without a dense N×N matrix.
+        value isa Real || value isa AbstractArray{<:Real} || value isa UniformScaling{<:Real} ||
+            throw(ArgumentError("data and constants must be real scalars, real arrays or a real multiple of I: $label"))
         return fixed_values[label] = deepcopy(value)
     end
 

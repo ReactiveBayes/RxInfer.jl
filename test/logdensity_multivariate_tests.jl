@@ -7,6 +7,14 @@ using Test, RxInfer, LogDensityProblems, Enzyme, LinearAlgebra
     y ~ MvNormal(mean = X * ω, covariance = Λ)
 end
 
+# The notebook's own spelling: the design matrix is built from basis functions
+# inside the model, and both covariances are RxInfer's identity `I`.
+@model function notebook_feature_regression(ϕs, x, y, μ, Σ, Λ)
+    ω ~ MvNormal(mean = μ, covariance = Σ)
+    Φₓ = [ϕ(xᵢ) for xᵢ in x, ϕ in ϕs]
+    y ~ MvNormal(mean = Φₓ * ω, covariance = Λ)
+end
+
 # An intercept, coefficients and an iid noise precision.
 @model function multivariate_iid_regression(X, y, N, K)
     α ~ Normal(mean = 0.0, variance = 1.0)
@@ -117,6 +125,22 @@ end
         q = [0.1 * cos(k) for k in 1:K]
         r = y .- X * q
         multivariate_gradient_check(problem, q, sum(multivariate_normal.(q, 0.0)) + sum(multivariate_normal.(y, X * q)), X' * r .- q)
+    end
+end
+
+@testset "Identity covariances (`covariance = I`)" begin
+    N = 12
+    x = collect(range(-2, 2, length = N))
+    y = [cos(0.3 * i) for i in 1:N]
+    ϕs = [(t) -> t^i for i in 0:3]
+    Φ = [ϕ(t) for t in x, ϕ in ϕs]
+    for (Σ, Λ) in ((I, I), (2.0I, 0.5I))
+        problem = logdensity_model(notebook_feature_regression(; ϕs, x, μ = zeros(4), Σ, Λ); data = (; y), parameters = (:ω,))
+        @test LogDensityProblems.dimension(problem) == 4
+        for ω in ([0.3, -0.4, 0.1, 0.05], [-1.0, 2.0, 0.0, -0.2])
+            @test LogDensityProblems.logdensity(problem, ω) ≈
+                multivariate_logpdf(ω, zeros(4), Matrix(Σ, 4, 4)) + multivariate_logpdf(y, Φ * ω, Matrix(Λ, N, N)) rtol = 1.0e-12
+        end
     end
 end
 
