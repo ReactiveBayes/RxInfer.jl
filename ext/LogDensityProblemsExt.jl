@@ -4,7 +4,7 @@ using RxInfer
 import LogDensityProblems
 import TransformVariables
 import RxInfer: GraphPPL, MessagePassingRulesBase, logdensity_model
-import LinearAlgebra: UniformScaling
+import LinearAlgebra: UniformScaling, dot
 
 # Only structure is encoded in these types. Numerical data remain runtime fields.
 struct ParameterRef{I} end
@@ -454,8 +454,102 @@ function fused_operations(operations, scores, is_array, fusion_budget)
     return ops, indices[kept], is_score[kept], is_array[kept], nresults, narrays
 end
 
+# The array result and the constant real vector of `dot(a, c)` or `dot(c, a)`.
+function dot_operands(operation, constants, is_array)
+    operation.f === dot && length(operation.args) == 2 || return nothing
+    a, c = operation.args
+    a isa RuntimeConstantRef && ((a, c) = (c, a))
+    a isa RuntimeResultRef && is_array[a.index] && c isa RuntimeConstantRef || return nothing
+    constants[c.index] isa AbstractVector{<:Real} || return nothing
+    return a, c
+end
+
+# The scalar elements of an array result that only collects them: the
+# coordinates of a multivariate parameter, or `vcat` of scalars.
+function collected_elements(operations, constants, is_array, a)
+    operation = operations[a.index]
+    operation.f === collect_coordinates || operation.f === vcat || return nothing
+    all(x -> scalar_reference(x, constants) && !(x isa RuntimeResultRef && is_array[x.index]), operation.args) ||
+        return nothing
+    return operation.args
+end
+
+# Up to this length, `dot(a, c)` over collected scalars is expanded into the
+# scalar products it sums. Its 2n - 1 operations then fit the fusion budget.
+const DOT_EXPANSION_LIMIT = 16
+
+# Lower `dot(a, c)` with a constant real vector `c`, such as an autoregression's
+# `dot(beta, y[(t - 1):-1:(t - K)])` at each time step. Left as they are, these
+# nodes are one BLAS call each, and so are their reverse-mode derivatives.
+# - If `a` collects at most DOT_EXPANSION_LIMIT scalars, such as the coordinates
+#   of `beta ~ MvNormal(...)`, the node becomes the sum of the products
+#   `c[j] * a[j]`: scalar nodes that batch and fuse like any other.
+# - Otherwise, nodes that read one array result with constant vectors of one
+#   length are the rows of one matrix-vector product: the stacked vectors times
+#   `a`, computed once as an array node. Each node reads its own element.
+function lower_dot_products(constants, operations, scores, is_array)
+    expanded = Dict{Int, Any}()
+    groups = Dict{Any, Vector{Int}}()
+    order = Any[]
+    for (k, operation) in enumerate(operations)
+        operands = dot_operands(operation, constants, is_array)
+        isnothing(operands) && continue
+        a, c = operands
+        n = length(constants[c.index])
+        elements = collected_elements(operations, constants, is_array, a)
+        if !isnothing(elements) && length(elements) == n <= DOT_EXPANSION_LIMIT
+            expanded[k] = elements
+            continue
+        end
+        key = (a.index, n, eltype(constants[c.index]))
+        haskey(groups, key) || (groups[key] = Int[]; push!(order, key))
+        push!(groups[key], k)
+    end
+    filter!(key -> length(groups[key]) > 1, order)
+    isempty(order) && isempty(expanded) && return constants, operations, scores, is_array
+    constants = copy(constants)
+    constant!(value) = (push!(constants, value); RuntimeConstantRef(length(constants)))
+    lowered, lowered_is_array = Any[], Bool[]
+    function emit!(f, args, array = false)
+        push!(lowered, Operation(f, args))
+        push!(lowered_is_array, array)
+        return RuntimeResultRef(length(lowered))
+    end
+    dot_vector(operation) = collect(constants[last(dot_operands(operation, constants, is_array)).index])
+    products = Dict{Int, Any}()
+    rows = Dict{Int, Tuple{Int, Int}}()
+    for key in order
+        members = groups[key]
+        products[first(members)] = (first(key), constant!(permutedims(reduce(hcat, map(k -> dot_vector(operations[k]), members)))))
+        foreach(((row, k),) -> rows[k] = (first(members), row), enumerate(members))
+    end
+    targets = Vector{Any}(nothing, length(operations))
+    for (k, operation) in enumerate(operations)
+        targets[k] = if haskey(expanded, k)
+            c = dot_vector(operation)
+            terms = Any[emit!(*, (constant!(c[j]), remap_results(x, targets))) for (j, x) in enumerate(expanded[k])]
+            while length(terms) > 1
+                terms = Any[i < length(terms) ? emit!(+, (terms[i], terms[i + 1])) : terms[i] for i in 1:2:length(terms)]
+            end
+            only(terms)
+        elseif haskey(rows, k)
+            product, row = rows[k]
+            if product == k
+                a, matrix = products[k]
+                products[k] = emit!(*, (matrix, targets[a]), true)
+            end
+            emit!(getindex, (products[product], constant!(row)))
+        else
+            emit!(operation.f, remap_results(operation.args, targets), is_array[k])
+        end
+    end
+    return constants, lowered, [targets[r.index] for r in scores], lowered_is_array
+end
+
 # Each array-valued node is a batch of its own; scalar nodes that read it share its slot.
 function batch_density(transforms, constants, original_operations, scores, is_array, fusion_budget)
+    constants, original_operations, scores, is_array =
+        lower_dot_products(constants, original_operations, scores, is_array)
     operations, outputs, score_flags, array_flags, nresults, narrays =
         fused_operations(original_operations, scores, is_array, fusion_budget)
     depths = (results = zeros(Int, nresults), arrays = zeros(Int, narrays))

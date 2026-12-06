@@ -31,6 +31,15 @@ end
     end
 end
 
+# An autoregression in its natural spelling: each step's mean is the dot product
+# of the coefficients with that step's lagged observations.
+@model function multivariate_autoregression(y, yobs, K, T)
+    β ~ MvNormalMeanScalePrecision(zeros(K), 1.0)
+    for t in (K + 1):T
+        y[t] ~ Normal(mean = dot(β, yobs[(t - 1):-1:(t - K)]), var = 1.0)
+    end
+end
+
 # Rows select elements of a vector node: one centred multivariate variable ...
 @model function multivariate_centered_selector(y, K)
     c ~ MvNormalMeanScalePrecision(zeros(K), 1.0)
@@ -203,4 +212,30 @@ end
         typeof(problem.batches)
     end
     @test types[1] === types[2]
+end
+
+@testset "Row dot products with constant vectors" begin
+    # Up to DOT_EXPANSION_LIMIT coordinates, each dot product becomes the scalar
+    # products it sums; past it, the rows share one matrix-vector product.
+    # Either way no row calls `dot`. Both operand orders are covered.
+    ext = Base.get_extension(RxInfer, :LogDensityProblemsExt)
+    mentions(T, F) = T === F || T isa DataType && any(p -> p isa Type && mentions(p, F), T.parameters)
+    for K in (4, 20)
+        T = 200 + K
+        yobs = [sin(0.37 * t) + 0.1 * cos(t) for t in 1:T]
+        L = [yobs[t - j] for t in (K + 1):T, j in 1:K]
+        q = [0.05 * cos(k) for k in 1:K]
+        r = yobs[(K + 1):T] .- L * q
+        expected = sum(multivariate_normal.(q, 0.0)) + sum(multivariate_normal.(r, 0.0))
+        for evaluation in (:traced, :fused, :nodes)
+            problem = logdensity_model(multivariate_autoregression(; yobs, K, T); data = (; y = yobs), parameters = (:β,), evaluation)
+            @test problem isa ext.BatchedGraphLogDensity
+            @test !mentions(typeof(problem.batches), typeof(dot))
+            @test count(b -> b isa ext.ArrayBatch && b.f === (*), problem.batches) == (K > ext.DOT_EXPANSION_LIMIT)
+            multivariate_gradient_check(problem, q, expected, L' * r .- q)
+        end
+        problem = logdensity_model(multivariate_row_dot(; X = L, K); data = (; y = yobs[(K + 1):T]), parameters = (:β,))
+        @test !mentions(typeof(problem.batches), typeof(dot))
+        multivariate_gradient_check(problem, q, expected, L' * r .- q)
+    end
 end
