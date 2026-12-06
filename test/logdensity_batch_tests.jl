@@ -250,3 +250,32 @@ end
         end
     end
 end
+
+@testset "Repeated covariate values keep rows in one batch" begin
+    # `prepare` stores identical arithmetic once, such as `beta * x[i]` for
+    # every `i` with the same indicator or count `x[i]`. Those shared products
+    # must not split otherwise identical likelihood rows into separate batches.
+    N = 257
+    y = [cos(i * 0.11) for i in 1:N]
+    model(x) = logdensity_model(
+        batched_regression(; x, N); data = (; y),
+        parameters = (:alpha, :beta, :sigma), transforms = (sigma = exp,)
+    )
+    continuous = model([sin(i * 0.17) for i in 1:N])
+    @test nameof(typeof(continuous)) == :BatchedGraphLogDensity
+    for x in ([Float64(isodd(i)) for i in 1:N], [Float64(i % 3) for i in 1:N])
+        p = model(x)
+        @test nameof(typeof(p)) == :BatchedGraphLogDensity
+        @test length(p.batches) == length(continuous.batches)
+        for q in ([0.2, -0.5, -2.0], [-0.8, 1.3, 0.1])
+            expected, gradient = batched_regression_reference(q, y, x)
+            g = zero(q)
+            _, actual = Enzyme.autodiff(
+                ReverseWithPrimal, LogDensityProblems.logdensity,
+                Active, Const(p), Duplicated(copy(q), g)
+            )
+            @test actual ≈ expected rtol = 2.0e-13 atol = 2.0e-10
+            @test g ≈ gradient rtol = 2.0e-12 atol = 2.0e-9
+        end
+    end
+end

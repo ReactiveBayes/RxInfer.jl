@@ -408,26 +408,38 @@ remap_results(r::RuntimeResultRef, targets) = targets[r.index]
 remap_results(rs::Tuple, targets) = map(r -> remap_results(r, targets), rs)
 remap_results(r::FusedExpression, targets) = FusedExpression(r.f, remap_results(r.args, targets))
 
-# Fuse a bounded tree of single-use producers into its consuming kernel.
-# Shared intermediates stay explicit; every original producer is evaluated once.
+# Additions, subtractions and multiplications are cheaper to repeat in each
+# node that reads them than to store once and read back.
+repeatable_function(f) = f === (+) || f === (-) || f === (*)
+
+# Fuse a bounded tree of producers into each consuming kernel: single-use
+# producers, and shared producers made only of repeatable arithmetic. The
+# second kind matters where `prepare` coalesced identical nodes of different
+# observations, such as `beta[k] * x[i]` for every `i` with the same `x[i]`:
+# stored once, they split otherwise identical rows into many small batches.
+# Other shared intermediates, such as the logarithm of a common scale, stay
+# explicit and are evaluated once.
 function fused_operations(operations, scores, is_array, fusion_budget)
     uses = zeros(Int, length(operations))
     foreach(op -> visit_results(i -> uses[i] += 1, op.args), operations)
     is_score = falses(length(operations))
     foreach(r -> is_score[r.index] = true, scores)
     expressions, costs = Any[], Int[]
-    omitted = falses(length(operations))
+    repeatable = falses(length(operations))
+    fused = zeros(Int, length(operations))
     for (k, op) in enumerate(operations)
         # An array node reads its scalar arguments as stored results, so the
         # scalar work feeding it forms ordinary batches.
         budget = Ref(is_array[k] ? 0 : fusion_budget)
+        only_repeatable = Ref(repeatable_function(op.f))
         function expand(r)
             r isa Tuple && return map(expand, r)
             if r isa RuntimeResultRef
                 i = r.index
-                if uses[i] == 1 && !is_score[i] && !is_array[i] && costs[i] <= budget[]
+                if !is_score[i] && !is_array[i] && costs[i] <= budget[] && (uses[i] == 1 || repeatable[i])
                     budget[] -= costs[i]
-                    omitted[i] = true
+                    fused[i] += 1
+                    only_repeatable[] &= repeatable[i]
                     return expressions[i]
                 end
             end
@@ -435,7 +447,9 @@ function fused_operations(operations, scores, is_array, fusion_budget)
         end
         push!(expressions, FusedExpression(op.f, map(expand, op.args)))
         push!(costs, fusion_budget + 1 - budget[])
+        repeatable[k] = only_repeatable[]
     end
+    omitted = (fused .== uses) .& (uses .> 0)
     kept = findall(!, omitted)
     indices = zeros(Int, length(operations))
     targets = Vector{Any}(nothing, length(operations))
