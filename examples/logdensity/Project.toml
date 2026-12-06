@@ -1,0 +1,16 @@
+[deps]
+BenchmarkTools = "6e4b80f9-dd63-53aa-95a3-0cdb28fa8baf"
+Enzyme = "7da242da-08ed-463a-9acd-ee780be4f1d9"
+LogDensityProblems = "6fdf6af0-433a-55f7-b3ed-c6c6e0b8df7c"
+LogDensityProblemsAD = "996a588d-648d-4e1f-a8f0-a84b347e47b1"
+RxInfer = "86711068-29c9-4ff7-b620-ae75d7495b3d"
+TransformVariables = "84d833dd-6860-57f9-a1a7-6da5db126cff"
+
+[compat]
+BenchmarkTools = "1"
+Enzyme = "0.13"
+LogDensityProblems = "2"
+LogDensityProblemsAD = "1"
+RxInfer = "6.2.8"
+TransformVariables = "0.8.28"
+julia = "1.10"

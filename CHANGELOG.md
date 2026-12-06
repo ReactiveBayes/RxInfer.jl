@@ -8,6 +8,115 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [6.2.9] - Unreleased fork
+
+### Added
+- The LogDensityProblems adapter accepts multivariate variables, such as
+  `β ~ MvNormalMeanScalePrecision(zeros(K), 1.0)`, and array data and constants.
+  A multivariate variable takes as many coordinates as its distribution's length
+  and reaches its nodes as one vector, so `X * β`, `dot(X[i, :], β)`, `mean(c)`,
+  `vcat(b)` and `getindex(eta, i)` evaluate with RxInfer's own node functions.
+- Large graphs with array-valued nodes run as compact loops. Each array result is
+  computed once per call, and the nodes that index it read the same array.
+- `logdensity_model(...; evaluation = :traced)` chooses how much is done beyond
+  calling each node's function: `:traced` (the default, as before), `:fused`
+  (no factor tracing) or `:nodes` (no tracing and no composed chains).
+
+### Fixed
+- Ordinary Enzyme Reverse differentiates graphs whose loops form 32 or more
+  batches, such as a regression with several indicator covariates; the batches
+  now run as straight-line code.
+- `vcat` of many scalar variables, as in a regularized horseshoe's coefficients,
+  is filled in one loop, so its compiled gradient no longer grows with the
+  number of elements.
+
+## [6.2.8] - Unreleased fork
+
+### Added
+- Array parameters may use native `TransformVariables.UnitSimplex(K)` block
+  coordinates. The adapter expands K-1 unconstrained inputs into K scalar graph
+  values and adds one block Jacobian, while retaining elementwise scalar
+  transforms on other parameters. K=1 consumes no input coordinates.
+
+## [6.2.7] - Unreleased fork
+
+### Added
+- The LogDensityProblems adapter supports native univariate `MixtureModel`
+  factors with nested component constructors and probability vectors. Component
+  declarations are marginalized by the native distribution, without introducing
+  sampled component variables or extra prior terms. Continuous mixture outputs
+  and discrete observations retain ordinary Enzyme differentiation.
+
+## [6.2.6] - Unreleased fork
+
+### Fixed
+- The normal package test runner now includes the batched log-density, native
+  factor, and coordinate-transform regression suites.
+- Load the direct TransformVariables dependency with RxInfer, so package hygiene
+  checks succeed before the optional LogDensityProblems extension is activated.
+
+### Added
+- `BinomialLogit(n, logitp)` supports observed binomial counts on the logit
+  scale in native models. Its log density reuses stable Bernoulli-logit scores
+  and the library binomial coefficient, including zero-trial and endpoint
+  counts, without rounding active logits to probabilities.
+
+### Fixed
+- Chained addition and multiplication in deterministic `:=` model statements
+  now use the same binary-node rewrite as `~` statements. Expressions such as
+  `eta[i] := beta * x1[i] * x2[i]` no longer fail with an input-interface count
+  error during graph construction.
+
+## [6.2.5] - Unreleased fork
+
+### Fixed
+- Nested shared expressions in compact log-density kernels now hoist scalar
+  values into local variables while retaining column descriptors in the prepared
+  model. Ordinary Enzyme reverse differentiation no longer constructs mixed
+  active and constant objects in these expressions. A native changepoint
+  regression checks the density and gradient against an independent formula.
+
+## [6.2.4] - Unreleased fork
+
+### Added
+- The LogDensityProblems adapter accepts scalar TransformVariables transforms,
+  including bounded intervals and shifted positive or negative supports, with
+  their log Jacobians. Array parameters apply the transform elementwise.
+- Compact models group coordinate transforms by type, with runtime parameter
+  indices and bounds. Natural model factors and ordinary Enzyme differentiation
+  remain the density and gradient paths.
+
+## [6.2.3] - Unreleased fork
+
+### Changed
+- The exact-density backend compiles repeated scalar graph operations into compact
+  loops, keeping observation indices and values in runtime arrays. It shares pure
+  arithmetic, fuses single-use intermediates, and reduces factor scores directly.
+- Preparation can trace the existing native factors' arithmetic to share work such
+  as a Gaussian likelihood's log variance across observations. Unsupported factor
+  operations or symbolic control flow retain the original factor call. Custom
+  deterministic nodes retain the typed straight-line evaluator.
+- Added analytic density/ordinary Enzyme gradient checks for large Gaussian and
+  logistic models, duplicate-factor multiplicity, tracing rollback, data ownership,
+  transform extremes, and typed custom-node fallback. No model-specific density or
+  derivative implementation is introduced.
+
+## [6.2.2] - Unreleased fork
+
+### Added
+- The exact-density backend accepts observed discrete univariate factors and
+  native `Uninformative()` factors. Discrete latent variables remain unsupported;
+  an uninformative factor adds no prior term, while declared parameter transforms
+  still contribute their Jacobians.
+
+## [6.2.1] - Unreleased fork
+
+### Added
+- Optional `LogDensityProblems` extension with `logdensity_model`: prepare an
+  exact joint density from scalar continuous model graphs, with explicit latent
+  ordering, identity/exponential transforms and their Jacobians, and compiled
+  deterministic evaluation. Includes both PosteriorDB eight-schools models.
+
 ## [6.2.0] - 2026-12-01
 
 ### Added

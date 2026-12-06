@@ -50,3 +50,12 @@ Below you can find a list of **exported** methods from RxInfer.jl. All methods (
 using RxInfer #hide
 foreach(println, names(RxInfer))
 ```
+
+## Exact joint log densities
+
+The optional `LogDensityProblems` interface prepares a model for evaluating its joint log density.
+
+```@docs
+RxInfer.logdensity_model
+RxInfer.BinomialLogit
+```

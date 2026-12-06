@@ -61,6 +61,14 @@ end
     output = :(s ~ (((s1 * s2) * s3) * s4) * s5)
     @test apply_pipeline(input, compose_simple_operators_with_brackets) ==
         output
+
+    input = :(s := s1 * s2 * s3 + s4 + s5)
+    output = :(s := (((s1 * s2) * s3) + s4) + s5)
+    @test apply_pipeline(input, compose_simple_operators_with_brackets) == output
+
+    input = :(s := s1 * s2 * s3 where {meta = :keep})
+    output = :(s := (s1 * s2) * s3 where {meta = :keep})
+    @test apply_pipeline(input, compose_simple_operators_with_brackets) == output
 end
 
 @testitem "inject_tilderhs_aliases" begin
