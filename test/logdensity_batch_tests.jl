@@ -10,6 +10,33 @@ using Test, RxInfer, LogDensityProblems, Enzyme
     end
 end
 
+@testset "Vector readers of separate matrices keep their own array slots" begin
+    # These two matrix results have identical function/argument types. They
+    # cannot be grouped as vector rows, nor can their vec consumers be grouped
+    # by a shared producer group that has no shared runtime storage.
+    ext = Base.get_extension(RxInfer, :LogDensityProblemsExt)
+    matrix(x, c) = [x c; c 1.0]
+    parameter = ext.RuntimeParameterRef(1)
+    result(i) = ext.RuntimeResultRef(i)
+    operations = [
+        ext.Operation(matrix, (parameter, ext.RuntimeConstantRef(1))),
+        ext.Operation(matrix, (parameter, ext.RuntimeConstantRef(2))),
+        ext.Operation(vec, (result(1),)),
+        ext.Operation(vec, (result(2),)),
+        ext.Operation(sum, (result(3),)),
+        ext.Operation(sum, (result(4),)),
+    ]
+    p = ext.batch_density([identity], [2.0, 3.0], operations, result.([5, 6]),
+        Any[(2, 2), (2, 2), (4,), (4,), nothing, nothing], 32)
+    for x in (-0.7, 0.3, 2.0)
+        g = [0.0]
+        _, value = Enzyme.autodiff(ReverseWithPrimal, LogDensityProblems.logdensity,
+            Active, Const(p), Duplicated([x], g))
+        @test value ≈ 2x + 12
+        @test only(g) ≈ 2.0
+    end
+end
+
 batch_integer_node(x) = floor(Int, x)
 batch_integer_consumer(x::Int) = Float64(x)
 @model function typed_batch_intermediate(y, N)
@@ -219,10 +246,10 @@ end
         beta[6] .* x5 .+ beta[7] .* x6 .+ beta[8] .* x7 .+ beta[9] .* x8, var = sigma^2)
 end
 
-@testset "32 or more batches run unrolled" begin
+@testset "Indicator covariates across evaluation modes" begin
     # Indicator-like covariates (zeros in varying rows, as in PosteriorDB's nes)
-    # give each row's fused mean chain its own shape. Fused graphs then have 32
-    # or more batches, where recursion over a tuple of batches stops unrolling.
+    # used to split each row's mean chain into a different batch shape. Keep
+    # checking the model's density and gradient as fusion combines those rows.
     for (N, evaluation) in ((60, :fused), (60, :nodes), (200, :traced))
         X = [ones(N) [mod(i, j + 1) == 0 ? 0.0 : 0.3sin(i * j) for i in 1:N, j in 1:8]]
         y = [0.4cos(i / 5) + 0.1i / N for i in 1:N]
@@ -231,7 +258,6 @@ end
             data = (; y), parameters = (:beta, :sigma), transforms = (sigma = exp,), evaluation
         )
         @test nameof(typeof(p)) == :BatchedGraphLogDensity
-        evaluation === :nodes || @test length(p.batches) >= 32
         for scale in (0.1, -0.2)
             q = scale .* cos.(collect(1:10))
             beta, sigma = q[1:9], exp(q[10])
@@ -248,6 +274,42 @@ end
             @test g ≈ expected rtol = 1.0e-10
             @test q == original
         end
+    end
+end
+
+@model function deep_scalar_chain(y, offsets, N)
+    x ~ Normal(mean = 0.0, var = 1.0)
+    h[1] := tanh(x + offsets[1])
+    for k in 2:N
+        h[k] := tanh(h[k - 1] + offsets[k])
+    end
+    y ~ Normal(mean = h[N], var = 1.0)
+end
+
+@testset "32 or more batches run unrolled" begin
+    # Dependency depth, with fusion disabled, guarantees more than 32 batches
+    # even when repeated arithmetic no longer fragments independent rows.
+    N = 65
+    offsets = [0.1sin(k) for k in 1:N]
+    y = 0.4
+    p = logdensity_model(deep_scalar_chain(; offsets, N); data = (; y),
+        parameters = (:x,), evaluation = :nodes)
+    @test nameof(typeof(p)) == :BatchedGraphLogDensity
+    @test length(p.batches) >= 32
+    for x in (-0.5, 0.3, 1.2)
+        h, dh = x, 1.0
+        for offset in offsets
+            h = tanh(h + offset)
+            dh *= 1 - h^2
+        end
+        expected = -log(2pi) - x^2 / 2 - (y - h)^2 / 2
+        expected_gradient = -x + (y - h) * dh
+        q, g = [x], [0.0]
+        _, actual = Enzyme.autodiff(ReverseWithPrimal, LogDensityProblems.logdensity,
+            Active, Const(p), Duplicated(q, g))
+        @test actual ≈ expected rtol = 1.0e-12
+        @test only(g) ≈ expected_gradient rtol = 1.0e-10
+        @test q == [x]
     end
 end
 
@@ -278,4 +340,58 @@ end
             @test g ≈ gradient rtol = 2.0e-12 atol = 2.0e-9
         end
     end
+end
+
+row_softmax(v) = (e = exp.(v .- maximum(v)); e ./ sum(e))
+@model function categorical_scores(c, x, N)
+    local s1, s2, p
+    a ~ Normal(mean = 0.0, var = 1.0)
+    b ~ Normal(mean = 0.0, var = 1.0)
+    for n in 1:N
+        s1[n] := a * x[n]
+        s2[n] := b - a * x[n]
+        p[n] := row_softmax(vcat(0.0, s1[n], s2[n]))
+        c[n] ~ Categorical(p[n])
+    end
+end
+
+@testset "Per-observation vectors run as one row array batch" begin
+    # A probability vector per observation is an array node per row. Its rows
+    # are one batch, so the number of batches does not grow with the data.
+    ext = Base.get_extension(RxInfer, :LogDensityProblemsExt)
+    function reference(q, c, x)
+        a, b = q
+        lp, ga, gb = -a^2 / 2 - b^2 / 2 - log(2pi), -a, -b
+        for n in eachindex(c)
+            v = [0.0, a * x[n], b - a * x[n]]
+            dv_da, dv_db = [0.0, x[n], -x[n]], [0.0, 0.0, 1.0]
+            m = maximum(v)
+            w = exp.(v .- m)
+            p = w ./ sum(w)
+            lp += v[c[n]] - m - log(sum(w))
+            ga += dv_da[c[n]] - sum(p .* dv_da)
+            gb += dv_db[c[n]] - sum(p .* dv_db)
+        end
+        return lp, [ga, gb]
+    end
+    counts = Int[]
+    for N in (129, 257)
+        x = [sin(0.3n) for n in 1:N]
+        c = [1 + mod(n, 3) for n in 1:N]
+        p = logdensity_model(categorical_scores(; x, N); data = (; c), parameters = (:a, :b))
+        @test nameof(typeof(p)) == :BatchedGraphLogDensity
+        @test count(b -> b isa ext.RowArrayBatch, p.batches) == 2
+        push!(counts, length(p.batches))
+        for q in ([0.3, -0.7], [-1.2, 0.4], [2.0, 1.5])
+            expected, gradient = reference(q, c, x)
+            g = zero(q)
+            _, actual = Enzyme.autodiff(
+                ReverseWithPrimal, LogDensityProblems.logdensity,
+                Active, Const(p), Duplicated(copy(q), g)
+            )
+            @test actual ≈ expected rtol = 2.0e-13 atol = 2.0e-10
+            @test g ≈ gradient rtol = 2.0e-12 atol = 2.0e-9
+        end
+    end
+    @test allequal(counts)
 end

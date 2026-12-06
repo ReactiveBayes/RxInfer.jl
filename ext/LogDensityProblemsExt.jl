@@ -132,6 +132,11 @@ struct SharedColumn{C}
 end
 # Array result K, read by every node of a batch.
 struct ArrayColumn{K} end
+# Row `rows[i]` of the row array result K: node i of the batch reads the
+# vector that the `rows[i]`-th node of a row array batch computed.
+struct RowArrayColumn{K}
+    rows::Vector{Int}
+end
 # Preparation IR stays untyped; only the final runtime columns specialize.
 struct FusedExpression
     f::Any
@@ -170,7 +175,16 @@ struct GatheredArrayBatch{C}
     column::C
     length::Int
 end
-const AnyArrayBatch = Union{ArrayBatch, CoordinateArrayBatch, GatheredArrayBatch}
+# Array nodes of one function and argument layout whose results are vectors of
+# one length, such as a per-observation probability vector. They run as one
+# loop instead of one straight-line call each, and their results are kept as
+# one vector of vectors, so each reader receives an ordinary vector.
+struct RowArrayBatch{F, A}
+    functions::Vector{F}
+    arguments::A
+    length::Int
+end
+const AnyArrayBatch = Union{ArrayBatch, CoordinateArrayBatch, GatheredArrayBatch, RowArrayBatch}
 
 function coordinate_batches(transforms)
     types = unique(typeof.(transforms))
@@ -216,6 +230,7 @@ LogDensityProblems.capabilities(::Type{<:BatchedGraphLogDensity}) = LogDensityPr
 @inline column_value(c::ConstantColumn, i, parameters, results, arrays) = @inbounds c.values[i]
 @inline column_value(c::SharedColumn, i, parameters, results, arrays) = column_value(c.column, 1, parameters, results, arrays)
 @inline column_value(::ArrayColumn{K}, i, parameters, results, arrays) where {K} = arrays[K]
+@inline column_value(c::RowArrayColumn{K}, i, parameters, results, arrays) where {K} = @inbounds arrays[K][c.rows[i]]
 # Emit a complete bounded expression, without recursive callbacks or relying
 # on the compiler to inline a chain of nested column_value specializations.
 column_expression(::Type, c, i) = :(column_value($c, $i, parameters, results, arrays))
@@ -333,6 +348,22 @@ end
     end
 end
 
+@generated function evaluate_array(results, arrays, parameters, batch::RowArrayBatch{F, A}) where {F, A}
+    hoisted = Expr[]
+    args = [batch_column_expression(fieldtype(A, j), :(batch.arguments[$j]), :i, hoisted) for j in 1:fieldcount(A)]
+    return quote
+        $(hoisted...)
+        rows = Vector{Vector{eltype(results)}}(undef, length(batch.functions))
+        @inbounds for i in eachindex(batch.functions)
+            value = batch.functions[i]($(args...))
+            value isa AbstractVector{<:Real} && length(value) == batch.length ||
+                throw(DimensionMismatch("the nodes of a row array batch must return real vectors of length $(batch.length)"))
+            rows[i] = value
+        end
+        rows
+    end
+end
+
 function LogDensityProblems.logdensity(problem::BatchedGraphLogDensity{C}, x::AbstractVector{<:Real}) where {C}
     Base.require_one_based_indexing(x)
     n = problem.dimension
@@ -358,13 +389,33 @@ reference_kind(r::Union{ConstantRef, RuntimeConstantRef}, constants) = ConstantC
 reference_kind(rs::Tuple, constants) = map(r -> reference_kind(r, constants), rs)
 reference_kind(r::FusedExpression, constants) = (CallColumn, typeof(r.f), reference_kind(r.args, constants))
 reference_kind(r::RuntimeArrayRef, constants) = (ArrayColumn, r.index)
+# The same, with `array_kind(r)` as the kind of an array result `r`.
+reference_kind(r, constants, array_kind) = reference_kind(r, constants)
+reference_kind(rs::Tuple, constants, array_kind) = map(r -> reference_kind(r, constants, array_kind), rs)
+reference_kind(r::FusedExpression, constants, array_kind) =
+    (CallColumn, typeof(r.f), reference_kind(r.args, constants, array_kind))
+reference_kind(r::RuntimeArrayRef, constants, array_kind) = array_kind(r)
 
-# `slots` numbers array results in evaluation order.
+# The position of each array result among the arrays in evaluation order and,
+# for a result of a row array batch, its row in that batch (0
+# otherwise). `slots[i]` is the position of array result i.
+struct ArraySlots
+    slot::Vector{Int}
+    row::Vector{Int}
+end
+ArraySlots(n::Integer) = ArraySlots(zeros(Int, n), zeros(Int, n))
+Base.getindex(slots::ArraySlots, i) = slots.slot[i]
+
 function reference_column(refs, constants, slots)
     r = first(refs)
     if r isa RuntimeArrayRef
-        all(item -> isequal(item, r), refs) || throw(ArgumentError("a batch reads one array result"))
-        return ArrayColumn{slots[r.index]}()
+        if iszero(slots.row[r.index])
+            all(item -> isequal(item, r), refs) || throw(ArgumentError("a batch reads one array result"))
+            return ArrayColumn{slots[r.index]}()
+        end
+        all(item -> item isa RuntimeArrayRef && slots[item.index] == slots[r.index], refs) ||
+            throw(ArgumentError("a batch reads the rows of one row array batch"))
+        return RowArrayColumn{slots[r.index]}([slots.row[item.index] for item in refs])
     end
     if length(refs) > 1 && all(item -> isequal(item, r), refs)
         return SharedColumn(reference_column([r], constants, slots))
@@ -465,7 +516,7 @@ function fused_operations(operations, scores, is_array, fusion_budget)
         end
     end
     ops = [Operation(expressions[i].f, remap_results(expressions[i].args, targets)) for i in kept]
-    return ops, indices[kept], is_score[kept], is_array[kept], nresults, narrays
+    return ops, indices[kept], is_score[kept], is_array[kept], nresults, narrays, kept
 end
 
 # The array result and the constant real vector of `dot(a, c)` or `dot(c, a)`.
@@ -501,7 +552,8 @@ const DOT_EXPANSION_LIMIT = 16
 # - Otherwise, nodes that read one array result with constant vectors of one
 #   length are the rows of one matrix-vector product: the stacked vectors times
 #   `a`, computed once as an array node. Each node reads its own element.
-function lower_dot_products(constants, operations, scores, is_array)
+function lower_dot_products(constants, operations, scores, shapes)
+    is_array = map(!isnothing, shapes)
     expanded = Dict{Int, Any}()
     groups = Dict{Any, Vector{Int}}()
     order = Any[]
@@ -520,13 +572,13 @@ function lower_dot_products(constants, operations, scores, is_array)
         push!(groups[key], k)
     end
     filter!(key -> length(groups[key]) > 1, order)
-    isempty(order) && isempty(expanded) && return constants, operations, scores, is_array
+    isempty(order) && isempty(expanded) && return constants, operations, scores, shapes
     constants = copy(constants)
     constant!(value) = (push!(constants, value); RuntimeConstantRef(length(constants)))
-    lowered, lowered_is_array = Any[], Bool[]
-    function emit!(f, args, array = false)
+    lowered, lowered_shapes = Any[], Any[]
+    function emit!(f, args, shape = nothing)
         push!(lowered, Operation(f, args))
-        push!(lowered_is_array, array)
+        push!(lowered_shapes, shape)
         return RuntimeResultRef(length(lowered))
     end
     dot_vector(operation) = collect(constants[last(dot_operands(operation, constants, is_array)).index])
@@ -550,33 +602,71 @@ function lower_dot_products(constants, operations, scores, is_array)
             product, row = rows[k]
             if product == k
                 a, matrix = products[k]
-                products[k] = emit!(*, (matrix, targets[a]), true)
+                products[k] = emit!(*, (matrix, targets[a]), (size(constants[matrix.index], 1),))
             end
             emit!(getindex, (products[product], constant!(row)))
         else
-            emit!(operation.f, remap_results(operation.args, targets), is_array[k])
+            emit!(operation.f, remap_results(operation.args, targets), shapes[k])
         end
     end
-    return constants, lowered, [targets[r.index] for r in scores], lowered_is_array
+    return constants, lowered, [targets[r.index] for r in scores], lowered_shapes
 end
 
-# Each array-valued node is a batch of its own; scalar nodes that read it share its slot.
-function batch_density(transforms, constants, original_operations, scores, is_array, fusion_budget)
-    constants, original_operations, scores, is_array =
-        lower_dot_products(constants, original_operations, scores, is_array)
-    operations, outputs, score_flags, array_flags, nresults, narrays =
-        fused_operations(original_operations, scores, is_array, fusion_budget)
+# Array nodes with vector results of one length, one function and one argument
+# layout are the rows of one row array batch. Every other array-valued node is
+# a batch of its own. Scalar nodes that read an array result share its slot;
+# those that read the rows of a row array batch read one row each.
+# `shapes[i]` is the size of operation i's result at a representative point, or
+# `nothing` for a scalar.
+function batch_density(transforms, constants, original_operations, scores, shapes, fusion_budget)
+    constants, original_operations, scores, shapes =
+        lower_dot_products(constants, original_operations, scores, shapes)
+    operations, outputs, score_flags, array_flags, nresults, narrays, kept =
+        fused_operations(original_operations, scores, map(!isnothing, shapes), fusion_budget)
+    kept_shapes = shapes[kept]
     depths = (results = zeros(Int, nresults), arrays = zeros(Int, narrays))
+    op_depths = zeros(Int, length(operations))
+    for (i, operation) in enumerate(operations)
+        op_depths[i] = 1 + reference_depth(operation.args, depths)
+        if array_flags[i]
+            depths.arrays[outputs[i]] = op_depths[i]
+        elseif !score_flags[i]
+            depths.results[outputs[i]] = op_depths[i]
+        end
+    end
+    # Group the array nodes into candidate rows, in dependency order, reading an
+    # array argument by its producer's group. A group of two or more nodes with
+    # vector results becomes a row array batch.
+    row_group = zeros(Int, narrays)
+    row_keys = Dict{Any, Int}()
+    row_members = Vector{Int}[]
+    group_of(r) = (:array_group, row_group[r.index])
+    for (i, operation) in enumerate(operations)
+        array_flags[i] || continue
+        shape = kept_shapes[i]
+        # Coordinates keep their own contiguous batch. Non-vector results also
+        # keep distinct groups: their vector-valued readers cannot share a
+        # row batch, because each still reads a separate array slot.
+        key = operation.f === collect_coordinates || length(shape) != 1 ? (:array, outputs[i]) :
+            (op_depths[i], typeof(operation.f), reference_kind(operation.args, constants, group_of), shape)
+        g = get!(row_keys, key) do
+            push!(row_members, Int[])
+            length(row_members)
+        end
+        push!(row_members[g], i)
+        row_group[outputs[i]] = g
+    end
+    is_row_group = [length(m) > 1 && length(kept_shapes[first(m)]) == 1 for m in row_members]
+    array_kind(r) = is_row_group[row_group[r.index]] ? (RowArrayColumn, row_group[r.index]) : (ArrayColumn, r.index)
     groups = Dict{Any, Vector{Int}}()
     order = Any[]
     for (i, operation) in enumerate(operations)
-        depth = 1 + reference_depth(operation.args, depths)
+        depth = op_depths[i]
         key = if array_flags[i]
-            depths.arrays[outputs[i]] = depth
-            (depth, :array, outputs[i])
+            g = row_group[outputs[i]]
+            is_row_group[g] ? (depth, :rows, g) : (depth, :array, outputs[i])
         else
-            score_flags[i] || (depths.results[outputs[i]] = depth)
-            (depth, typeof(operation.f), reference_kind(operation.args, constants), score_flags[i])
+            (depth, typeof(operation.f), reference_kind(operation.args, constants, array_kind), score_flags[i])
         end
         if !haskey(groups, key)
             groups[key] = Int[]
@@ -585,8 +675,16 @@ function batch_density(transforms, constants, original_operations, scores, is_ar
         push!(groups[key], i)
     end
     sort!(order; by = first, alg = Base.Sort.MergeSort)
-    slots = zeros(Int, narrays)
-    foreach(key -> key[2] === :array && (slots[key[3]] = count(!iszero, slots) + 1), order)
+    slots = ArraySlots(narrays)
+    nslots = 0
+    for key in order
+        key[2] === :array || key[2] === :rows || continue
+        nslots += 1
+        for (row, i) in enumerate(groups[key])
+            slots.slot[outputs[i]] = nslots
+            key[2] === :rows && (slots.row[outputs[i]] = row)
+        end
+    end
     batches = map(order) do key
         indices = groups[key]
         first_op = operations[first(indices)]
@@ -598,6 +696,7 @@ function batch_density(transforms, constants, original_operations, scores, is_ar
         arguments = ntuple(length(first_op.args)) do j
             reference_column([operations[i].args[j] for i in indices], constants, slots)
         end
+        key[2] === :rows && return RowArrayBatch(functions, arguments, only(kept_shapes[first(indices)]))
         last(key) ? ScoreBatch(functions, arguments) : OperationBatch(functions, arguments, outputs[indices])
     end
     C = foldl(promote_type, (constant_eltype(value) for value in constants); init = Bool)
@@ -947,7 +1046,7 @@ function prepare(model, data, parameters, transforms, evaluation = :traced)
     foreach(resolve, keys(producers))
     fusion_budget = evaluation === :nodes ? 0 : 32
     if scalar_graph && length(operations) >= 128 && all(op -> batchable_function(op.f), operations)
-        return batch_density(scalar_transforms, constants, operations, scores, falses(length(operations)), fusion_budget)
+        return batch_density(scalar_transforms, constants, operations, scores, fill(nothing, length(operations)), fusion_budget)
     end
     # Graphs with arrays batch their scalar nodes once they are large; an array
     # result is computed once and its scalar readers share it.
@@ -959,7 +1058,8 @@ function prepare(model, data, parameters, transforms, evaluation = :traced)
             i in scalar_by_construction ? batchable_function(f) :
                 v isa AbstractArray{<:Real} || v isa AbstractFloat || batchable_function(f) && v isa Real
         end
-        batchable && return batch_density(scalar_transforms, constants, operations, scores, is_array, fusion_budget)
+        shapes = Any[v isa AbstractArray ? size(v) : nothing for v in values]
+        batchable && return batch_density(scalar_transforms, constants, operations, scores, shapes, fusion_budget)
     end
     static_ops = Tuple(Operation(op.f, static_reference(op.args)) for op in operations)
     return GraphLogDensity(Tuple(scalar_transforms), Tuple(constants), static_ops, Tuple(static_reference.(scores)))
