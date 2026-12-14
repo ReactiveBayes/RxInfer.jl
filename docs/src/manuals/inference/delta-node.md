@@ -13,8 +13,8 @@ The delta node supports two approximation methods, and a node without a method c
 fallback scheme. Which option fits depends on the nodes around the delta node:
 
 1. **Gaussian nodes**: for a delta node connected only to univariate or multivariate Gaussian
-   distributions, use [`Linearization`](@extref MessagePassingRulesApproximations.Linearization)
-   or [`Unscented`](@extref MessagePassingRulesApproximations.Unscented).
+   distributions, use [`Linearization`](@extref MessagePassingRulesApproximations ExpectationApproximations.MPRACompat.Linearization)
+   or [`Unscented`](@extref MessagePassingRulesApproximations ExpectationApproximations.MPRACompat.Unscented).
 2. **Exponential family nodes**: for a delta node connected to other members of the exponential
    family, give it no method and run the inference with `fallback = NaturalGradientPropagation()`.
    This scheme approximates each variable around the node within its own family, such as a Gamma
@@ -75,8 +75,8 @@ end
 nothing # hide
 ```
 
-The docstrings of [`Unscented`](@extref MessagePassingRulesApproximations.Unscented) and
-[`Linearization`](@extref MessagePassingRulesApproximations.Linearization) describe their
+The docstrings of [`Unscented`](@extref MessagePassingRulesApproximations ExpectationApproximations.MPRACompat.Unscented) and
+[`Linearization`](@extref MessagePassingRulesApproximations ExpectationApproximations.MPRACompat.Linearization) describe their
 parameters.
 
 `tanh` is invertible, and giving its inverse lets the node compute the message towards `x`

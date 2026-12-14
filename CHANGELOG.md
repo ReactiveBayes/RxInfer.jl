@@ -8,6 +8,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- The documentation builds again. MessagePassingRulesApproximations 1.1 moved its code into
+  `ExpectationApproximations.MPRACompat` and re-exports it, and its published inventory lists
+  the names under that module. The Delta node manual now links to `Unscented` and
+  `Linearization` by those names.
+- The link check skips TU/e's research portal, which now answers scripted requests with a
+  Cloudflare challenge (403). The dissertation's portal page has moved, and its link now points
+  to the new address.
+
 ## [6.2.0] - 2026-12-01
 
 ### Added
