@@ -296,7 +296,7 @@ function batch_inference(;
 
     model_creation_span_id = generate_span_id(callbacks)
     invoke_callback(callbacks, BeforeModelCreationEvent(model_creation_span_id))
-    fmodel = create_model(_model | data)
+    fmodel = __infer_create_model(_model | data, warn)
     invoke_callback(
         callbacks, AfterModelCreationEvent(fmodel, model_creation_span_id)
     )

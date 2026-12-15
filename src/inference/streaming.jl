@@ -722,7 +722,7 @@ function streaming_inference(;
 
     model_creation_span_id = generate_span_id(callbacks)
     invoke_callback(callbacks, BeforeModelCreationEvent(model_creation_span_id))
-    fmodel = create_model(_model | _condition_on)
+    fmodel = __infer_create_model(_model | _condition_on, warn)
     invoke_callback(
         callbacks, AfterModelCreationEvent(fmodel, model_creation_span_id)
     )
