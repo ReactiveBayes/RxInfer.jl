@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
+- `infer(warn = false)` suppresses GraphPPL warnings during batch and streaming model construction.
 - The documentation builds again. MessagePassingRulesApproximations 1.1 moved its code into
   `ExpectationApproximations.MPRACompat` and re-exports it, and its published inventory lists
   the names under that module. The Delta node manual now links to `Unscented` and

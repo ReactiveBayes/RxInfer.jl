@@ -804,11 +804,18 @@ end
 end
 
 @testitem "Test warn argument in `infer()`" begin
+    using Logging
+
     @model function beta_bernoulli(y)
         θ ~ Beta(4.0, 8.0)
         for i in eachindex(y)
             y[i] ~ Bernoulli(θ)
         end
+    end
+
+    @model function coin(y)
+        θ ~ Beta(4.0, 8.0)
+        y ~ Bernoulli(θ)
     end
 
     observations = float.(rand(Bernoulli(0.75), 10))
@@ -830,6 +837,25 @@ end
             options = (annotations = InputArgumentsAnnotations(),),
             warn = false,
         )
+    end
+
+    @testset "GraphPPL warnings for missing variables in constraints" begin
+        constraints = @constraints begin
+            q(θ, absent) = q(θ)q(absent)
+        end
+        batch = (data = (y = 1.0,),)
+        streaming = (
+            datastream = from([(y = 1.0,)]),
+            autoupdates = RxInfer.EmptyAutoUpdateSpecification,
+        )
+        for options in (batch, streaming)
+            @test_logs (:warn, r"Some variables in factorization constraint .* are not present in the context") infer(
+                ; model = coin(), constraints, warn = true, options...
+            )
+            @test_logs min_level = Logging.Warn infer(
+                ; model = coin(), constraints, warn = false, options...
+            )
+        end
     end
 end
 
