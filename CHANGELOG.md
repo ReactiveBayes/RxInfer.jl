@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- The form constraints `LaplaceForm`, `VariationalForm` and `MomentForm` no longer allocate at a
+  product that needs no projection. Their context kept how the last projection went as a
+  `NamedTuple` in a field of any type, which was copied to the heap at every product. It now
+  keeps the four values as fields, and the approximation report reads the same values.
+
 ### Fixed
 - The documentation builds again. MessagePassingRulesApproximations 1.1 moved its code into
   `ExpectationApproximations.MPRACompat` and re-exports it, and its published inventory lists

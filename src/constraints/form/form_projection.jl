@@ -11,13 +11,19 @@ const ProjectionForm = Union{LaplaceForm, VariationalForm, MomentForm}
 ReactiveMP.default_form_check_strategy(::ProjectionForm) = FormConstraintCheckLast()
 ReactiveMP.default_prod_constraint(::ProjectionForm) = GenericProd()
 
+# How the last projection went, for the approximation report, is kept field by field and put
+# together by `form_outcome`, which only the report calls: as one `NamedTuple` in a field of any
+# type, it was copied to the heap at every product, including each that needed no projection.
 mutable struct ProjectionFormContext
     previous::Any
-    # how the last projection went, for the approximation report
-    last::Any
+    projected::Bool
+    method::Symbol
+    logZ::Any
+    converged::Bool
+    iterations::Int
 end
 
-ReactiveMP.prepare_context(::ProjectionForm) = ProjectionFormContext(nothing, nothing)
+ReactiveMP.prepare_context(::ProjectionForm) = ProjectionFormContext(nothing, false, :none, nothing, true, 0)
 
 project(form::LaplaceForm, density, previous) = laplace_form(form, density, previous)
 project(form::VariationalForm, density, previous) = variational_form(form, density, previous)
@@ -26,11 +32,16 @@ project(form::MomentForm, density, previous) = moment_form(form, density, previo
 function ReactiveMP.constrain_form_logscale(form::ProjectionForm, context::ProjectionFormContext, density)
     result = project(form, density, context.previous)
     isnothing(result.logZ) || (context.previous = result.mode)
-    context.last = (; result.method, result.logZ, result.converged, result.iterations)
+    context.projected = true
+    context.method = result.method
+    context.logZ = result.logZ
+    context.converged = result.converged
+    context.iterations = result.iterations
     return result.distribution, result.logZ
 end
 
-form_outcome(::ProjectionForm, context::ProjectionFormContext, distribution, result) = context.last
+form_outcome(::ProjectionForm, context::ProjectionFormContext, distribution, result) =
+    context.projected ? (; context.method, context.logZ, context.converged, context.iterations) : nothing
 
 ReactiveMP.constrain_form(form::ProjectionForm, context::ProjectionFormContext, density) =
     first(ReactiveMP.constrain_form_logscale(form, context, density))
