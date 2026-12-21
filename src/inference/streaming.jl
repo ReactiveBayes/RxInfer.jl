@@ -699,7 +699,7 @@ function streaming_inference(;
     # The `_model` here still must be a `ModelGenerator`
     _model = GraphPPL.with_backend(
         GraphPPL.with_plugins(model, modelplugins),
-        ReactiveMPGraphPPLBackend(Static.static(allow_node_contraction)),
+        ReactiveMPGraphPPLBackend(Static.static(allow_node_contraction), warn),
     )
     _autoupdates = something(autoupdates, EmptyAutoUpdateSpecification)
 
@@ -722,7 +722,7 @@ function streaming_inference(;
 
     model_creation_span_id = generate_span_id(callbacks)
     invoke_callback(callbacks, BeforeModelCreationEvent(model_creation_span_id))
-    fmodel = __infer_create_model(_model | _condition_on, warn)
+    fmodel = create_model(_model | _condition_on)
     invoke_callback(
         callbacks, AfterModelCreationEvent(fmodel, model_creation_span_id)
     )

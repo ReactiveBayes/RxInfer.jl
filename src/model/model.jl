@@ -161,31 +161,6 @@ function create_model(generator::ConditionedModelGenerator)
     )
 end
 
-struct GraphPPLWarningFilter{L <: Logging.AbstractLogger} <: Logging.AbstractLogger
-    logger::L
-end
-
-Logging.min_enabled_level(filter::GraphPPLWarningFilter) =
-    Logging.min_enabled_level(filter.logger)
-Logging.catch_exceptions(filter::GraphPPLWarningFilter) =
-    Logging.catch_exceptions(filter.logger)
-
-function Logging.shouldlog(filter::GraphPPLWarningFilter, level, origin, group, id)
-    level == Logging.Warn && origin === GraphPPL && return false
-    return Logging.shouldlog(filter.logger, level, origin, group, id)
-end
-
-function Logging.handle_message(filter::GraphPPLWarningFilter, args...; kwargs...)
-    return Logging.handle_message(filter.logger, args...; kwargs...)
-end
-
-function __infer_create_model(generator::ConditionedModelGenerator, warn)
-    warn && return create_model(generator)
-    return Logging.with_logger(GraphPPLWarningFilter(Logging.current_logger())) do
-        create_model(generator)
-    end
-end
-
 function __infer_create_factor_graph_model(::ModelGenerator, conditioned_on)
     error(
         "Cannot create a factor graph model from a `ModelGenerator` object. The `data` object must be a `NamedTuple` or a `Dict`. Got `$(typeof(conditioned_on))` instead.",

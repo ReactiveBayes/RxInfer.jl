@@ -818,6 +818,11 @@ end
         y ~ Bernoulli(θ)
     end
 
+    @model function gamma_model(y)
+        τ ~ Gamma(1.0, 1.0)
+        y ~ NormalMeanPrecision(0.0, τ)
+    end
+
     observations = float.(rand(Bernoulli(0.75), 10))
 
     @testset "Test warning for annotations" begin
@@ -839,21 +844,33 @@ end
         )
     end
 
+    batch = (data = (y = 1.0,),)
+    streaming = (
+        datastream = from([(y = 1.0,)]),
+        autoupdates = RxInfer.EmptyAutoUpdateSpecification,
+    )
+
     @testset "GraphPPL warnings for missing variables in constraints" begin
         constraints = @constraints begin
             q(θ, absent) = q(θ)q(absent)
         end
-        batch = (data = (y = 1.0,),)
-        streaming = (
-            datastream = from([(y = 1.0,)]),
-            autoupdates = RxInfer.EmptyAutoUpdateSpecification,
-        )
         for options in (batch, streaming)
             @test_logs (:warn, r"Some variables in factorization constraint .* are not present in the context") infer(
                 ; model = coin(), constraints, warn = true, options...
             )
             @test_logs min_level = Logging.Warn infer(
                 ; model = coin(), constraints, warn = false, options...
+            )
+        end
+    end
+
+    @testset "Gamma warnings during model construction" begin
+        for options in (batch, streaming)
+            @test_logs (:warn, r"'Gamma'.* without keywords") infer(
+                ; model = gamma_model(), warn = true, options...
+            )
+            @test_logs min_level = Logging.Warn infer(
+                ; model = gamma_model(), warn = false, options...
             )
         end
     end
