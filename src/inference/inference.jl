@@ -35,21 +35,23 @@ struct KeepEach end
 "Instructs the inference engine to keep only the last marginal update and disregard intermediate updates."
 struct KeepLast end
 
+marginal_eltype(::AbstractArray) = Marginal
+marginal_eltype(::GraphPPL.ResizableArray) = Union{Missing, Marginal}
+
 make_actor(::Any, ::KeepEach) = keep(Marginal)
-make_actor(x::AbstractArray, ::KeepEach) = keep(marginal_array_type(x))
+make_actor(x::AbstractArray, ::KeepEach) = keep(Array{marginal_eltype(x), ndims(x)})
 
 make_actor(::Any, ::KeepEach, capacity::Integer) =
     circularkeep(Marginal, capacity)
 make_actor(x::AbstractArray, ::KeepEach, capacity::Integer) =
-    circularkeep(marginal_array_type(x), capacity)
+    circularkeep(Array{marginal_eltype(x), ndims(x)}, capacity)
 
 make_actor(::Any, ::KeepLast) = storage(Marginal)
-make_actor(x::AbstractArray, ::KeepLast) =
-    _is_densely_assigned(x) ? buffer(Marginal, size(x)) : storage(marginal_array_type(x))
+make_actor(x::AbstractArray, ::KeepLast) = buffer(marginal_eltype(x), size(x))
 
 make_actor(::Any, ::KeepLast, capacity::Integer) = storage(Marginal)
 make_actor(x::AbstractArray, ::KeepLast, capacity::Integer) =
-    make_actor(x, KeepLast())
+    buffer(marginal_eltype(x), size(x))
 
 ## Inference ensure update
 

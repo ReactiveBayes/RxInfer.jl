@@ -31,13 +31,12 @@ struct UnpackMarginalPostprocess end
 
 inference_postprocess(::UnpackMarginalPostprocess, result::Marginal) =
     getdata(result)
+inference_postprocess(::UnpackMarginalPostprocess, ::Missing) = missing
 inference_postprocess(::UnpackMarginalPostprocess, result::AbstractArray) = map(
     (element) ->
     inference_postprocess(UnpackMarginalPostprocess(), element),
     result,
 )
-inference_postprocess(strategy::UnpackMarginalPostprocess, result::GraphPPL.ResizableArray) =
-    _map_sparse(element -> inference_postprocess(strategy, element), result)
 
 """
     NoopPostprocess

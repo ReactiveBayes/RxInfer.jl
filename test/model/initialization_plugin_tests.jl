@@ -1835,3 +1835,25 @@ end
     @test !hasextra(model1[context1[:x]], InitMarExtraKey)
     @test !hasextra(model2[context2[:x]], InitMarExtraKey)
 end
+
+
+@testitem "Initialize assigned indices of sparse arrays" begin
+    import RxInfer: apply_init!, InitMarExtraKey
+    import GraphPPL: create_model, getcontext, getextra
+
+    @model function sparse_latents()
+        μ[1, 2] ~ NormalMeanVariance(0.0, 1.0)
+        μ[3, 1] ~ NormalMeanVariance(0.0, 1.0)
+    end
+
+    for init in (NormalMeanVariance(4.0, 1.0), reshape(NormalMeanVariance.(1.0:6.0, 1.0), 3, 2))
+        model = create_model(sparse_latents())
+        context = getcontext(model)
+        apply_init!(model, @initialization(q(μ) = init))
+        nodes = context[:μ]
+        for index in (CartesianIndex(1, 2), CartesianIndex(3, 1))
+            expected = init isa AbstractArray ? init[index] : init
+            @test getextra(model[nodes[index]], InitMarExtraKey) == expected
+        end
+    end
+end

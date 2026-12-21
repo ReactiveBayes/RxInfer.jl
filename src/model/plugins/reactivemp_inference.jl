@@ -877,18 +877,9 @@ _is_densely_assigned(container::GraphPPL.ResizableArray) =
 # their assigned entries into a new `ResizableArray`, leaving the holes as holes.
 function _map_sparse(f::F, container::GraphPPL.ResizableArray) where {F}
     _is_densely_assigned(container) && return map(f, container)
-    indices = assigned_indices(container)
+    indices = filter(I -> isassigned(container, I.I...), collect(CartesianIndices(size(container))))
     values = [f(container[I.I...]) for I in indices]
-    return collect_sparse(values, indices, Val(ndims(container)))
-end
-
-assigned_indices(container::GraphPPL.ResizableArray) =
-    [I for I in CartesianIndices(size(container)) if isassigned(container, I.I...)]
-
-function collect_sparse(values, indices, dimensions)
-    # Arrays of bits types cannot represent unassigned elements.
-    T = isbitstype(eltype(values)) ? Any : eltype(values)
-    result = GraphPPL.ResizableArray(T, dimensions)
+    result = GraphPPL.ResizableArray(eltype(values), Val(ndims(container)))
     for (value, I) in zip(values, indices)
         result[I.I...] = value
     end
@@ -923,8 +914,6 @@ function new_observation_indexed!(
 end
 
 function new_observation_indexed!(datavars::GraphPPL.ResizableArray, data::Missing)
-    _is_densely_assigned(datavars) &&
-        return ReactiveMP.new_observation!(datavars, data)
     return foreach(var -> ReactiveMP.new_observation!(var, data), vec(datavars))
 end
 
@@ -977,29 +966,25 @@ obtain_prediction(ref::GraphVariableRef) =
     ReactiveMP.get_stream_of_predictions(ref.variable) |>
     ReactiveMP.skip_initial()
 obtain_prediction(refs::AbstractArray) =
-    collect_latest_marginals(obtain_prediction, refs)
+    collectLatest(map(obtain_prediction, refs))
+obtain_prediction(refs::GraphPPL.ResizableArray) = collect_latest_sparse(obtain_prediction, refs)
 
 obtain_marginal(ref::GraphVariableRef) =
     ReactiveMP.get_stream_of_marginals(ref.variable) |>
     ReactiveMP.skip_initial()
-obtain_marginal(refs::AbstractArray) = collect_latest_marginals(obtain_marginal, refs)
+obtain_marginal(refs::AbstractArray) = collectLatest(map(obtain_marginal, refs))
+obtain_marginal(refs::GraphPPL.ResizableArray) = collect_latest_sparse(obtain_marginal, refs)
 
-marginal_array_type(refs::AbstractArray) = typeof(similar(refs, Marginal))
-function marginal_array_type(refs::GraphPPL.ResizableArray)
-    return _is_densely_assigned(refs) ? typeof(similar(refs, Marginal)) :
-        typeof(GraphPPL.ResizableArray(Marginal, Val(ndims(refs))))
-end
-
-collect_latest_marginals(f, refs::AbstractArray) = collectLatest(map(f, refs))
-function collect_latest_marginals(f, refs::GraphPPL.ResizableArray)
-    _is_densely_assigned(refs) && return collectLatest(map(f, refs))
-    indices = assigned_indices(refs)
-    sources = [f(refs[I.I...]) for I in indices]
-    dimensions = Val(ndims(refs))
-    return collectLatest(
-        Marginal, marginal_array_type(refs), sources,
-        values -> collect_sparse(values, indices, dimensions),
-    )
+# Dense ResizableArrays are converted to Arrays by getvarref.
+function collect_latest_sparse(f::F, refs::GraphPPL.ResizableArray) where {F}
+    indices = filter(I -> isassigned(refs, Tuple(I)...), CartesianIndices(size(refs)))
+    R = Array{Union{Missing, Marginal}, ndims(refs)}
+    scatter = function (values)
+        result = fill!(R(undef, size(refs)), missing)
+        result[indices] = values
+        return result
+    end
+    return collectLatest(Marginal, R, [f(refs[I]) for I in indices], scatter)
 end
 
 ReactiveMP.israndom(collection::AbstractArray{GraphVariableRef}) =

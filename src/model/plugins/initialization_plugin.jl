@@ -191,7 +191,7 @@ function apply_init!(
         init::InitObject{S, T} where {S <: InitDescriptor, T},
         nodes::AbstractArray{NodeLabel},
     )
-    for node in nodes
+    for node in vec(nodes)
         save_init!(model, node, init)
     end
     return
@@ -203,7 +203,16 @@ function apply_init!(
         init::InitObject{S, T},
         nodes::AbstractArray{NodeLabel},
     ) where {S <: InitDescriptor, T <: AbstractArray}
-    for (node, marginal) in zip(nodes, getinitinfo(init))
+    marginals = getinitinfo(init)
+    initialized = if nodes isa GraphPPL.ResizableArray && !_is_densely_assigned(nodes)
+        (
+            (nodes[index], marginals[index]) for index in CartesianIndices(size(nodes))
+                if isassigned(nodes, Tuple(index)...)
+        )
+    else
+        zip(nodes, marginals)
+    end
+    for (node, marginal) in initialized
         save_init!(model, node, InitObject(getvardescriptor(init), marginal))
     end
     return

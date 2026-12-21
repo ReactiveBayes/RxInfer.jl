@@ -51,8 +51,9 @@ end
 
     posterior = infer(model = sparse_latent(), data = (y = 0.0,)).posteriors[:μ]
     @test size(posterior) == (2,)
-    @test !isassigned(posterior, 1)
-    @test isassigned(posterior, 2)
+    @test posterior isa Vector{Union{Missing, NormalMeanVariance{Float64}}}
+    @test ismissing(posterior[1])
+    @test only(skipmissing(posterior)) == posterior[2]
     @test mean(posterior[2]) ≈ 0.0
     @test var(posterior[2]) ≈ 0.5
 end
@@ -71,8 +72,9 @@ end
     @test length(history) == 2
     for posterior in history
         @test size(posterior) == (3, 2)
-        @test !isassigned(posterior, 1, 1)
-        @test !isassigned(posterior, 3, 2)
+        @test posterior isa Matrix{Union{Missing, NormalMeanVariance{Float64}}}
+        @test ismissing(posterior[1, 1])
+        @test ismissing(posterior[3, 2])
         @test mean(posterior[1, 2]) ≈ 1.0
         @test mean(posterior[3, 1]) ≈ 4.0
         @test var(posterior[1, 2]) ≈ 0.5
@@ -91,7 +93,8 @@ end
     ).predictions[:y]
     expected = getresult(call_message_update_rule(Bernoulli, :out; q = (p = Beta(1.0, 2.0),)))
     @test size(prediction) == (2,)
-    @test !isassigned(prediction, 1)
+    @test prediction isa Vector{Union{Missing, typeof(expected)}}
+    @test ismissing(prediction[1])
     @test prediction[2] === expected
 end
 

@@ -115,7 +115,7 @@ end
 function inference_postprocess_or_missing(postprocess, actor)
     values = getvalues(actor)
     isnothing(values) && return missing
-    actor isa Rocket.BufferActor &&
+    values isa AbstractArray &&
         !all(i -> isassigned(values, i), eachindex(values)) &&
         return missing
     return inference_postprocess(postprocess, values)
