@@ -43,6 +43,58 @@ end
     @test isapprox(weightedmean(q), sum(observed); atol = 1.0e-8)
 end
 
+@testitem "Batch inference preserves sparse latent indices" begin
+    @model function sparse_latent(y)
+        μ[2] ~ NormalMeanVariance(0.0, 1.0)
+        y ~ NormalMeanVariance(μ[2], 1.0)
+    end
+
+    posterior = infer(model = sparse_latent(), data = (y = 0.0,)).posteriors[:μ]
+    @test size(posterior) == (2,)
+    @test !isassigned(posterior, 1)
+    @test isassigned(posterior, 2)
+    @test mean(posterior[2]) ≈ 0.0
+    @test var(posterior[2]) ≈ 0.5
+end
+
+@testitem "Iteration histories retain sparse latent array shape and indices" begin
+    @model function sparse_latent_matrix(y)
+        μ[1, 2] ~ NormalMeanVariance(0.0, 1.0)
+        μ[3, 1] ~ NormalMeanVariance(5.0, 1.0)
+        y[1] ~ NormalMeanVariance(μ[1, 2], 1.0)
+        y[2] ~ NormalMeanVariance(μ[3, 1], 1.0)
+    end
+
+    history = infer(
+        model = sparse_latent_matrix(), data = (y = [2.0, 3.0],), iterations = 2,
+    ).posteriors[:μ]
+    @test length(history) == 2
+    for posterior in history
+        @test size(posterior) == (3, 2)
+        @test !isassigned(posterior, 1, 1)
+        @test !isassigned(posterior, 3, 2)
+        @test mean(posterior[1, 2]) ≈ 1.0
+        @test mean(posterior[3, 1]) ≈ 4.0
+        @test var(posterior[1, 2]) ≈ 0.5
+        @test var(posterior[3, 1]) ≈ 0.5
+    end
+end
+
+@testitem "Predictions preserve sparse observation indices" begin
+    @model function sparse_prediction(y)
+        θ ~ Beta(1.0, 2.0)
+        y[2] ~ Bernoulli(θ)
+    end
+
+    prediction = infer(
+        model = sparse_prediction(), predictvars = (y = KeepLast(),),
+    ).predictions[:y]
+    expected = getresult(call_message_update_rule(Bernoulli, :out; q = (p = Beta(1.0, 2.0),)))
+    @test size(prediction) == (2,)
+    @test !isassigned(prediction, 1)
+    @test prediction[2] === expected
+end
+
 @testitem "Inference with a sub-model that references data only at masked positions" begin
     # `x` is the missing interface, so `x ~ observe(...)` binds the shared latent.
     @model function observe(y_, mask_, x)

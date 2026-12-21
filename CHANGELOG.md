@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
+- Marginals and predictions for partially initialized arrays preserve the original indices and leave unused entries unassigned ([#578](https://github.com/ReactiveBayes/RxInfer.jl/issues/578)).
 - The documentation builds again. MessagePassingRulesApproximations 1.1 moved its code into
   `ExpectationApproximations.MPRACompat` and re-exports it, and its published inventory lists
   the names under that module. The Delta node manual now links to `Unscented` and

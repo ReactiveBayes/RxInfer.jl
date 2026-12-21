@@ -36,6 +36,8 @@ inference_postprocess(::UnpackMarginalPostprocess, result::AbstractArray) = map(
     inference_postprocess(UnpackMarginalPostprocess(), element),
     result,
 )
+inference_postprocess(strategy::UnpackMarginalPostprocess, result::GraphPPL.ResizableArray) =
+    _map_sparse(element -> inference_postprocess(strategy, element), result)
 
 """
     NoopPostprocess

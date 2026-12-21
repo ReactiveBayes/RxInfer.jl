@@ -36,19 +36,20 @@ struct KeepEach end
 struct KeepLast end
 
 make_actor(::Any, ::KeepEach) = keep(Marginal)
-make_actor(x::AbstractArray, ::KeepEach) = keep(typeof(similar(x, Marginal)))
+make_actor(x::AbstractArray, ::KeepEach) = keep(marginal_array_type(x))
 
 make_actor(::Any, ::KeepEach, capacity::Integer) =
     circularkeep(Marginal, capacity)
 make_actor(x::AbstractArray, ::KeepEach, capacity::Integer) =
-    circularkeep(typeof(similar(x, Marginal)), capacity)
+    circularkeep(marginal_array_type(x), capacity)
 
 make_actor(::Any, ::KeepLast) = storage(Marginal)
-make_actor(x::AbstractArray, ::KeepLast) = buffer(Marginal, size(x))
+make_actor(x::AbstractArray, ::KeepLast) =
+    _is_densely_assigned(x) ? buffer(Marginal, size(x)) : storage(marginal_array_type(x))
 
 make_actor(::Any, ::KeepLast, capacity::Integer) = storage(Marginal)
 make_actor(x::AbstractArray, ::KeepLast, capacity::Integer) =
-    buffer(Marginal, size(x))
+    make_actor(x, KeepLast())
 
 ## Inference ensure update
 
