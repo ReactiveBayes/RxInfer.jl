@@ -43,6 +43,91 @@ end
     @test isapprox(weightedmean(q), sum(observed); atol = 1.0e-8)
 end
 
+@testitem "Batch inference preserves sparse latent indices" begin
+    @model function sparse_latent(y)
+        μ[2] ~ NormalMeanVariance(0.0, 1.0)
+        y ~ NormalMeanVariance(μ[2], 1.0)
+    end
+
+    posterior = infer(model = sparse_latent(), data = (y = 0.0,)).posteriors[:μ]
+    @test size(posterior) == (2,)
+    @test posterior isa Vector{Union{Missing, NormalMeanVariance{Float64}}}
+    @test ismissing(posterior[1])
+    @test only(skipmissing(posterior)) == posterior[2]
+    @test mean(posterior[2]) ≈ 0.0
+    @test var(posterior[2]) ≈ 0.5
+end
+
+@testitem "Iteration histories retain sparse latent array shape and indices" begin
+    @model function sparse_latent_matrix(y)
+        μ[1, 2] ~ NormalMeanVariance(0.0, 1.0)
+        μ[3, 1] ~ NormalMeanVariance(5.0, 1.0)
+        y[1] ~ NormalMeanVariance(μ[1, 2], 1.0)
+        y[2] ~ NormalMeanVariance(μ[3, 1], 1.0)
+    end
+
+    history = infer(
+        model = sparse_latent_matrix(), data = (y = [2.0, 3.0],), iterations = 2,
+    ).posteriors[:μ]
+    @test length(history) == 2
+    for posterior in history
+        @test size(posterior) == (3, 2)
+        @test posterior isa Matrix{Union{Missing, NormalMeanVariance{Float64}}}
+        @test ismissing(posterior[1, 1])
+        @test ismissing(posterior[3, 2])
+        @test mean(posterior[1, 2]) ≈ 1.0
+        @test mean(posterior[3, 1]) ≈ 4.0
+        @test var(posterior[1, 2]) ≈ 0.5
+        @test var(posterior[3, 1]) ≈ 0.5
+    end
+end
+
+@testitem "Predictions preserve sparse observation indices" begin
+    @model function sparse_prediction(y)
+        θ ~ Beta(1.0, 2.0)
+        y[2] ~ Bernoulli(θ)
+    end
+
+    prediction = infer(
+        model = sparse_prediction(), predictvars = (y = KeepLast(),),
+    ).predictions[:y]
+    expected = getresult(call_message_update_rule(Bernoulli, :out; q = (p = Beta(1.0, 2.0),)))
+    @test size(prediction) == (2,)
+    @test prediction isa Vector{Union{Missing, typeof(expected)}}
+    @test ismissing(prediction[1])
+    @test prediction[2] === expected
+end
+
+@testitem "Initialization reaches the assigned entries of a sparse latent array" begin
+    # Under the mean-field factorization `q(τ)` starts from `q(μ[2])`, so inference runs only if
+    # `@initialization` reaches the sparse `μ`.
+    @model function sparse_meanfield(y)
+        τ ~ Gamma(shape = 1.0, rate = 1.0)
+        μ[2] ~ NormalMeanVariance(0.0, 10.0)
+        for i in eachindex(y)
+            y[i] ~ NormalMeanPrecision(μ[2], τ)
+        end
+    end
+    constraints = @constraints begin
+        q(μ, τ) = q(μ)q(τ)
+    end
+    y = [1.0, 2.0, 3.0]
+
+    # One iteration from q(μ[2]) = N(0, 1) gives q(τ) = Gamma(shape = 1 + 3 / 2, rate = 1 + (Σ yᵢ² + 3) / 2),
+    # with mean 2.5 / 9.5. The array form must give μ[2] its own entry, not the first one.
+    for initialization in (
+            @initialization(q(μ) = NormalMeanVariance(0.0, 1.0)),
+            @initialization(q(μ) = [NormalMeanVariance(100.0, 1.0), NormalMeanVariance(0.0, 1.0)]),
+        )
+        result = infer(
+            model = sparse_meanfield(), data = (y = y,), constraints = constraints,
+            initialization = initialization,
+        )
+        @test mean(result.posteriors[:τ]) ≈ 2.5 / 9.5
+        @test ismissing(result.posteriors[:μ][1])
+    end
+end
+
 @testitem "Inference with a sub-model that references data only at masked positions" begin
     # `x` is the missing interface, so `x ~ observe(...)` binds the shared latent.
     @model function observe(y_, mask_, x)

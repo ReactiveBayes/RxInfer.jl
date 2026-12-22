@@ -913,6 +913,10 @@ function new_observation_indexed!(
     return nothing
 end
 
+function new_observation_indexed!(datavars::GraphPPL.ResizableArray, data::Missing)
+    return foreach(var -> ReactiveMP.new_observation!(var, data), vec(datavars))
+end
+
 # The node data of the model's variables of one kind, in one pass over the graph.
 function variables_of_kind(predicate::P, model::GraphPPL.Model) where {P}
     result = GraphPPL.NodeData[]
@@ -963,11 +967,25 @@ obtain_prediction(ref::GraphVariableRef) =
     ReactiveMP.skip_initial()
 obtain_prediction(refs::AbstractArray) =
     collectLatest(map(obtain_prediction, refs))
+obtain_prediction(refs::GraphPPL.ResizableArray) = collect_latest_sparse(obtain_prediction, refs)
 
 obtain_marginal(ref::GraphVariableRef) =
     ReactiveMP.get_stream_of_marginals(ref.variable) |>
     ReactiveMP.skip_initial()
 obtain_marginal(refs::AbstractArray) = collectLatest(map(obtain_marginal, refs))
+obtain_marginal(refs::GraphPPL.ResizableArray) = collect_latest_sparse(obtain_marginal, refs)
+
+# Dense ResizableArrays are converted to Arrays by getvarref.
+function collect_latest_sparse(f::F, refs::GraphPPL.ResizableArray) where {F}
+    indices = filter(I -> isassigned(refs, Tuple(I)...), CartesianIndices(size(refs)))
+    R = Array{Union{Missing, Marginal}, ndims(refs)}
+    scatter = function (values)
+        result = fill!(R(undef, size(refs)), missing)
+        result[indices] = values
+        return result
+    end
+    return collectLatest(Marginal, R, [f(refs[I]) for I in indices], scatter)
+end
 
 ReactiveMP.israndom(collection::AbstractArray{GraphVariableRef}) =
     all(ReactiveMP.israndom, vec(collection))
