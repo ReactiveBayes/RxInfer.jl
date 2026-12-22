@@ -10,7 +10,13 @@ A backend for GraphPPL that uses ReactiveMP for inference.
 """
 struct ReactiveMPGraphPPLBackend{T}
     should_contract_node::T
+    warn::Bool
 end
+
+ReactiveMPGraphPPLBackend(should_contract_node) =
+    ReactiveMPGraphPPLBackend(should_contract_node, true)
+
+GraphPPL.warnings_enabled(backend::ReactiveMPGraphPPLBackend) = backend.warn
 
 # Model specification with `@model` macro
 
@@ -225,7 +231,7 @@ function GraphPPL.NodeType(
     ) where {F}
     isdeclarednode(something) && return GraphPPL.Atomic()
     return GraphPPL.NodeType(
-        ReactiveMPGraphPPLBackend(Static.False()), something
+        ReactiveMPGraphPPLBackend(Static.False(), backend.warn), something
     )
 end
 
@@ -406,7 +412,9 @@ GraphPPL.default_parametrization(
     factor::Type{Gamma},
     rhs,
 ) = begin
-    @warn "'Gamma' and 'GammaShapeScale' without keywords are constructed with parameters (Shape, Scale)." maxlog = 1
+    if GraphPPL.warnings_enabled(backend)
+        @warn "'Gamma' and 'GammaShapeScale' without keywords are constructed with parameters (Shape, Scale)." maxlog = 1
+    end
     inputs = Base.tail(MessagePassingRulesBase.interfaces(factor))
     isequal(length(inputs), length(rhs)) || error(
         "`$(factor)` has `$(length(inputs))` input interfaces `$(inputs)`, but `$(length(rhs))` arguments provided.",

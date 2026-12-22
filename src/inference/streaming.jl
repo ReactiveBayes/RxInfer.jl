@@ -699,7 +699,7 @@ function streaming_inference(;
     # The `_model` here still must be a `ModelGenerator`
     _model = GraphPPL.with_backend(
         GraphPPL.with_plugins(model, modelplugins),
-        ReactiveMPGraphPPLBackend(Static.static(allow_node_contraction)),
+        ReactiveMPGraphPPLBackend(Static.static(allow_node_contraction), warn),
     )
     _autoupdates = something(autoupdates, EmptyAutoUpdateSpecification)
 
