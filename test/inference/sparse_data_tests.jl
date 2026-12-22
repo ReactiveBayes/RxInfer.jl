@@ -98,6 +98,36 @@ end
     @test prediction[2] === expected
 end
 
+@testitem "Initialization reaches the assigned entries of a sparse latent array" begin
+    # Under the mean-field factorization `q(τ)` starts from `q(μ[2])`, so inference runs only if
+    # `@initialization` reaches the sparse `μ`.
+    @model function sparse_meanfield(y)
+        τ ~ Gamma(shape = 1.0, rate = 1.0)
+        μ[2] ~ NormalMeanVariance(0.0, 10.0)
+        for i in eachindex(y)
+            y[i] ~ NormalMeanPrecision(μ[2], τ)
+        end
+    end
+    constraints = @constraints begin
+        q(μ, τ) = q(μ)q(τ)
+    end
+    y = [1.0, 2.0, 3.0]
+
+    # One iteration from q(μ[2]) = N(0, 1) gives q(τ) = Gamma(shape = 1 + 3 / 2, rate = 1 + (Σ yᵢ² + 3) / 2),
+    # with mean 2.5 / 9.5. The array form must give μ[2] its own entry, not the first one.
+    for initialization in (
+            @initialization(q(μ) = NormalMeanVariance(0.0, 1.0)),
+            @initialization(q(μ) = [NormalMeanVariance(100.0, 1.0), NormalMeanVariance(0.0, 1.0)]),
+        )
+        result = infer(
+            model = sparse_meanfield(), data = (y = y,), constraints = constraints,
+            initialization = initialization,
+        )
+        @test mean(result.posteriors[:τ]) ≈ 2.5 / 9.5
+        @test ismissing(result.posteriors[:μ][1])
+    end
+end
+
 @testitem "Inference with a sub-model that references data only at masked positions" begin
     # `x` is the missing interface, so `x ~ observe(...)` binds the shared latent.
     @model function observe(y_, mask_, x)

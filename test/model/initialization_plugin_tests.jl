@@ -1846,13 +1846,15 @@ end
         μ[3, 1] ~ NormalMeanVariance(0.0, 1.0)
     end
 
-    for init in (NormalMeanVariance(4.0, 1.0), reshape(NormalMeanVariance.(1.0:6.0, 1.0), 3, 2))
+    # A value per node, as a matrix or a flat vector in column-major order, pairs by position.
+    values = NormalMeanVariance.(1.0:6.0, 1.0)
+    for init in (NormalMeanVariance(4.0, 1.0), reshape(values, 3, 2), values)
         model = create_model(sparse_latents())
         context = getcontext(model)
         apply_init!(model, @initialization(q(μ) = init))
         nodes = context[:μ]
         for index in (CartesianIndex(1, 2), CartesianIndex(3, 1))
-            expected = init isa AbstractArray ? init[index] : init
+            expected = init isa AbstractArray ? init[LinearIndices((3, 2))[index]] : init
             @test getextra(model[nodes[index]], InitMarExtraKey) == expected
         end
     end

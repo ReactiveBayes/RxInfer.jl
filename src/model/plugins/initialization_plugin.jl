@@ -203,17 +203,11 @@ function apply_init!(
         init::InitObject{S, T},
         nodes::AbstractArray{NodeLabel},
     ) where {S <: InitDescriptor, T <: AbstractArray}
-    marginals = getinitinfo(init)
-    initialized = if nodes isa GraphPPL.ResizableArray && !_is_densely_assigned(nodes)
-        (
-            (nodes[index], marginals[index]) for index in CartesianIndices(size(nodes))
-                if isassigned(nodes, Tuple(index)...)
-        )
-    else
-        zip(nodes, marginals)
-    end
-    for (node, marginal) in initialized
-        save_init!(model, node, InitObject(getvardescriptor(init), marginal))
+    # The values pair with the positions of `nodes` in iteration order, as in `zip(nodes, values)`.
+    # A sparse array skips its unassigned positions, so each node gets the value at its own index.
+    for (index, marginal) in zip(CartesianIndices(size(nodes)), getinitinfo(init))
+        isassigned(nodes, Tuple(index)...) || continue
+        save_init!(model, nodes[index], InitObject(getvardescriptor(init), marginal))
     end
     return
 end
