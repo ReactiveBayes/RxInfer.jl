@@ -8,6 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [6.3.0] - 2026-12-22
+
 ### Fixed
 - Marginals and predictions for sparse arrays preserve their shape with `missing` in unused entries. Initialization visits only assigned indices ([#578](https://github.com/ReactiveBayes/RxInfer.jl/issues/578)).
 - `infer(warn = false)` suppresses optional GraphPPL warnings and the positional `Gamma` warning during batch and streaming model construction.
@@ -503,7 +505,8 @@ The last release of the 5.x series; RxInfer 6 runs on ReactiveMP 7.
 
 ---
 
-[Unreleased]: https://github.com/ReactiveBayes/RxInfer.jl/compare/v6.2.0...HEAD
+[Unreleased]: https://github.com/ReactiveBayes/RxInfer.jl/compare/v6.3.0...HEAD
+[6.3.0]: https://github.com/ReactiveBayes/RxInfer.jl/compare/v6.2.0...v6.3.0
 [6.2.0]: https://github.com/ReactiveBayes/RxInfer.jl/compare/v6.1.3...v6.2.0
 [6.1.3]: https://github.com/ReactiveBayes/RxInfer.jl/compare/v6.1.2...v6.1.3
 [6.1.2]: https://github.com/ReactiveBayes/RxInfer.jl/compare/v6.1.1...v6.1.2
