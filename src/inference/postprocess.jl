@@ -31,6 +31,7 @@ struct UnpackMarginalPostprocess end
 
 inference_postprocess(::UnpackMarginalPostprocess, result::Marginal) =
     getdata(result)
+inference_postprocess(::UnpackMarginalPostprocess, ::Missing) = missing
 inference_postprocess(::UnpackMarginalPostprocess, result::AbstractArray) = map(
     (element) ->
     inference_postprocess(UnpackMarginalPostprocess(), element),

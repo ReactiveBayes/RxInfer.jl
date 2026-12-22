@@ -191,7 +191,7 @@ function apply_init!(
         init::InitObject{S, T} where {S <: InitDescriptor, T},
         nodes::AbstractArray{NodeLabel},
     )
-    for node in nodes
+    for node in vec(nodes)
         save_init!(model, node, init)
     end
     return
@@ -203,8 +203,11 @@ function apply_init!(
         init::InitObject{S, T},
         nodes::AbstractArray{NodeLabel},
     ) where {S <: InitDescriptor, T <: AbstractArray}
-    for (node, marginal) in zip(nodes, getinitinfo(init))
-        save_init!(model, node, InitObject(getvardescriptor(init), marginal))
+    # The values pair with the positions of `nodes` in iteration order, as in `zip(nodes, values)`.
+    # A sparse array skips its unassigned positions, so each node gets the value at its own index.
+    for (index, marginal) in zip(CartesianIndices(size(nodes)), getinitinfo(init))
+        isassigned(nodes, Tuple(index)...) || continue
+        save_init!(model, nodes[index], InitObject(getvardescriptor(init), marginal))
     end
     return
 end
