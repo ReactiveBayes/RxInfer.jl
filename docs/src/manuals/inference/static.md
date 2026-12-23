@@ -168,41 +168,20 @@ nothing #hide
 
 And finally we run the inference procedure:
 
-```julia
-results = infer(
-    model = iid_estimation(),
-    data  = (y = dataset, )
-)
-```
-```julia
-ERROR: Variables [ μ, τ ] have not been updated after an update event. 
-Therefore, make sure to initialize all required marginals and messages. See `initialization` keyword argument for the inference function. 
-See the official documentation for detailed information regarding the initialization.
-
-Stacktrace:
- [1] error(s::String)
-   @ Base ./error.jl:35
-```
-```@eval
-# This is just a test to ensure that the example above does
-# indeed fail with the exact same error
-using RxInfer, Test 
-@model function iid_estimation(y)
-    μ  ~ Normal(mean = 0.0, precision = 0.1)
-    τ  ~ Gamma(shape = 1.0, rate = 1.0)
-    y .~ Normal(mean = μ, precision = τ)
+```@example manual-static-inference
+try
+    infer(
+        model = iid_estimation(),
+        data  = (y = dataset, )
+    )
+catch err
+    showerror(stdout, err)
 end
-@test_throws "Variables [ μ, τ ] have not been updated after an update event." infer(
-    model = iid_estimation(),
-    data  = (y = rand(10), ),
-    disable_inference_error_hint = true #hide
-)
-nothing
 ```
 
-Huh? We get an error saying that the inference could not update the latent variables. This happened because our model contains loops in its structure, therefore it requires initialization. Read more about the initialization in the [corresponding section](@ref initialization) in the documentation.
+The error names the statement that causes the problem: `μ` and `τ` are unknown together, and their joint posterior has no closed form. The error also shows the arguments to add to `infer`. See [Unknown variables that need a factorization](@ref missing-factorization). The function [`check`](@ref) finds the same problem without inference.
 
-We have two options here, either we initialize the messages and perform [Loopy Belief Propagation](https://en.wikipedia.org/wiki/Belief_propagation) in this model or we break the loops with [variational constraints](@ref user-guide-constraints-specification) and perform variational inference. In this tutorial, we will choose the second option. For this we need to specify factorization constraints with the `@constraints` macro.
+We assume that `μ` and `τ` are independent in the posterior and perform variational inference. The updates of `μ` and `τ` then depend on each other, so they also need [initial values](@ref initialization). We specify the factorization constraints with the `@constraints` macro.
 
 ```@example manual-static-inference
 # Specify mean-field constraint over the joint variational posterior
