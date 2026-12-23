@@ -57,6 +57,8 @@ result.posteriors[:μ][end]
 
 An empty result does not guarantee that inference works: `check` does not test that a rule exists for each message.
 
+`check` uses the arguments that change the model or the rules, such as `constraints`, `initialization`, `fallback`, `options` and `autoupdates`. For example, with `fallback = NaturalGradientPropagation()` a prior that is not conjugate is not a problem, except for a `Gamma` or `Wishart` prior on a variance or covariance.
+
 The result is also data, for example for an automatic test of an exercise:
 
 ```@example check
@@ -126,6 +128,8 @@ check_loops(model = two_paths(), data = (y = 1.0,))
 ```
 
 [`FromPriors`](@ref) sets posteriors only, so it does not start this loop. With messages in a loop the result is an approximation, and more iterations are necessary.
+
+Some loops need both. If the mean of a statement is a sum, such as `Normal(mean = a + b, precision = τ)`, and the constraints are `MeanField()`, the advice is `FromPriors(@initialization(μ(a) = …))`: the posteriors start from the priors, and `a` also gets an initial message.
 
 ## After an error
 

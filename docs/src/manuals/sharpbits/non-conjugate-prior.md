@@ -114,6 +114,7 @@ The schemes do not support all pairs. In our tests they failed for a `Gamma` pri
 ## Options of the message
 
 - Set the environment variable `RXINFER_ADVANCED_HINTS` to `false` to hide the advice about approximations, for example in a course: `ENV["RXINFER_ADVANCED_HINTS"] = "false"`.
+- The explanation replaces only an error that inference itself gives. An error in your callback, your function, or your data stays as it is.
 - The original error is in the field `cause` of the `NonConjugatePriorError`. With `infer(...; disable_inference_error_hint = true)` the original error is thrown.
 - The error says "most likely", because RxInfer looks at the priors only after inference fails. If the priors in the message are correct, read the original error.
 
