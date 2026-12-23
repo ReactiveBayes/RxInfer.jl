@@ -21,21 +21,28 @@ A factor graph is **bipartite**: it has two kinds of nodes, and edges only run b
 
 An edge connects a factor to every variable it depends on. Messages — themselves probability distributions — flow along these edges during inference.
 
-```
-          ┌───────── Beta ─────────┐
-          │                         │
-         (θ)───────[ Bernoulli ]──(y)
+This is the factor graph of a small model for the tosses of a coin:
+
+```@example concepts-factor-graphs
+using RxInfer
+
+@model function coin(y)
+    θ ~ Beta(1, 1)
+    y ~ Bernoulli(θ)
+end
+
+visualize(coin() | (y = 1.0,))
 ```
 
-The tiny graph above corresponds to `θ ~ Beta(1, 1); y ~ Bernoulli(θ)`: two factor nodes (`Beta` prior and `Bernoulli` likelihood) connected through the shared variable ``\theta``, with the observation ``y`` clamped to its data value.
+The rectangles are the factor nodes: the `Beta` prior and the `Bernoulli` likelihood. The rounded nodes are the variables. The two factors are connected through the shared variable ``\theta``. The variable ``y`` is gray because it is observed: its value is fixed to the data. The constants of a factor, such as the parameters of the prior, are written inside the factor.
+
+You can move the picture, zoom, and point at a node to see its connections. See [Model structure visualisation](@ref user-guide-model-specification-visualization) for the other ways to show a model.
 
 ## [From `@model` code to a factor graph](@id concepts-factor-graphs-spec)
 
 `RxInfer` does not ask you to build this graph by hand. Instead, you describe the model in idiomatic Julia and [`GraphPPL.jl`](https://github.com/ReactiveBayes/GraphPPL.jl) converts it into a factor graph for you. The specification language is intentionally small:
 
-```julia
-using RxInfer
-
+```@example concepts-factor-graphs
 @model function state_space_model(y, variance)
     x[1] ~ Normal(mean = 0.0, variance = 100.0)   # prior factor
     y[1] ~ Normal(mean = x[1], variance = variance)
@@ -44,7 +51,11 @@ using RxInfer
         y[i] ~ Normal(mean = x[i],   variance = variance) # likelihood factor
     end
 end
+
+visualize(state_space_model(variance = 1.0) | (y = rand(10),))
 ```
+
+The box is the loop. The picture shows one step of it, and the dashed arrows show that `x[i - 1]` is the state of the step before.
 
 Each piece of syntax has a precise graph-level meaning:
 

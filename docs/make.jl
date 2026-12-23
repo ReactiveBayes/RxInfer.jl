@@ -47,6 +47,8 @@ makedocs(;
         canonical="https://docs.rxinfer.com/stable",
         edit_link="main",
         warn_outdated=true,
+        # Documenter replaces an interactive picture larger than this (8 KiB by default) with an image
+        example_size_threshold=200 * 1024,
         sidebar_sitename=false,
         assets=["assets/theme.css", "assets/header.css", "assets/header.js", "assets/chat.js", "assets/favicon.ico"],
         analytics="G-X4PH160GMF",
