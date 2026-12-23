@@ -285,9 +285,9 @@ end
 
 merge_data_handlers(data::Dict, newdata::Dict) = merge(data, newdata)
 merge_data_handlers(data::Dict, newdata::NamedTuple) =
-    merge(data, convert(Dict, newdata))
+    merge(data, Dict(pairs(newdata)))
 merge_data_handlers(data::NamedTuple, newdata::Dict) =
-    merge(convert(Dict, data), newdata)
+    merge(Dict(pairs(data)), newdata)
 merge_data_handlers(data::NamedTuple, newdata::NamedTuple) =
     merge(data, newdata)
 
