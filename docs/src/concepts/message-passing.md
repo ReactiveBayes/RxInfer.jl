@@ -61,6 +61,12 @@ end
 infer(model = coin(), data = (y = [1.0, 0.0, 1.0, 1.0],)).posteriors[:θ]
 ```
 
+The structure of this model:
+
+```@example concepts-message-passing
+visualize(coin() | (y = [1.0, 0.0, 1.0, 1.0],))
+```
+
 A nonlinear function of a variable, such as `sin(x)` below, has no closed-form rule. `RxInfer` represents it with a [Delta node](@ref delta-node-manual), and you choose its approximation with `@algorithm`:
 
 ```@example concepts-message-passing
@@ -78,6 +84,12 @@ result = infer(
     end),
 )
 result.posteriors[:x]
+```
+
+The structure of this model:
+
+```@example concepts-message-passing
+result.model.structure
 ```
 
 When no rule takes the inputs a message needs, as for `sin` without an approximation, inference stops with an error that names the node and the inputs, and says why each candidate rule does not fit. The [Understanding Rules](@ref what-is-a-rule) manual explains how rules are found and what decides their inputs. [Messages by hand](@ref learning-messages-by-hand) and [Variational message passing by hand](@ref learning-vmp-by-hand) call the rules of small models one by one, and [custom rules](@ref create-node) can be added without touching the core engine.

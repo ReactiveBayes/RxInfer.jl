@@ -82,6 +82,12 @@ benchmark = result.model.metadata[:benchmark]
 println(benchmark)
 ```
 
+The structure of this model:
+
+```@example manual-inference-benchmark-callbacks
+result.model.structure
+```
+
 ## Tracked events
 
 The `RxInferBenchmarkCallbacks` structure collects timestamps at the following stages:

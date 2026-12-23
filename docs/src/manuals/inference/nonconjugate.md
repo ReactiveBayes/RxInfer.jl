@@ -38,7 +38,17 @@ using RxInfer
 end
 ```
 
-If we attempt inference with this model, `RxInfer` will throw an error because the necessary computational rules for such a model are not available in closed form. This is due to the non-conjugate nature of the priors used.
+Inference with this model throws an error, because the priors are not conjugate. The error names each prior and a conjugate one, see [A prior that does not fit its likelihood](@ref non-conjugate-prior):
+
+```@example non-conjugacy-prior-likelihood
+try
+    infer(model = non_conjugate_model(), data = (y = data,))
+catch err
+    showerror(stdout, err)
+end
+```
+
+If the conjugate prior is not acceptable, as here, continue with an approximation.
 
 ## Addressing Non-conjugacy with ExponentialFamilyProjection
 
@@ -100,6 +110,12 @@ result = infer(
   iterations = 25,
   free_energy = true
 )
+```
+
+The structure of this model:
+
+```@example non-conjugacy-prior-likelihood
+result.model.structure
 ```
 
 ### Analyzing the Results

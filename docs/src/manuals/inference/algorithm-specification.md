@@ -74,6 +74,12 @@ result = infer(
 mean(result.posteriors[:θ][end])
 ```
 
+The structure of this model:
+
+```@example algorithm-specification
+result.model.structure
+```
+
 The posterior mean of the coefficients is close to `θ_real`. Without an algorithm, no rule of
 `AR` applies, and inference stops with an error that says so:
 
@@ -125,6 +131,12 @@ result = infer(
 )
 
 mean(result.posteriors[:θ][end])
+```
+
+The structure of this model:
+
+```@example algorithm-specification
+result.model.structure
 ```
 
 `AR()` selects every `AR` node of the model. The result is the same as with
@@ -191,6 +203,12 @@ result = infer(
 (x = mean(result.posteriors[:x][end]), z = mean(result.posteriors[:z][end]))
 ```
 
+The structure of this model:
+
+```@example algorithm-specification
+result.model.structure
+```
+
 The data have mean 1 and log-variance 0.5, which the posteriors of `x` and `z` recover. A
 specification holds as many entries as you need, one per line:
 
@@ -239,6 +257,12 @@ result = infer(
 )
 
 mean(result.posteriors[:θ][end])
+```
+
+The structure of this model:
+
+```@example algorithm-specification
+result.model.structure
 ```
 
 The block is written `for meta in …` in both macros. The entries inside it apply only to the
@@ -302,6 +326,12 @@ result          = infer(model = gaussian_model(), data = (y = 4.0,))
 result_tempered = infer(model = gaussian_model(), data = (y = 4.0,), algorithm = tempered)
 
 (exact = mean_var(result.posteriors[:x]), tempered = mean_var(result_tempered.posteriors[:x]))
+```
+
+The structure of this model:
+
+```@example custom-algorithm
+result.model.structure
 ```
 
 The tempered posterior stays closer to the prior mean, 2.5, and has a larger variance. Its

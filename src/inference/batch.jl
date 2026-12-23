@@ -214,6 +214,7 @@ function batch_inference(;
     modelplugins = GraphPPL.PluginsCollection(
         GraphPPL.VariationalConstraintsPlugin(constraints),
         GraphPPL.MetaPlugin(meta),
+        GraphPPL.NodeStatementPlugin(),
         RxInfer.InitializationPlugin(_initialization),
         RxInfer.ReactiveMPInferencePlugin(_options),
     )
@@ -230,7 +231,7 @@ function batch_inference(;
     end
 
     # The `_model` here still must be a `ModelGenerator`
-    _model = GraphPPL.with_backend(
+    _model = GraphPPL.with_strategy(
         GraphPPL.with_plugins(model, modelplugins),
         ReactiveMPGraphPPLBackend(Static.static(allow_node_contraction), warn),
     )
@@ -488,6 +489,7 @@ function batch_inference(;
             error;
             rethrow = !catch_exception,
             disable_inference_error_hint = disable_inference_error_hint,
+            model = fmodel,
         )
     end
 
@@ -498,14 +500,7 @@ function batch_inference(;
     unsubscribe!(fe_subscription)
 
     if getforce_marginal_computation(_options)
-        factor_nodes(getmodel(fmodel)) do _, node
-            marginal_stream = getextra(
-                node, ReactiveMPExtraMarginalStreamKey, nothing
-            )
-            if !isnothing(marginal_stream)
-                unsubscribe!(marginal_stream)
-            end
-        end
+        unsubscribe_marginals_streams!(getmodel(fmodel))
     end
 
     posterior_values = Dict(variable => inference_postprocess_or_missing(_postprocess, actor) for (variable, actor) in pairs(actors_rv))

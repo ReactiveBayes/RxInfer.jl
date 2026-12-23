@@ -170,6 +170,12 @@ scatter!(observations, label="Observations")
 plot!(getindex.(mean.(static_results.posteriors[:x]), 1), ribbon=3 .* getindex.(std.(static_results.posteriors[:x]), 1, 1), label="Static inference")
 ```
 
+The structure of this model:
+
+```@example manual-static-vs-streamlined
+static_results.model.structure
+```
+
 ### [2. Streaming Inference Implementation](@id manual-static-vs-streamlined-streaming-impl)
 
 Now let's convert this to a streaming version that processes observations one at a time:
@@ -206,6 +212,12 @@ streaming_engine = infer(
 plot(getindex.(true_states, 1), label="True state 1")
 scatter!(observations, label="Observations")
 plot!(getindex.(mean.(streaming_engine.history[:x]), 1), ribbon=3 .* getindex.(std.(streaming_engine.history[:x]), 1, 1), label="Streaming inference")
+```
+
+The structure of this model:
+
+```@example manual-static-vs-streamlined
+streaming_engine.model.structure
 ```
 
 ### [3. Batched Inference Implementation](@id manual-static-vs-streamlined-batched-impl)
@@ -266,6 +278,12 @@ merged_history = vcat(batched_engine.history[:x]...)
 plot(getindex.(true_states, 1), label="True state 1")
 scatter!(observations, label="Observations")
 plot!(getindex.(mean.(merged_history), 1), ribbon=3 .* getindex.(std.(merged_history), 1, 1), label="Batched inference")
+```
+
+The structure of this model:
+
+```@example manual-static-vs-streamlined
+batched_engine.model.structure
 ```
 
 ## [Summary](@id manual-static-vs-streamlined-summary)

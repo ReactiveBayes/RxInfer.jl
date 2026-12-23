@@ -450,7 +450,7 @@ import GraphPPL
 function check_model_generator_compatibility(
         specification::AutoUpdateSpecification, model::GraphPPL.ModelGenerator
     )
-    kwargskeys = keys(GraphPPL.getkwargs(model))
+    kwargskeys = keys(GraphPPL.get_kwargs(model))
     varlabels = getvarlabels(specification)
     for label in varlabels
         if label ∈ kwargskeys

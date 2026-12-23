@@ -51,6 +51,8 @@ end
             session = nothing,
         )
         infer(model = beta_bernoulli(), data = (y = coin,), session = nothing)
+        # the picture of the model, which a notebook shows
+        repr(MIME"text/html"(), visualize(beta_bernoulli() | (y = coin,)))
         # the scheduler that long chains need changes the type of every stream; a limit this low
         # makes the short chain reach it, so the path that continues on a new task compiles too
         infer(

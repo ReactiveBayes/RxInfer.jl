@@ -140,17 +140,14 @@ Given the model specification we can construct an actual model graph and visuali
 conditioned = coin_model(a = 2.0, b = 7.0) | (y = [ true, false, true ], )
 ```
 
-We can use `GraphPPL.jl` visualisation capabilities to show the structure of the resulting graph. For that we need two extra packages installed: `Cairo` and `GraphPlot`. Note, that those packages are not included in the `RxInfer` package and must be installed separately.
+The graph shows itself as a picture in a notebook and in this documentation:
 
 ```@example coin
-using Cairo, GraphPlot
-
 # Create the actual graph of the model conditioned on the data
 model = RxInfer.create_model(conditioned)
-
-# Call `gplot` function from `GraphPlot` to visualise the structure of the graph
-GraphPlot.gplot(RxInfer.getmodel(model))
 ```
+
+The section [Model structure visualisation](@ref user-guide-model-specification-visualization) explains the picture.
 
 In addition, we can also programmatically query the structure of the graph:
 
@@ -186,9 +183,6 @@ conditioned_with_deferred_data = coin_model() | (
 
 # The graph creation API does not change
 model_with_deferred_data = RxInfer.create_model(conditioned_with_deferred_data)
-
-# We can visualise the graph with missing data handles as well
-GraphPlot.gplot(RxInfer.getmodel(model_with_deferred_data))
 ```
 
 From the model structure visualisation we can see now that both `a` and `b` are no longer indicated as constants.

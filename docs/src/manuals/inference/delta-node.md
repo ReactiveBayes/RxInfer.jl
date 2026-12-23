@@ -99,6 +99,12 @@ result = infer(
 )
 ```
 
+The structure of this model:
+
+```@example delta_node_example
+result.model.structure
+```
+
 The same holds for a delta node with several inputs. For instance:
 
 ```@example delta_node_example
@@ -131,6 +137,12 @@ delta_algorithm = @algorithm begin
 end
 
 result = infer(model = delta_node_example(), algorithm = delta_algorithm, data = (z = 1.0,))
+```
+
+The structure of this model:
+
+```@example delta_node_example
+result.model.structure
 ```
 
 When functions express each input of `f` in terms of the output and the other inputs, you can
@@ -176,6 +188,12 @@ result = infer(
 )
 
 (x = last(result.posteriors[:x]), y = last(result.posteriors[:y]))
+```
+
+The structure of this model:
+
+```@example delta_node_example_ngmp
+result.model.structure
 ```
 
 The Bernoulli observations send Beta messages towards `y`, so the sites of `y` are Beta

@@ -99,21 +99,18 @@ end
         is_data,
         is_random,
         is_constant,
-        is_variable,
-        is_factor,
-        getproperties,
-        getcontext
+        get_context,
+        get_variable,
+        get_variable_data
 
     @testset let model = __infer_create_factor_graph_model(
             simple_model_for_infer_create_model(; a = 1, b = 2), (y = 3,)
         )
         @test model isa ProbabilisticModel
         graphicalmodel = getmodel(model)
-        ctx = getcontext(getmodel(model))
-        @test is_variable(graphicalmodel[ctx[:y]])
-        @test is_variable(graphicalmodel[ctx[:x]])
-        @test is_data(getproperties(graphicalmodel[ctx[:y]]))
-        @test is_random(getproperties(graphicalmodel[ctx[:x]]))
+        ctx = get_context(graphicalmodel)
+        @test is_data(get_variable_data(graphicalmodel, get_variable(ctx, :y)))
+        @test is_random(get_variable_data(graphicalmodel, get_variable(ctx, :x)))
     end
 end
 
@@ -2079,7 +2076,37 @@ end
     last_invoke = last(stats.invokes)
 
     @test last_invoke.status === :error
-    @test last_invoke.context[:error] === "ErrorException(\"Oops\")"
+    @test last_invoke.context[:error] === "ModelError(:statement, \"simple_errored_model\", \"Oops\")"
+end
+
+@testitem "Session should save the explained errors without the model and without paths" begin
+    @model function secret_model_name(y)
+        μ ~ Normal(mean = 0.0, variance = 100.0)
+        τ ~ Gamma(shape = 1.0, rate = 1.0)
+        for i in eachindex(y)
+            y[i] ~ Normal(mean = μ, precision = τ)
+        end
+    end
+    @model function wrong_prior(y)
+        p ~ Normal(mean = 0.0, variance = 1.0)
+        y ~ Bernoulli(p)
+    end
+
+    saved(; arguments...) = begin
+        session = RxInfer.create_session()
+        @test_throws Exception infer(; arguments..., session = session)
+        last(RxInfer.get_session_stats(session, :inference).invokes).context[:error]
+    end
+    data = (y = [123.456, 2.0],)
+    cases = (
+        "MissingFactorizationError" => saved(model = secret_model_name(), data = data),
+        "MissingInitializationError" => saved(model = secret_model_name(), data = data, constraints = MeanField()),
+        "NonConjugatePriorError" => saved(model = wrong_prior(), data = (y = 1.0,)),
+    )
+    for (name, text) in cases
+        @test startswith(text, name)
+        @test !occursin("123.456", text) && !occursin("secret_model_name", text) && !occursin(@__DIR__, text)
+    end
 end
 
 @testitem "Session statistics should be able to handle reactive infer call" begin

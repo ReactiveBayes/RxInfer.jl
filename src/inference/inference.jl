@@ -102,6 +102,7 @@ function check_and_reset_updated!(updates)
         error(
             """
             Variables [ $(names) ] have not been updated after an update event. Their posteriors were never computed.
+            If the model has `constraints`, first try to start from the priors: `infer(...; initialization = FromPriors(), iterations = 10)`.
             A rule runs only when all its inputs have arrived, so something these variables depend on never did. The usual causes:
             - a loop in the graph, or a variational factorisation from `@constraints`: the rules wait for each other until a message or
               a marginal is given to start from. A loop of belief propagation needs a message, `μ(x) = …` in `@initialization`,
@@ -346,67 +347,58 @@ function enable_inference_error_hint!()
     return @info "Inference error hints are enabled. Restart Julia session for the change to take effect."
 end
 
+# The help for one kind of error: the text to show before the error, or `nothing` for an error without a special text.
+inference_error_hint(error) = nothing
+inference_error_hint(::StackOverflowError) = """
+Stack overflow error detected during inference. This can happen with large model graphs
+due to recursive message updates.
+
+Possible solution:
+Try using the `limit_stack_depth` inference option. If this does not resolve the issue,
+please open a GitHub issue at https://github.com/ReactiveBayes/RxInfer.jl/issues and we'll help investigate.
+
+For more details:
+• Stack overflow guide: https://docs.rxinfer.com/stable/manuals/sharpbits/stack-overflow-inference/
+• See `infer` function docs for options
+"""
+inference_error_hint(::MessagePassingRulesBase.RuleNotFoundError) = """
+No message passing rule fits a node of the model: the error below names the node, what it
+was asked to compute, and why each of its rules does not fit.
+
+The inputs a rule receives follow from the model's `@constraints`, and the rules a node has
+from the packages loaded (RxInfer loads the standard nodes, Delta, AR, DiscreteTransition,
+GCV, GaussianCoupling and SoftDot; another node needs its package, such as
+`using PolyaMessagePassingRules`). Every node without rules can be approximated with one
+keyword, such as `infer(...; fallback = LocalLaplace())`. The Rule Not Found
+guide explains the options: https://docs.rxinfer.com/stable/manuals/sharpbits/rule-not-found/
+"""
+
+const GENERAL_INFERENCE_ERROR_HINT = """
+Inference failed. If the error below does not say what to do, these pages can help:
+• Common problems: https://docs.rxinfer.com/stable/manuals/sharpbits/overview/
+• Questions and answers: https://github.com/ReactiveBayes/RxInfer.jl/discussions
+  New users are welcome. Please include a small example and the complete error message.
+  `RxInfer.share_session_data()` can share your session, see https://docs.rxinfer.com/stable/manuals/telemetry/
+Hide this message with `infer(...; disable_inference_error_hint = true)` or `RxInfer.disable_inference_error_hint!()`.
+"""
+
 function inference_process_error(
-        error; rethrow = true, disable_inference_error_hint = false
+        error; rethrow = true, disable_inference_error_hint = false, model = nothing
     )
-    if error isa StackOverflowError
-        @error """
-        Stack overflow error detected during inference. This can happen with large model graphs 
-        due to recursive message updates.
-
-        Possible solution:
-        Try using the `limit_stack_depth` inference option. If this does not resolve the issue,
-        please open a GitHub issue at https://github.com/ReactiveBayes/RxInfer.jl/issues and we'll help investigate.
-
-        For more details:
-        • Stack overflow guide: https://docs.rxinfer.com/stable/manuals/sharpbits/stack-overflow-inference/
-        • See `infer` function docs for options
-        """
+    show_hint = preference_inference_error_hint && !disable_inference_error_hint
+    explained = show_hint ? explain_error(error, model) : error
+    if explained !== error
+        # The error has the complete explanation
+        rethrow && Base.rethrow(explained)
+        return explained, catch_backtrace()
     end
-    if error isa MessagePassingRulesBase.RuleNotFoundError &&
-            !disable_inference_error_hint
-        @error """
-        No message passing rule fits a node of the model: the error below names the node, what it
-        was asked to compute, and why each of its rules does not fit.
-
-        The inputs a rule receives follow from the model's `@constraints`, and the rules a node has
-        from the packages loaded (RxInfer loads the standard nodes, Delta, AR, DiscreteTransition,
-        GCV, GaussianCoupling and SoftDot; another node needs its package, such as
-        `using PolyaMessagePassingRules`). Every node without rules can be approximated with one
-        keyword, such as `infer(...; fallback = LocalLaplace())`. The Rule Not Found
-        guide explains the options: https://docs.rxinfer.com/stable/manuals/sharpbits/rule-not-found/
-        """
+    hint = inference_error_hint(error)
+    # The advice for a stack overflow is always shown
+    if error isa StackOverflowError || (!isnothing(hint) && !disable_inference_error_hint)
+        @error hint
     end
-    if preference_inference_error_hint && !disable_inference_error_hint
-        @error """
-        We encountered an error during inference, here are some helpful resources to get you back on track:
-
-        1. Check our Sharp bits documentation which covers common issues:
-        https://docs.rxinfer.com/stable/manuals/sharpbits/overview/
-        2. Browse our existing discussions - your question may already be answered:
-        https://github.com/ReactiveBayes/RxInfer.jl/discussions
-        3. Take inspiration from our set of examples:
-        https://examples.rxinfer.com/
-
-        Still stuck? We'd love to help! You can:
-        - Start a discussion for questions and help. Feedback and questions from new users are also welcome! If you are stuck, please reach out and we will solve it together.
-        https://github.com/ReactiveBayes/RxInfer.jl/discussions
-        - Report a bug or request a feature:
-        https://github.com/ReactiveBayes/RxInfer.jl/issues
-        - (Optional) Share your session data with `RxInfer.share_session_data()` to help us better understand the issue
-        https://docs.rxinfer.com/stable/manuals/telemetry/
-
-        Note that we use GitHub discussions not just for technical questions! We welcome all kinds of discussions,
-        whether you're new to Bayesian inference, have questions about use cases, or just want to share your experience.
-
-        To help us help you, please include:
-        - A minimal example that reproduces the issue
-        - The complete error message and stack trace
-        - (Optional) If you shared your session data, please include the session ID in the issue
-
-        Use `RxInfer.disable_inference_error_hint!()` to disable this message permanently (requires Julia session restart).
-        Use `infer(..., disable_inference_error_hint = true)` to disable this message for a specific inference run.
-        """
+    if show_hint
+        isnothing(hint) && @error GENERAL_INFERENCE_ERROR_HINT
         # This normally is turned off, but is enabled on CI in order to catch
         # bad examples or failing tests that print this error
         # The tests that fail intentionally must use the `disable_inference_error_hint` option set to true
@@ -753,8 +745,8 @@ function infer(;
 
     return with_session(session, :inference) do invoke
         append_invoke_context(invoke) do ctx
-            ctx[:model_name] = string(GraphPPL.getmodel(model))
-            ctx[:model] = GraphPPL.getsource(model)
+            ctx[:model_name] = string(GraphPPL.get_model(model))
+            ctx[:model] = GraphPPL.get_source(model)
             ctx[:data] = log_data_entries(data)
 
             !isnothing(datastream) &&

@@ -140,7 +140,7 @@ end
 @testitem "An algorithm names variables of the model, resolved to the node's interfaces" begin
     using RxInfer
     import RxInfer: getmodel, node_algorithm
-    import GraphPPL: factor_nodes, fform, getproperties
+    import GraphPPL: get_factors, get_factor_data, get_functional_form
 
     struct Roles{C, P} <: DefaultAlgorithmExtension
         control::C
@@ -186,9 +186,10 @@ end
     reference = infer(model = plain(A = A, B = B), data = data, free_energy = true)
 
     algorithms = []
-    factor_nodes(getmodel(result.model)) do _, nodedata
-        fform(getproperties(nodedata)) === DiscreteTransition &&
-            push!(algorithms, node_algorithm(nodedata))
+    graph = getmodel(result.model)
+    for label in get_factors(graph)
+        get_functional_form(get_factor_data(graph, label)) === DiscreteTransition &&
+            push!(algorithms, node_algorithm(graph, label))
     end
     @test count(==(Roles((:T, 1), :in)), algorithms) == 2
     @test count(==(Roles((:T, 1), :out)), algorithms) == 1
@@ -199,7 +200,7 @@ end
 @testitem "An algorithm is given a value that is not a variable of the model as it is" begin
     using RxInfer
     import RxInfer: getmodel, node_algorithm
-    import GraphPPL: factor_nodes, fform, getproperties
+    import GraphPPL: get_factors, get_factor_data, get_functional_form
 
     # `Plain` names no variables, `Roles` resolves its field
     struct Plain{C} <: DefaultAlgorithmExtension
@@ -213,9 +214,10 @@ end
 
     function algorithms_of(result, node)
         algorithms = []
-        factor_nodes(getmodel(result.model)) do _, nodedata
-            fform(getproperties(nodedata)) === node &&
-                push!(algorithms, node_algorithm(nodedata))
+        graph = getmodel(result.model)
+        for label in get_factors(graph)
+            get_functional_form(get_factor_data(graph, label)) === node &&
+                push!(algorithms, node_algorithm(graph, label))
         end
         return algorithms
     end
@@ -277,7 +279,7 @@ end
 @testitem "The inputs of a Delta node are the members of `in`" begin
     using RxInfer
     import RxInfer: getmodel, node_interface_key
-    import GraphPPL: factor_nodes, fform, getproperties, getcontext
+    import GraphPPL: get_factors, get_factor_data, get_functional_form, get_context, get_variable
 
     f(a) = 2a
     g(a, b) = a + b
@@ -291,16 +293,16 @@ end
     end
 
     model = getmodel(RxInfer.create_model(deltas() | (y = 1.0,)))
-    context = getcontext(model)
+    context = get_context(model)
     keys = Dict()
-    factor_nodes(model) do _, nodedata
-        properties = getproperties(nodedata)
-        fform(properties) === f &&
-            (keys[f] = (node_interface_key(properties, context[:a]),))
-        fform(properties) === g && (
+    for label in get_factors(model)
+        fform = get_functional_form(get_factor_data(model, label))
+        fform === f &&
+            (keys[f] = (node_interface_key(model, label, get_variable(context, :a)),))
+        fform === g && (
             keys[g] = (
-                node_interface_key(properties, context[:a]),
-                node_interface_key(properties, context[:b]),
+                node_interface_key(model, label, get_variable(context, :a)),
+                node_interface_key(model, label, get_variable(context, :b)),
             )
         )
     end

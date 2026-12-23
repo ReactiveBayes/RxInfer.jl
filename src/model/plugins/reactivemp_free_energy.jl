@@ -36,53 +36,35 @@ const ReactiveMPExtraBetheFreeEnergyStreamKey = GraphPPL.NodeDataExtraKey{
     :bfe_stream, Any,
 }()
 
-GraphPPL.plugin_type(::ReactiveMPFreeEnergyPlugin) =
-    FactorAndVariableNodesPlugin()
+GraphPPL.variable_fields(::Type{<:ReactiveMPFreeEnergyPlugin}) = @NamedTuple{bfe_stream::Any}
+GraphPPL.factor_fields(::Type{<:ReactiveMPFreeEnergyPlugin}) = @NamedTuple{bfe_stream::Any}
 
-function GraphPPL.preprocess_plugin(
-        ::ReactiveMPFreeEnergyPlugin,
-        ::Model,
-        ::Context,
-        label::NodeLabel,
-        nodedata::NodeData,
-        ::NodeCreationOptions,
-    )
-    return label, nodedata
-end
+GraphPPL.on_model!(plugin::ReactiveMPFreeEnergyPlugin, model::Model) =
+    set_free_energy_streams!(getobjective(plugin), model)
 
-function GraphPPL.postprocess_plugin(
-        plugin::ReactiveMPFreeEnergyPlugin, model::Model
-    )
-    return postprocess_plugin(plugin, getobjective(plugin), model)
-end
-
-function GraphPPL.postprocess_plugin(
-        ::ReactiveMPFreeEnergyPlugin, objective::BetheFreeEnergy{T}, model::Model
-    ) where {T}
-    factor_nodes(model) do _, node
-        factornode = getextra(node, ReactiveMPExtraFactorNodeKey)
+function set_free_energy_streams!(objective::BetheFreeEnergy{T}, model::Model) where {T}
+    for label in get_factors(model)
+        node = get_factor_data(model, label)
         bfe_stream = score(
             __as_counting_real_type(T),
             FactorBoundFreeEnergy(cavity = objective.cavity),
-            factornode,
-            node_algorithm(node),
+            get_extra(node, ReactiveMPExtraFactorNodeKey),
+            node_algorithm(model, label),
             nothing,
         )
-        setextra!(node, ReactiveMPExtraBetheFreeEnergyStreamKey, bfe_stream)
+        set_extra!(node, ReactiveMPExtraBetheFreeEnergyStreamKey, bfe_stream)
     end
 
-    variable_nodes(model) do _, node
-        nodeproperties = getproperties(node)::GraphPPL.VariableNodeProperties
-        if is_random(nodeproperties)
-            variable = getextra(node, ReactiveMPExtraVariableKey)
-            bfe_stream = score(
-                __as_counting_real_type(T),
-                VariableBoundEntropy(),
-                variable,
-                nothing,
-            )
-            setextra!(node, ReactiveMPExtraBetheFreeEnergyStreamKey, bfe_stream)
-        end
+    for label in get_variables(model)
+        node = get_variable_data(model, label)
+        is_random(node) || continue
+        bfe_stream = score(
+            __as_counting_real_type(T),
+            VariableBoundEntropy(),
+            get_extra(node, ReactiveMPExtraVariableKey),
+            nothing,
+        )
+        set_extra!(node, ReactiveMPExtraBetheFreeEnergyStreamKey, bfe_stream)
     end
 
     return nothing
@@ -93,16 +75,13 @@ function score(
     ) where {T}
     nodes = nodes_by_kind(model)
     node_bound_free_energies = map(nodes.factors) do nodedata
-        nodeproperties = getproperties(nodedata)::GraphPPL.FactorNodeProperties
-        stream = getextra(nodedata, ReactiveMPExtraBetheFreeEnergyStreamKey)
-        return apply_diagnostic_check(diagnostic_checks, nodeproperties, stream)
+        stream = get_extra(nodedata, ReactiveMPExtraBetheFreeEnergyStreamKey)
+        return apply_diagnostic_check(diagnostic_checks, nodedata, stream)
     end
 
     variable_bound_entropies = map(nodes.randoms) do nodedata
-        nodeproperties =
-            getproperties(nodedata)::GraphPPL.VariableNodeProperties
-        stream = getextra(nodedata, ReactiveMPExtraBetheFreeEnergyStreamKey)
-        return apply_diagnostic_check(diagnostic_checks, nodeproperties, stream)
+        stream = get_extra(nodedata, ReactiveMPExtraBetheFreeEnergyStreamKey)
+        return apply_diagnostic_check(diagnostic_checks, nodedata, stream)
     end
 
     CT = __as_counting_real_type(T)
@@ -115,12 +94,12 @@ function score(
     )
 
     degree_fn =
-        (nodedata::GraphPPL.NodeData) ->
-    ReactiveMP.degree(getextra(nodedata, ReactiveMPExtraVariableKey))
+        (nodedata::GraphPPL.NodeDataRecord) ->
+    ReactiveMP.degree(get_extra(nodedata, ReactiveMPExtraVariableKey))
 
     data_point_entropies_n = mapreduce(degree_fn, +, nodes.datas; init = 0)
     constant_point_entropies_n = mapreduce(degree_fn, +, nodes.constants; init = 0)
-    hidden_point_entropies_n = mapreduce(nodedata -> getextra(nodedata, ReactiveMPExtraHiddenConstantsKey, 0), +, nodes.factors; init = 0)
+    hidden_point_entropies_n = mapreduce(nodedata -> get_extra(nodedata, ReactiveMPExtraHiddenConstantsKey, 0), +, nodes.factors; init = 0)
 
     point_entropies = CountingReal(
         T,
@@ -141,7 +120,7 @@ end
 # Diagnostic checks
 
 function apply_diagnostic_check(
-        ::ObjectiveDiagnosticCheckNaNs, node::GraphPPL.FactorNodeProperties, stream
+        ::ObjectiveDiagnosticCheckNaNs, node::FactorNodeData, stream
     )
     error_fn = let node = node
         (_) -> lazy"""
@@ -155,7 +134,7 @@ end
 
 function apply_diagnostic_check(
         ::ObjectiveDiagnosticCheckNaNs,
-        variable::GraphPPL.VariableNodeProperties,
+        variable::VariableNodeData,
         stream,
     )
     error_fn = let variable = variable
@@ -168,7 +147,7 @@ function apply_diagnostic_check(
 end
 
 function apply_diagnostic_check(
-        ::ObjectiveDiagnosticCheckInfs, node::GraphPPL.FactorNodeProperties, stream
+        ::ObjectiveDiagnosticCheckInfs, node::FactorNodeData, stream
     )
     error_fn = let node = node
         (_) -> lazy"""
@@ -182,7 +161,7 @@ end
 
 function apply_diagnostic_check(
         ::ObjectiveDiagnosticCheckInfs,
-        variable::GraphPPL.VariableNodeProperties,
+        variable::VariableNodeData,
         stream,
     )
     error_fn = let variable = variable

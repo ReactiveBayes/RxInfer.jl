@@ -283,14 +283,7 @@ function stop(engine::RxInferenceEngine)
         unsubscribe!(engine.historysubscriptions)
         unsubscribe!(engine.updatesubscriptions)
         unsubscribe!(engine.mainsubscription)
-        factor_nodes(getmodel(engine.model)) do _, node
-            marginal_stream = getextra(
-                node, ReactiveMPExtraMarginalStreamKey, nothing
-            )
-            if !isnothing(marginal_stream)
-                unsubscribe!(marginal_stream)
-            end
-        end
+        unsubscribe_marginals_streams!(getmodel(engine.model))
 
         engine.is_running = false
 
@@ -318,6 +311,17 @@ rxexecutorlock(fn::F, ::Nothing) where {F} = fn()
 rxexecutorlock(fn::F, locker) where {F} = lock(fn, locker)
 
 function Rocket.on_next!(
+        executor::RxInferenceEventExecutor{T}, event::T
+    ) where {T}
+    try
+        return execute_event!(executor, event)
+    catch error
+        explained = preference_inference_error_hint ? explain_error(error, executor.engine.model) : error
+        explained === error ? rethrow() : rethrow(explained)
+    end
+end
+
+function execute_event!(
         executor::RxInferenceEventExecutor{T}, event::T
     ) where {T}
     # This is the `main` executor of the inference procedure
@@ -502,7 +506,7 @@ function Rocket.on_error!(executor::RxInferenceEventExecutor, err)
         Val(:on_error), Val(_enabled_events), _events, _model, err
     )
 
-    inference_process_error(err)
+    inference_process_error(err; model = _model)
 end
 
 function Rocket.on_complete!(executor::RxInferenceEventExecutor)
@@ -681,6 +685,7 @@ function streaming_inference(;
     modelplugins = GraphPPL.PluginsCollection(
         GraphPPL.VariationalConstraintsPlugin(constraints),
         GraphPPL.MetaPlugin(meta),
+        GraphPPL.NodeStatementPlugin(),
         RxInfer.InitializationPlugin(_initialization),
         RxInfer.ReactiveMPInferencePlugin(_options),
     )
@@ -697,7 +702,7 @@ function streaming_inference(;
     end
 
     # The `_model` here still must be a `ModelGenerator`
-    _model = GraphPPL.with_backend(
+    _model = GraphPPL.with_strategy(
         GraphPPL.with_plugins(model, modelplugins),
         ReactiveMPGraphPPLBackend(Static.static(allow_node_contraction), warn),
     )

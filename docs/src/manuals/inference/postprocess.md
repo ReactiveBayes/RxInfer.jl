@@ -61,6 +61,12 @@ result = infer(
 result.posteriors[:θ] # should be a `String`
 ```
 
+The structure of this model:
+
+```@example custom-postprocessing
+result.model.structure
+```
+
 ```@example custom-postprocessing
 @test result.posteriors[:θ] isa String #hide
 result.posteriors[:θ] isa String

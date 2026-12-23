@@ -41,9 +41,9 @@ end
 
 @testitem "a missing rule reaches the user as a RuleNotFoundError, with a pointer to the guide" begin
     @model function no_rule_model(y)
-        μ ~ Normal(mean = 0.0, variance = 1.0)
-        τ ~ Gamma(shape = 1.0, rate = 1.0)
-        y ~ Normal(mean = μ, precision = τ)
+        # `InverseGamma` has no rule for its scale
+        θ ~ Gamma(shape = 1.0, rate = 1.0)
+        y ~ InverseGamma(2.0, θ)
     end
     # The pointer is a hint, shown unless hints are disabled.
     err = withenv("THROW_ON_INFERENCE_ERROR_HINT" => "false") do

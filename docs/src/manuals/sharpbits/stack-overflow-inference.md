@@ -47,6 +47,12 @@ results = infer(
 )
 ```
 
+The structure of this model:
+
+```@example stack-overflow-inference
+results.model.structure
+```
+
 !!! note
     Note the comma after `limit_stack_depth = 100`. This is important because it tells Julia that the option is placed in the named tuple `options`.
 

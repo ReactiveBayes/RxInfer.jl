@@ -61,6 +61,12 @@ result = infer(
 nothing #hide
 ```
 
+The structure of this model:
+
+```@example manual-inference-callbacks
+result.model.structure
+```
+
 !!! warning
     When defining a `NamedTuple` with a single entry, make sure to include a trailing comma.
     In Julia, `(key = value)` is parsed as a variable assignment, **not** a `NamedTuple`.
@@ -207,6 +213,12 @@ result = infer(
 history = result.model.metadata[:marginal_history]
 println("Collected ", length(history), " marginal updates across all iterations")
 println("Variables updated: ", unique(map(h -> h.iteration_variable, history)))
+```
+
+The structure of this model:
+
+```@example manual-inference-callbacks
+result.model.structure
 ```
 
 

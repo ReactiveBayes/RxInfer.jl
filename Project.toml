@@ -55,6 +55,10 @@ ProjectionExt = "ExponentialFamilyProjection"
 ReactantExt = "Reactant"
 TensorBoardLoggerExt = "TensorBoardLogger"
 
+[sources]
+# Until the release of GraphPPL 5.0: the branch of ReactiveBayes/GraphPPL.jl#336. Remove this before the merge.
+GraphPPL = {url = "https://github.com/ReactiveBayes/GraphPPL.jl", rev = "interface_disentanglement"}
+
 [compat]
 AutoregressiveMessagePassingRules = "1"
 BIFMMessagePassingRules = "1"
@@ -76,7 +80,7 @@ DomainSets = "0.5.2, 0.6, 0.7, 0.8"
 ExponentialFamily = "2.1.0"
 ExponentialFamilyProjection = "3.5"
 FastCholesky = "1.3.0"
-GraphPPL = "4.10.0"
+GraphPPL = "4.10.0, 5"
 HTTP = "1.10, 2"
 JSON = "0.21.4, 1"
 LinearAlgebra = "1.9"

@@ -31,7 +31,7 @@ remaining variables, or `nothing` for the model's default.
 """
 initialization_specification(::InitializationStrategy) = nothing
 
-function GraphPPL.postprocess_plugin(
+function GraphPPL.on_model!(
         plugin::InitializationPlugin{<:InitializationStrategy}, model::Model
     )
     strategy = plugin.initialization
@@ -39,17 +39,17 @@ function GraphPPL.postprocess_plugin(
     apply_init!(
         model,
         something(
-            specification, default_init(GraphPPL.fform(GraphPPL.getcontext(model)))
+            specification, default_init(GraphPPL.get_functional_form(GraphPPL.get_context(model)))
         ),
     )
-    variable_nodes(model) do label, nodedata
-        is_random(getproperties(nodedata)) || return nothing
-        hasextra(nodedata, InitMarExtraKey) && return nothing
+    for label in get_variables(model)
+        nodedata = get_variable_data(model, label)
+        is_random(nodedata) || continue
+        has_extra(nodedata, InitMarExtraKey) && continue
         marginal = initial_marginal(strategy, model, label)
-        if !isnothing(marginal) && !hasextra(nodedata, InitMarExtraKey)
-            setextra!(nodedata, InitMarExtraKey, marginal)
+        if !isnothing(marginal) && !has_extra(nodedata, InitMarExtraKey)
+            set_extra!(nodedata, InitMarExtraKey, marginal)
         end
-        return nothing
     end
     return nothing
 end
@@ -92,14 +92,14 @@ function Base.show(io::IO, strategy::FromPriors)
     return print(io, ")")
 end
 
-function initial_marginal(::FromPriors, model::Model, label::NodeLabel)
-    nodedata = model[label]
-    hasextra(nodedata, InitMarExtraKey) &&
-        return getextra(nodedata, InitMarExtraKey)
+function initial_marginal(::FromPriors, model::Model, label::VariableNodeLabel)
+    nodedata = get_variable_data(model, label)
+    has_extra(nodedata, InitMarExtraKey) &&
+        return get_extra(nodedata, InitMarExtraKey)
     prior = variable_prior(model, label)
     # a deterministic node's output is not initialised: its value is its children's business
     prior isa Distribution || return nothing
-    setextra!(nodedata, InitMarExtraKey, prior)
+    set_extra!(nodedata, InitMarExtraKey, prior)
     return prior
 end
 
@@ -108,14 +108,14 @@ end
 # whose root has none is walked once, not once per descendant.
 const FromPriorsExtraKey = GraphPPL.NodeDataExtraKey{:from_priors, Any}()
 
-function variable_prior(model::Model, label::NodeLabel)
-    nodedata = model[label]
-    hasextra(nodedata, FromPriorsExtraKey) &&
-        return getextra(nodedata, FromPriorsExtraKey)
+function variable_prior(model::Model, label::VariableNodeLabel)
+    nodedata = get_variable_data(model, label)
+    has_extra(nodedata, FromPriorsExtraKey) &&
+        return get_extra(nodedata, FromPriorsExtraKey)
     parent = out_factor(model, label)
     prior = isnothing(parent) ? nothing :
-        prior_at_means(model, getproperties(model[parent]))
-    setextra!(nodedata, FromPriorsExtraKey, prior)
+        prior_at_means(model, parent)
+    set_extra!(nodedata, FromPriorsExtraKey, prior)
     return prior
 end
 
@@ -126,23 +126,21 @@ struct PriorValue{T}
 end
 
 # The factor node whose `out` the variable `label` is, or `nothing`
-function out_factor(model::Model, label::NodeLabel)
-    for factor in GraphPPL.Graphs.neighbors(model, label)
-        for (variable, edge, _) in GraphPPL.neighbors(getproperties(model[factor]))
-            variable == label && GraphPPL.getname(edge) === :out &&
-                return factor
-        end
+function out_factor(model::Model, label::VariableNodeLabel)
+    for factor in factor_neighbors(model, label)
+        edge = get_edge_data(model, label, factor)
+        GraphPPL.get_name(edge) === :out && return factor
     end
     return nothing
 end
 
 # The distribution of a node at its parents' initial means; a `PriorValue` for a deterministic
 # node; `nothing` when it cannot be formed
-function prior_at_means(model::Model, properties::FactorNodeProperties)
-    fform = GraphPPL.fform(properties)
+function prior_at_means(model::Model, factor::FactorNodeLabel)
+    fform = GraphPPL.get_functional_form(get_factor_data(model, factor))
     # `x ~ d` for a distribution value
     fform isa Distribution && return fform
-    inputs = prior_inputs(model, properties)
+    inputs = prior_inputs(model, factor)
     isnothing(inputs) && return nothing
     deterministic =
         isdeclarednode(fform) ?
@@ -160,20 +158,21 @@ end
 
 # The means of a node's inputs in the order its constructor takes them: the declared interfaces
 # after `out`, members of a group by their index; `nothing` when one has no mean yet
-function prior_inputs(model::Model, properties::FactorNodeProperties)
-    fform = GraphPPL.fform(properties)
+function prior_inputs(model::Model, factor::FactorNodeLabel)
+    fform = GraphPPL.get_functional_form(get_factor_data(model, factor))
     edges = [
-        (edge, label) for (label, edge, _) in GraphPPL.neighbors(properties) if
-            GraphPPL.getname(edge) !== :out
+        (get_edge_data(model, variable, factor), variable) for
+            variable in variable_neighbors(model, factor)
     ]
+    filter!(((edge, _),) -> GraphPPL.get_name(edge) !== :out, edges)
     order = if isdeclarednode(fform)
         names = Base.tail(Tuple(MessagePassingRulesBase.interfaces(fform)))
         isempty(MessagePassingRulesBase.interface_groups(fform)) || return nothing
-        all(edge -> GraphPPL.getname(first(edge)) in names, edges) ||
+        all(edge -> GraphPPL.get_name(first(edge)) in names, edges) ||
             return nothing
-        sort(edges; by = edge -> findfirst(isequal(GraphPPL.getname(first(edge))), names))
+        sort(edges; by = edge -> findfirst(isequal(GraphPPL.get_name(first(edge))), names))
     else
-        sort(edges; by = edge -> something(first(edge).index, 1))
+        sort(edges; by = edge -> something(GraphPPL.get_index(first(edge)), 1))
     end
     values = map(((_, label),) -> initial_mean(model, label), order)
     any(isnothing, values) && return nothing
@@ -182,10 +181,10 @@ end
 
 # A parent's value for its children's priors: a constant's value, a random variable's initial
 # mean, a deterministic node's value at its inputs' means
-function initial_mean(model::Model, label::NodeLabel)
-    properties = getproperties(model[label])
-    is_constant(properties) && return GraphPPL.value(properties)
-    is_random(properties) || return nothing
+function initial_mean(model::Model, label::VariableNodeLabel)
+    nodedata = get_variable_data(model, label)
+    is_constant(nodedata) && return GraphPPL.get_value(nodedata)
+    is_random(nodedata) || return nothing
     marginal = initial_marginal(FromPriors(), model, label)
     isnothing(marginal) || return mean(marginal)
     prior = variable_prior(model, label)

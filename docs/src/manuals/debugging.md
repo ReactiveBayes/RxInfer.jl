@@ -88,6 +88,12 @@ result = infer(
 nothing #hide
 ```
 
+The structure of this model:
+
+```@example debugging-with-callbacks
+result.model.structure
+```
+
 We can see that the callback has been correctly executed for each intermediate variational iteration, correctly handling both the scalar `θ` and the vector `u`.
 
 ```@example debugging-with-callbacks
@@ -196,6 +202,12 @@ for i in 1:3  # Usually you'd want more runs for better statistics
 end
 ```
 
+The structure of this model:
+
+```@example debugging-with-callbacks
+visualize(iid_normal() | (y = dataset,))
+```
+
 To nicely display the statistics, install the `PrettyTables.jl` package.
 It is not bundled with `RxInfer` by default, but if installed, it makes the output more readable.
 
@@ -244,6 +256,12 @@ result = infer(
     model = coin_model(),
     data  = (x = dataset, ),
 )
+```
+
+The structure of this model:
+
+```@example addoncoin
+result.model.structure
 ```
 
 The model runs without errors. But when we plot the posterior distribution for $\theta$, something's wrong — the posterior seems to be a flat distribution:
@@ -296,6 +314,12 @@ result = infer(
     model = coin_model(),
     data  = (x = dataset, ),
 )
+```
+
+The structure of this model:
+
+```@example addoncoin
+result.model.structure
 ```
 
 ```@example addoncoin

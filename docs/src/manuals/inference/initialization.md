@@ -45,6 +45,12 @@ end
 end
 ```
 
+The structure of this model:
+
+```@example init-example
+visualize(mymodel() | (y = 1.0,))
+```
+
 Similar to the `@constraints` macro, the `@initialization` macro also supports function definitions:
 
 ```@example init-example
@@ -266,6 +272,12 @@ results = infer(
 
 # drop first iteration, which is influenced by the `initmessages`
 plot(2:20, results.free_energy[2:end], title="Free energy", xlabel="Iteration", ylabel="Free energy [nats]", legend=false)
+```
+
+The structure of this model:
+
+```@example init-tutorial
+results.model.structure
 ```
 
 Now the inference runs without the error! 🎉

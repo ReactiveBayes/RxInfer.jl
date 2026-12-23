@@ -47,6 +47,12 @@ result = infer(
 
 result.history[:θ]
 ```
+
+The picture of the model shows each update as a green arrow, from the variable whose posterior is read to the argument that it updates:
+
+```@example autoupdates-examples
+visualize(result)
+```
 In this example, we also used the [initialization](@ref initialization) keyword argument. 
 This is required for latent states, which are used in the `@autoupdates` specification together with streaming inference.
 
@@ -83,7 +89,28 @@ result = infer(
 result.history[:x_next]
 ```
 
+The posterior of `x_next` becomes the prior of `x_current` for the next observation:
+
+```@example autoupdates-examples
+visualize(result)
+```
+
 Read more about streaming inference in the [Streaming (online) inference](@ref manual-online-inference) section.
+
+## [Visualization](@id autoupdates-visualization)
+
+[`visualize`](@ref) draws a model together with its automatic updates. Use it before inference to check that each update reads and sets the correct variables. The arguments that `autoupdates` updates need no value:
+
+```@example autoupdates-examples
+visualize(kalman_filter() | (y = 1.0,), autoupdates)
+```
+
+- A green arrow is an update. It starts at the variable whose posterior, `q(x)`, or message, `μ(x)`, is read, and its text is the expression of the update.
+- The other arrows are the edges of the model. The updates are not part of the graph: they run after each observation, and set the priors for the next one.
+
+```@docs
+visualize
+```
 
 ## General syntax
 

@@ -124,7 +124,7 @@ A `RuleNotFoundError` occurs when any of these rules are missing. For example, i
 
 ### 1. Convert to conjugate pairs
 
-First, try to reformulate your model using conjugate prior-likelihood pairs. Conjugate pairs have analytical solutions for message passing and are well-supported in RxInfer. For example, instead of using a `Normal` likelihood with `Beta` prior on its precision, use a `Normal-Gamma` conjugate pair. See [Conjugate prior - Wikipedia](https://en.wikipedia.org/wiki/Conjugate_prior#Table_of_conjugate_distributions) for a comprehensive list of conjugate distributions.
+First, try to reformulate your model using conjugate prior-likelihood pairs, see [the table of conjugate priors in RxInfer](@ref non-conjugate-prior). Conjugate pairs have analytical solutions for message passing and are well-supported in RxInfer. For example, instead of using a `Normal` likelihood with `Beta` prior on its precision, use a `Normal-Gamma` conjugate pair. See [Conjugate prior - Wikipedia](https://en.wikipedia.org/wiki/Conjugate_prior#Table_of_conjugate_distributions) for a comprehensive list of conjugate distributions.
 
 ### 2. Check available rules
 
@@ -176,6 +176,12 @@ result = infer(
 )
 
 result.posteriors[:μ][end]
+```
+
+The structure of this model:
+
+```@example rule-not-found
+result.model.structure
 ```
 
 !!! note

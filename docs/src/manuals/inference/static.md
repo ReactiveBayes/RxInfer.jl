@@ -54,6 +54,12 @@ results = infer(
 results #hide
 ```
 
+The structure of this model:
+
+```@example manual-static-inference
+results.model.structure
+```
+
 !!! note
     `y` inside the `@model` specification is not the same data collection as provided in the `data` argument. Inside the `@model`, `y` is a collection of nodes in the corresponding factor graph, but it will have exactly the same shape as the collection provided in the `data` argument, hence we can use some basic Julia function, e.g. `length`. 
 
@@ -220,6 +226,12 @@ results = infer(
     iterations     = 100,
     initialization = initialization
 )
+```
+
+The structure of this model:
+
+```@example manual-static-inference
+results.model.structure
 ```
 
 Nice! Now, we have some result. Let's for example inspect the posterior results for `μ`.
@@ -537,6 +549,12 @@ results = infer(
     data = (y = 1.0, ),
     options = (force_marginal_computation = true,)
 )
+```
+
+The structure of this model:
+
+```@example manual-static-inference
+results.model.structure
 ```
 
 ```@docs

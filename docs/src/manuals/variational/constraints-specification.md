@@ -59,6 +59,12 @@ result = infer(
 )
 ```
 
+The structure of this model:
+
+```@example constraints-specification
+result.model.structure
+```
+
 ```@example constraints-specification
 println("Estimated mean of `μ` is ", mean(result.posteriors[:μ][end]), " with standard deviation ", std(result.posteriors[:μ][end]))
 println("Estimated mean of `τ` is ", mean(result.posteriors[:τ][end]), " with standard deviation ", std(result.posteriors[:τ][end]))
@@ -193,10 +199,16 @@ end
 @model function outer()
     local w
     for i = 1:5
-        w[i] ~ inner(θ = Gamma(shape = 1.0, rate = 1.0))
+        w[i] ~ Gamma(shape = 1.0, rate = 1.0)
     end
     y ~ inner(θ = w[2:3])
 end
+```
+
+The structure of this model:
+
+```@example manual_constraints
+visualize(outer() | (;))
 ```
 
 To access the variables in the submodels, we use the `for q in __submodel__` syntax, which will allow us to specify constraints over variables in the context of an inner submodel:

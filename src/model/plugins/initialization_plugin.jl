@@ -7,11 +7,11 @@ import GraphPPL:
     IndexedVariable,
     unroll,
     children,
-    fform,
+    get_functional_form,
+    get_options,
     Model,
     Context,
-    NodeLabel,
-    context_options
+    VariableNodeLabel
 using MacroTools
 
 struct InitMessage end
@@ -154,16 +154,16 @@ function apply_init!(model::Model, context::Context, init::InitSpecification)
         apply_init!(model, context, init_obj)
     end
     for (factor_id, child) in pairs(children(context))
-        inline_init = get(context_options(child), :initialization, nothing)
+        inline_init = get(get_options(child), :initialization, nothing)
         if (submodel = getspecificsubmodelinit(init, factor_id)) !== nothing
             apply_init!(model, child, getinitobjects(submodel))
-        elseif (submodel = getgeneralsubmodelinit(init, fform(factor_id))) !==
+        elseif (submodel = getgeneralsubmodelinit(init, get_functional_form(factor_id))) !==
                 nothing
             apply_init!(model, child, getinitobjects(submodel))
         elseif inline_init !== nothing
             apply_init!(model, child, inline_init)
         else
-            apply_init!(model, child, default_init(fform(factor_id)))
+            apply_init!(model, child, default_init(get_functional_form(factor_id)))
         end
     end
     return
@@ -174,7 +174,9 @@ function apply_init!(
         context::Context,
         init::InitObject{S, T} where {S <: InitDescriptor, T},
     )
-    nodes = unroll(context[getvardescriptor(getvardescriptor(init))])
+    nodes = unroll(
+        GraphPPL.get_variable(context, getvardescriptor(getvardescriptor(init)))
+    )
     return apply_init!(model, context, init, nodes)
 end
 
@@ -182,14 +184,14 @@ apply_init!(
     model::Model,
     context::Context,
     init::InitObject{S, T} where {S <: InitDescriptor, T},
-    node::NodeLabel,
+    node::VariableNodeLabel,
 ) = save_init!(model, node, init)
 
 function apply_init!(
         model::Model,
         context::Context,
         init::InitObject{S, T} where {S <: InitDescriptor, T},
-        nodes::AbstractArray{NodeLabel},
+        nodes::AbstractArray{VariableNodeLabel},
     )
     for node in vec(nodes)
         save_init!(model, node, init)
@@ -201,7 +203,7 @@ function apply_init!(
         model::Model,
         context::Context,
         init::InitObject{S, T},
-        nodes::AbstractArray{NodeLabel},
+        nodes::AbstractArray{VariableNodeLabel},
     ) where {S <: InitDescriptor, T <: AbstractArray}
     # The values pair with the positions of `nodes` in iteration order, as in `zip(nodes, values)`.
     # A sparse array skips its unassigned positions, so each node gets the value at its own index.
@@ -216,20 +218,20 @@ const InitMsgExtraKey = GraphPPL.NodeDataExtraKey{:init_msg, Any}()
 const InitMarExtraKey = GraphPPL.NodeDataExtraKey{:init_mar, Any}()
 
 save_init!(
-    model::Model, node::NodeLabel, init::InitObject{S, T}
+    model::Model, node::VariableNodeLabel, init::InitObject{S, T}
 ) where {S <: InitDescriptor{InitMessage}, T} =
     save_init!(model, node, init, InitMsgExtraKey)
 save_init!(
-    model::Model, node::NodeLabel, init::InitObject{S, T}
+    model::Model, node::VariableNodeLabel, init::InitObject{S, T}
 ) where {S <: InitDescriptor{InitMarginal}, T} =
     save_init!(model, node, init, InitMarExtraKey)
 
 function save_init!(
-        model::Model, node::NodeLabel, init::InitObject{S, T} where {S, T}, key
+        model::Model, node::VariableNodeLabel, init::InitObject{S, T} where {S, T}, key
     )
-    nodedata = model[node]
-    return if !hasextra(nodedata, key)
-        setextra!(nodedata, key, getinitinfo(init))
+    nodedata = GraphPPL.get_variable_data(model, node)
+    return if !GraphPPL.has_extra(nodedata, key)
+        GraphPPL.set_extra!(nodedata, key, getinitinfo(init))
     end
 end
 
@@ -247,25 +249,18 @@ end
 InitializationPlugin() = InitializationPlugin(NoInit())
 InitializationPlugin(::Nothing) = InitializationPlugin(NoInit())
 
-GraphPPL.plugin_type(::InitializationPlugin) = GraphPPL.VariableNodePlugin()
+# `from_priors` is written by the `FromPriors` strategy, see `initialization_strategy.jl`
+GraphPPL.variable_fields(::Type{<:InitializationPlugin}) =
+    @NamedTuple{init_msg::Any, init_mar::Any, from_priors::Any}
 
-GraphPPL.preprocess_plugin(
-    plugin::InitializationPlugin,
-    model::Model,
-    context::Context,
-    label::NodeLabel,
-    nodedata::GraphPPL.NodeData,
-    options::GraphPPL.NodeCreationOptions,
-) = label, nodedata
-
-function GraphPPL.postprocess_plugin(
+function GraphPPL.on_model!(
         plugin::InitializationPlugin{NoInit}, model::Model
     )
-    apply_init!(model, default_init(GraphPPL.fform(GraphPPL.getcontext(model))))
+    apply_init!(model, default_init(get_functional_form(GraphPPL.get_context(model))))
     return nothing
 end
 
-function GraphPPL.postprocess_plugin(plugin::InitializationPlugin, model::Model)
+function GraphPPL.on_model!(plugin::InitializationPlugin, model::Model)
     apply_init!(model, plugin.initialization)
     return nothing
 end
@@ -368,20 +363,20 @@ what_walk(::typeof(convert_init_variables)) =
 
 resolve_parametrization(fform, args::NamedTuple) = begin
     backend = ReactiveMPGraphPPLBackend(Static.True())
-    aliased_interfaces = GraphPPL.interface_aliases(
-        GraphPPL.interface_aliases(backend, fform),
+    aliased_interfaces = GraphPPL.get_interface_aliases(
+        GraphPPL.get_interface_aliases(backend, fform),
         GraphPPL.StaticInterfaces(keys(args)),
     )
-    aliased_fform = GraphPPL.factor_alias(backend, fform, aliased_interfaces)
-    GraphPPL.__evaluate_fform(aliased_fform, values(args))
+    aliased_fform = GraphPPL.get_factor_alias(backend, fform, aliased_interfaces)
+    GraphPPL.__evaluate_functional_form(aliased_fform, values(args))
 end
 
 resolve_parametrization(fform, args::GraphPPL.MixedArguments) =
-    GraphPPL.__evaluate_fform(fform, args)
+    GraphPPL.__evaluate_functional_form(fform, args)
 
 resolve_parametrization(fform, args) = begin
     backend = ReactiveMPGraphPPLBackend(Static.True())
-    parametrization = GraphPPL.default_parametrization(
+    parametrization = GraphPPL.get_default_parametrization(
         backend, GraphPPL.Atomic(), fform, args
     )
     if length(parametrization) == 1 && first(keys(parametrization)) == :in

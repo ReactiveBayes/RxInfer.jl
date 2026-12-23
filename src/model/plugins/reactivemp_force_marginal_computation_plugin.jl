@@ -9,27 +9,27 @@ A plugin for GraphPPL graph engine that forces the computation of marginal distr
 """
 struct ReactiveMPForceMarginalComputationPlugin end
 
-GraphPPL.plugin_type(::ReactiveMPForceMarginalComputationPlugin) =
-    GraphPPL.FactorNodePlugin()
+GraphPPL.factor_fields(::Type{<:ReactiveMPForceMarginalComputationPlugin}) =
+    @NamedTuple{marginal_stream::Any}
 
-function GraphPPL.preprocess_plugin(
-        ::ReactiveMPForceMarginalComputationPlugin,
-        ::Model,
-        ::Context,
-        label::NodeLabel,
-        nodedata::NodeData,
-        ::NodeCreationOptions,
+function GraphPPL.on_model!(
+        ::ReactiveMPForceMarginalComputationPlugin, model::Model
     )
-    return label, nodedata
+    for label in get_factors(model)
+        node = get_factor_data(model, label)
+        factornode = get_extra(node, ReactiveMPExtraFactorNodeKey)
+        subscription = create_marginals_stream(factornode)
+        set_extra!(node, ReactiveMPExtraMarginalStreamKey, subscription)
+    end
+    return nothing
 end
 
-function GraphPPL.postprocess_plugin(
-        plugin::ReactiveMPForceMarginalComputationPlugin, model::Model
-    )
-    factor_nodes(model) do _, node
-        factornode = getextra(node, ReactiveMPExtraFactorNodeKey)
-        subscription = create_marginals_stream(factornode)
-        setextra!(node, ReactiveMPExtraMarginalStreamKey, subscription)
+function unsubscribe_marginals_streams!(model::Model)
+    for label in get_factors(model)
+        stream = get_extra(
+            get_factor_data(model, label), ReactiveMPExtraMarginalStreamKey, nothing
+        )
+        isnothing(stream) || unsubscribe!(stream)
     end
     return nothing
 end

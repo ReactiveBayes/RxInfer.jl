@@ -40,6 +40,12 @@ result = infer(model = classifier(), data = (y = y,), fallback = LocalLaplace(),
 result.report
 ```
 
+The structure of this model:
+
+```@example inference-report
+result.model.structure
+```
+
 The first line of the approximations section is a summary: one posterior, that of `x`, was
 approximated, and there are no warnings. The summary also names the posteriors that are exact and,
 apart from them, those that exact rules computed from approximated messages: in
@@ -91,6 +97,12 @@ posteriors:
 end
 
 infer(model = coin(), data = (y = y,), fallback = LocalLaplace(), report = (:approximations,)).report
+```
+
+The structure of this model:
+
+```@example inference-report
+infer(model = coin(), data = (y = y,)).model
 ```
 
 ## Diagnostics

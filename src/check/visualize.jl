@@ -1,0 +1,83 @@
+# The picture of a model with its automatic updates. GraphPPL draws the model, and this file adds an arrow for each update.
+
+import GraphPPL: visualize, view_node, add_link!, add_mark!
+
+"""
+    visualize(generator | data)
+    visualize(generator | data, autoupdates)
+    visualize(model::ProbabilisticModel)
+    visualize(model::ProbabilisticModel, autoupdates)
+    visualize(engine::RxInferenceEngine)
+
+The picture of the structure of a model. It takes the model and the data in the same form as [`infer`](@ref), and it does not run inference:
+
+```julia
+visualize(coin() | (y = [1.0, 0.0],))
+```
+
+After inference, `result.model.structure` is the same picture. Pluto, Jupyter, and Documenter show it as an interactive picture, and the terminal shows a text.
+
+With `autoupdates` as the second argument, a green arrow goes from each variable whose posterior or message is read to the argument that it updates, with the expression of the update.
+
+The arguments that `autoupdates` updates need no value: `visualize(coin() | (y = 1.0,), autoupdates)`.
+
+Inference with `autoupdates` gives an engine that knows its automatic updates, so `visualize(engine)` draws the arrows too. `engine.model.structure` shows only the model.
+"""
+visualize(model::ProbabilisticModel) = visualize(getmodel(model))
+visualize(generator::ConditionedModelGenerator) = visualize(create_model(generator))
+
+# `result.model.structure`
+Base.getproperty(model::ProbabilisticModel, name::Symbol) = name === :structure ? visualize(model) : getfield(model, name)
+Base.propertynames(::ProbabilisticModel) = (:model, :metadata, :structure)
+
+function visualize(model::ProbabilisticModel, autoupdates::AutoUpdateSpecification)
+    graph = getmodel(model)
+    view = visualize(graph)
+    for update in getspecifications(autoupdates)
+        text = update_text(getmapping(update))
+        for from in update_sources(getmapping(update)), to in update_targets(getvarlabels(update))
+            for a in view_nodes(view, graph, from), b in view_nodes(view, graph, to)
+                add_link!(view, a, b, text)
+            end
+        end
+    end
+    return view
+end
+
+function visualize(generator::ModelGenerator, autoupdates::AutoUpdateSpecification; data...)
+    return visualize(create_model(generator | (; data..., autoupdates_data_handlers(autoupdates)...)), autoupdates)
+end
+
+visualize(generator::ConditionedModelGenerator, autoupdates::AutoUpdateSpecification) =
+    visualize(getgenerator(generator), autoupdates; getconditioned_on(generator)...)
+
+visualize(engine::RxInferenceEngine) =
+    isnothing(engine.autoupdates) ? visualize(engine.model) : visualize(engine.model, engine.autoupdates)
+
+# The names (and the indices) of the arguments that an update sets
+update_targets(targets::Tuple) = collect(Iterators.flatten(map(update_targets, targets)))
+update_targets(target::AutoUpdateVariableLabel) = [(getlabel(target), getindex(target))]
+# An engine has the variables in place of the labels
+update_targets(target::ReactiveMP.AbstractVariable) = [(GraphPPL.get_name(target.label), something(GraphPPL.get_index(target.label), ()))]
+update_targets(targets::AbstractArray) = collect(Iterators.flatten(map(update_targets, vec(collect(targets)))))
+
+# The variables that an update reads, also in nested calls
+update_sources(mapping::AutoUpdateMapping) = unique(collect(Iterators.flatten(map(update_sources, getarguments(mapping)))))
+update_sources(argument::Union{AutoUpdateFetchMarginalArgument, AutoUpdateFetchMessageArgument}) = [(getlabel(argument), getindex(argument))]
+update_sources(argument::FetchRecentArgument) = [(getlabel(argument), ())]
+update_sources(_) = Tuple{Symbol, Tuple}[]
+
+update_text(mapping::AutoUpdateMapping) = update_text(getmappingfn(mapping), join(map(update_text, getarguments(mapping)), ", "))
+update_text(f::Base.Broadcast.BroadcastFunction, arguments) = string(f.f, ".(", arguments, ")")
+update_text(f, arguments) = string(startswith(string(f), "#") ? "f" : f, "(", arguments, ")")
+update_text(argument::FetchRecentArgument) = string("q(", getlabel(argument), ")")
+update_text(argument) = string(argument)
+
+# The nodes of the picture that show the variable. A collection can have more than one, for example `x[1]` and `x[t]`.
+function view_nodes(view, graph, (name, index))
+    context = GraphPPL.get_context(graph)
+    GraphPPL.has_variable(context, name) || error(lazy"The model has no variable named `$(name)`, which `autoupdates` uses")
+    variable = GraphPPL.get_variable(context, name)
+    labels = variable isa VariableNodeLabel ? [variable] : isempty(index) ? vec(collect(variable)) : [variable[index...]]
+    return unique(i for i in (view_node(view, label) for label in labels) if !isnothing(i))
+end

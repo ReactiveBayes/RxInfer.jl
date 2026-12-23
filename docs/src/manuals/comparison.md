@@ -61,10 +61,16 @@ end
 @model function outer()
     local w
     for i = 1:5
-        w[i] ~ inner(θ = Gamma(shape = 1.0, rate = 1.0))
+        w[i] ~ Gamma(shape = 1.0, rate = 1.0)
     end
     y ~ inner(θ = w[2:3])
 end
+```
+
+The structure of this model:
+
+```@example comparison-hierarchical-models
+visualize(outer() | (;))
 ```
 
 - **Expressiveness**: `RxInfer.jl` empowers users to elegantly and concisely craft models, closely mirroring probabilistic notation, thanks to Julia's macro capabilities.
@@ -91,4 +97,10 @@ using RxInfer #hide
 end
 ```
 
-- **Debugging & Visualization**: `RxInfer.jl` does provide a mechanism to debug the inference [procedure](@ref user-guide-debugging) and [visualise](https://reactivebayes.github.io/GraphPPL.jl/stable/) the graph structure, even though not as seamlessly as some other packages.
+The structure of this model:
+
+```@example comparison-expresiveness
+visualize(example_model() | (;))
+```
+
+- **Debugging & Visualization**: `RxInfer.jl` does provide a mechanism to debug the inference [procedure](@ref user-guide-debugging) and [visualises](@ref user-guide-model-specification-visualization) the structure of a model in notebooks, as the pictures on this page show.

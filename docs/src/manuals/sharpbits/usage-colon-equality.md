@@ -43,6 +43,12 @@ result = infer(model = correct_model(θ = [ 1.0, 2.0 ]), data = (z = 1.0, ))
 result.posteriors[:x]
 ```
 
+The structure of this model:
+
+```@example usage-colon-equality
+result.model.structure
+```
+
 The `:=` operator:
 - Creates a deterministic node in the factor graph
 - Properly tracks dependencies between variables

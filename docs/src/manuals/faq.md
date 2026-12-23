@@ -33,6 +33,34 @@ Try `Pkg.resolve()` to resolve conflicts. See [Pkg.jl](https://pkgdocs.julialang
 
 See [Sharp Bits: Using `=` instead of `:=`](@ref usage-colon-equality) for details.
 
+### How do I see the structure of my model?
+
+A model shows itself as an interactive picture in Pluto and Jupyter, and as text in the terminal. Create it from the data, or take it from a result:
+
+```julia
+visualize(my_model() | (y = data,))
+
+result = infer(model = my_model(), data = (y = data,))
+result.model.structure
+```
+
+See [Model structure visualisation](@ref user-guide-model-specification-visualization). To draw the automatic updates of a streaming model too, use [`visualize`](@ref), see [Autoupdates](@ref autoupdates-visualization).
+
+### Can I turn the pictures off?
+
+Yes: set `ENV["GRAPHPPL_DISPLAY_MODEL"] = "false"`. A model then shows only text.
+
+### Which prior do I use for a variance or a precision?
+
+It depends on the parameter in the statement. The conjugate priors are:
+
+| Parameter | One dimension | More dimensions |
+|:----------|:--------------|:----------------|
+| `precision` | `Gamma` | `Wishart` |
+| `variance`, `covariance` | `InverseGamma` | `InverseWishart` |
+
+The [table of conjugate priors](@ref non-conjugate-prior) has the other likelihoods.
+
 ### How do I handle missing/incomplete data?
 
 RxInfer supports missing data through the `missing` value in Julia. The inference engine will automatically handle missing observations. See [Missing Data](@ref manual-static-inference-missing-data) for details.
@@ -43,9 +71,62 @@ See [Understanding Rules](@ref what-is-a-rule) for an explanation of what rules 
 
 ## Inference Issues
 
+### My model does not run. Where do I start?
+
+Replace `infer` with [`check`](@ref) and keep the arguments:
+
+```julia
+check(model = my_model(), data = (y = data,), constraints = my_constraints)
+```
+
+It does not run inference. It looks for three problems, and gives advice for each:
+
+1. a prior that is not conjugate to the statement that uses it;
+2. unknown variables that need a factorization in `constraints`;
+3. variables that wait for each other and need an `initialization`.
+
+See [Check a model before inference](@ref check).
+
+### I'm getting a "NonConjugatePriorError". What does this mean?
+
+A prior is not conjugate to the statement that uses its variable, for example a `Gamma` prior for a variance. The error gives a prior that works. See [A prior that does not fit its likelihood](@ref non-conjugate-prior).
+
+### Can I keep a prior that is not conjugate?
+
+Yes, if you accept an approximation. Try `fallback = NaturalGradientPropagation()` with more than one iteration, or a form constraint. This does not work for each pair of distributions. See [Non-conjugate inference](@ref inference-nonconjugate).
+
+### I'm getting a "MissingFactorizationError". What does this mean?
+
+A statement has two unknown variables, for example a mean and a precision, and they need a constraint. This can happen also if each prior is conjugate. Start with these arguments:
+
+```julia
+infer(
+    model = my_model(),
+    data = (y = data,),
+    constraints = MeanField(),
+    initialization = FromPriors(),
+    iterations = 10,
+)
+```
+
+See [Unknown variables that need a factorization](@ref missing-factorization).
+
+### My model worked with a known mean. Why does it fail with an unknown mean?
+
+RxInfer separates data and constants from the other variables of a statement automatically. With a known mean, an unknown precision is alone in its statement, and no constraint is necessary. With an unknown mean, the two variables are unknown together, and you must choose a factorization. This is the `MissingFactorizationError` above.
+
+### I'm getting a "MissingInitializationError", or "variables have not been updated". What does this mean?
+
+Some variables wait for each other, and nothing gives the first value. Add `initialization = FromPriors()`, or one of the initial values from the message. [`check_loops`](@ref) marks these variables in the picture of the model. See [Loops](@ref check-loops) and [Initialization](@ref initialization).
+
 ### I'm getting "Rule not found" errors. What does this mean?
 
-This error occurs when RxInfer can't find appropriate message update rules for your model. See [Rule Not Found Error](@ref rule-not-found) for solutions.
+This error occurs when RxInfer can't find appropriate message update rules for your model. Use [`check`](@ref) first, because a prior or a missing constraint is often the reason. See [Rule Not Found Error](@ref rule-not-found) for solutions.
+
+### Can I hide the advice in the error messages?
+
+- `ENV["RXINFER_ADVANCED_HINTS"] = "false"` hides the advice about approximations. This can be useful in a course.
+- `infer(...; disable_inference_error_hint = true)` gives the original error, without an explanation.
 
 ### "Stack overflow in inference"
 
@@ -72,6 +153,10 @@ RxInfer can handle models with millions of latent variables. Performance depends
 ### Can I use RxInfer for real-time applications?
 
 Yes! RxInfer is designed for real-time inference with reactive message passing. See our [streaming inference](@ref manual-online-inference) documentation.
+
+### How does the posterior become the prior for the next observation?
+
+The `@autoupdates` macro sets arguments of the model from the last posterior, for example `a, b = params(q(θ))`. `visualize(my_model() | (y = 1.0,), autoupdates)` draws these updates as green arrows. See [Autoupdates](@ref autoupdates-guide).
 
 ## Community and Support
 

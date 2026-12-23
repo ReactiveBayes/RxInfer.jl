@@ -27,6 +27,12 @@ using RxInfer #hide
 end
 ```
 
+The structure of this model:
+
+```@example model-specification-model-macro
+RxInfer.create_model(my_model(hyperparameter = 3) | (observation = 1.0,))
+```
+
 ```@example model-specification-model-macro
 model = my_model(hyperparameter = 3)
 nothing #hide
@@ -55,6 +61,12 @@ using RxInfer #hide
        y[i] ~ Normal(mean = x[i], variance = variance)
     end
 end
+```
+
+The picture shows one step of the loop. The dashed arrows show that `x[i - 1]` is the state of the step before:
+
+```@example model-specification-ssm
+RxInfer.create_model(state_space_model(trend = 3.0, variance = 1.0) | (y = rand(100),))
 ```
 
 In this model we assign a prior distribution over latent state `x[1]`. All subsequent states `x[i]` depend on `x[i - 1]` and `trend` and are modelled 
@@ -131,6 +143,14 @@ For such model, we can safely condition on `y` without providing actual data for
 ```@example model-specification-ssm
 state_space_model_with_n(trend = 3.0, variance = 1.0, n = 10) | (
     y = RxInfer.DeferredDataHandler(), 
+)
+```
+
+A model with deferred data has the same picture:
+
+```@example model-specification-ssm
+RxInfer.create_model(
+    state_space_model_with_n(trend = 3.0, variance = 1.0, n = 10) | (y = RxInfer.DeferredDataHandler(),)
 )
 ```
 
@@ -288,7 +308,7 @@ Specifically for the Gaussian/Normal case we have custom implementations that yi
 
 ## [Model structure visualisation](@id user-guide-model-specification-visualization)
 
-Models specified using GraphPPL.jl in RxInfer.jl can be visualized in several ways to help understand their structure and relationships between variables. Let's create a simple model and visualize it.
+The function [`visualize`](@ref) shows the structure of a model. It takes the model and the data as [`infer`](@ref) does, but it does not run inference. The result is an interactive picture in Pluto, in Jupyter, and on the pages of this documentation, and a text in the terminal. No extra package is necessary:
 
 ```@example model-specification-visualization
 using RxInfer
@@ -300,34 +320,48 @@ using RxInfer
     end
 end
 
-model_generator = coin_toss() | (y = [ true, false, true ], )
-model_to_plot   = RxInfer.getmodel(RxInfer.create_model(model_generator))
-nothing #hide
+visualize(coin_toss() | (y = [ true, false, true ], ))
 ```
 
-### [GraphViz.jl](@id user-guide-model-specification-visualization-graphviz)
+- A blue box is a factor node, with its constants. A white node is a random variable, and a gray node is data.
+- A purple box is a loop. It shows one step, so the picture of a model with 100 000 observations is as large as the picture of a model with 3.
+- Drag the picture to move it. Zoom with the buttons, with a double click, or with Ctrl (⌘ on a Mac) and the scroll wheel. Point at a node to see only its connections.
 
-It is possible to visualize the model structure after conditioning on data with the `GraphViz.jl` package.
-Note that this package is not included in the `RxInfer` package and must be installed separately.
+`@model` itself shows nothing, because the structure depends on the data: here, the number of observations is the number of `Bernoulli` nodes.
+
+After inference, the same picture is in `result.model.structure`:
 
 ```@example model-specification-visualization
-using GraphViz
-
-# Call `load` function from `GraphViz` to visualise the structure of the graph
-GraphViz.load(model_to_plot, strategy = :simple)
+result = infer(model = coin_toss(), data = (y = [ true, false, true ], ))
+result.model.structure
 ```
 
-### [Cairo](@id user-guide-model-specification-visualization-cairo)
-
-There is an alternative way to visualize the model structure with `Cairo` and `GraphPlot`
-Note, that those packages are also not included in the `RxInfer` package and must be installed separately.
+A time series goes from the left to the right. A dashed node is a variable of an earlier step:
 
 ```@example model-specification-visualization
-using Cairo, GraphPlot
+@model function random_walk(y)
+    τ ~ Gamma(shape = 1.0, rate = 1.0)
+    x[1] ~ Normal(mean = 0.0, variance = 100.0)
+    y[1] ~ Normal(mean = x[1], precision = τ)
+    for t in 2:length(y)
+        x[t] ~ Normal(mean = x[t - 1], variance = 1.0)
+        y[t] ~ Normal(mean = x[t], precision = τ)
+    end
+end
 
-# Call `gplot` function from `GraphPlot` to visualise the structure of the graph
-GraphPlot.gplot(model_to_plot)
+visualize(random_walk() | (y = rand(100),))
 ```
+
+To save a picture, use the model of `GraphPPL`:
+
+```julia
+model = RxInfer.getmodel(result.model)
+write("model.svg", repr(MIME"image/svg+xml"(), model))
+write("model.html", repr(MIME"text/html"(), model))
+write("model.mmd", RxInfer.GraphPPL.mermaid(model)) # a Mermaid flowchart
+```
+
+Set the environment variable `GRAPHPPL_DISPLAY_MODEL` to `false` to show only text. The [documentation of `GraphPPL`](https://reactivebayes.github.io/GraphPPL.jl/stable/) has all options.
 
 ## Node Contraction
 
@@ -366,9 +400,7 @@ vline!([ 10.0 ], label = "data point")
 As we can see, we can run inference on this model. We can also visualize the model's structure, as shown in the [Model structure visualisation](@ref user-guide-model-specification-visualization) section.
 
 ```@example node-contraction
-using Cairo, GraphPlot
-
-GraphPlot.gplot(getmodel(result.model))
+result.model.structure
 ```
 
 Now, let's create an optimized version of the `ShiftedNormal` submodel as a standalone node with its own message passing update rules.
@@ -403,7 +435,7 @@ vline!([ 10.0 ], label = "data point")
 As you can see, the inference result is identical to the previous case. However, the structure of the model is different:
 
 ```@example node-contraction
-GraphPlot.gplot(getmodel(result_with_contraction.model))
+result_with_contraction.model.structure
 ```
 
 With node contraction, we no longer have access to the variables defined inside the `ShiftedNormal` submodel, as it has been contracted to a single factor node. It's worth noting that this feature heavily relies on existing message passing update rules for the submodel. However, it can also be combined with another useful inference technique [where no explicit message passing update rules are required](@ref inference-undefinedrules).
@@ -482,6 +514,12 @@ result = infer(model = nonlinear_model(), data = (z = 3.0,))
 result.posteriors[:x]
 ```
 
+The structure of this model:
+
+```@example node-creation-options
+result.model.structure
+```
+
 The two deterministic nodes approximate their messages with different methods. The [`@algorithm`](@ref) macro gives algorithms to many nodes at once, from outside the model; read more in the [Algorithm specification](@ref user-guide-algorithm-specification) section. The `meta` option is the old name of `algorithm`, and it still works with a deprecation warning.
 
 #### Initial messages
@@ -512,6 +550,12 @@ result = infer(
 mean.(result.posteriors[:x][end])
 ```
 
+The structure of this model:
+
+```@example node-creation-options
+result.model.structure
+```
+
 `@initialization` sets the message on every edge of `x`. The `initial_messages` option of a node
 sets it on that node's own edges only, keyed by the node's interface, and takes precedence over
 both the node's declared message and `@initialization`:
@@ -529,6 +573,12 @@ end
 result = infer(model = probit_model_per_node(), data = (y = [1.0, 1.0, 0.0, 1.0, 1.0],), iterations = 5)
 
 mean.(result.posteriors[:x][end])
+```
+
+The structure of this model:
+
+```@example node-creation-options
+result.model.structure
 ```
 
 Read more about initial messages in the [Initialization](@ref initialization) section.
@@ -581,6 +631,12 @@ result = infer(
     model = beta_bernoulli(),
     data  = (y = 0.0, )
 )
+```
+
+The structure of this model:
+
+```@example internal-access
+result.model.structure
 ```
 
 ```@example internal-access

@@ -29,6 +29,8 @@ using Compat: @compat
 # Not exported, part of the API: the fallback schemes' parts, the inference report's queries and
 # the initialization strategies' interface
 @compat public FallbackScheme, SitePolicy, NaturalGradientSitePolicy, fallback_site, cavity_free_energy
+export check, check_loops, visualize
+@compat public ModelCheck, ModelIssue, ModelLoops, ModelLoop, MissingInitializationError
 @compat public diagnostics, depends_on_approximation, InitializationStrategy, initial_marginal, with_specification
 
 include("helpers.jl")
@@ -70,6 +72,11 @@ include("report/timings.jl")
 
 include("inference/postprocess.jl")
 include("inference/inference.jl")
+include("conjugacy.jl")
+include("check/visualize.jl")
+include("check/dependencies.jl")
+include("check/loops.jl")
+include("check/check.jl")
 
 include("error_hints.jl")
 include("precompile.jl")
