@@ -116,4 +116,4 @@ The whole loop — factorised model, variational family, free energy objective, 
 - **[Functional Form Constraints](@ref lib-forms)** — shaping the distribution families of individual marginals.
 - **[Variational Message Passing and Local Constraint Manipulation in Factor Graphs](https://doi.org/10.3390/e23070807)** — Şenöz et al.
 - **[Variational Inference: A Review for Statisticians](https://arxiv.org/abs/1601.00670)** — Blei, Kucukelbir and McAuliffe — an accessible introduction to VI.
-- **[The Bethe Free Energy Allows to Compute the Conditional Entropy of Graphical Code Instances](https://arxiv.org/abs/0802.3431)** — Vontobel's classical paper on the Bethe approximation.
+- **[Counting in Graph Covers: A Combinatorial Characterization of the Bethe Entropy Function](https://arxiv.org/abs/1012.0065)**, by Vontobel, on the Bethe approximation.

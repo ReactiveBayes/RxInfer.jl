@@ -22,14 +22,14 @@ That simple identity is the seed of [Bayes' rule](@ref concepts-bayesian-inferen
 
 ## [Families you will see most often](@id concepts-probability-distributions-families)
 
-In practice you will keep running into a handful of distributions. RxInfer supports all standard distributions from [`Distributions.jl`](https://juliastats.org/Distributions.jl/stable/) and many additional specialized forms. The most common ones are:
+In practice you will keep running into a handful of distributions. RxInfer supports many distributions from [`Distributions.jl`](https://juliastats.org/Distributions.jl/stable/), but not all: a distribution needs message passing rules to be part of a model. The most common ones are:
 
 - **Gaussian / Normal** ``\mathcal{N}(\mu, \sigma^2)`` — the default for continuous real-valued variables; closed under linear operations, which is why it dominates state-space models and signal processing.
-- **Gamma / Inverse-Gamma** — standard priors on positive quantities such as precisions and variances.
+- **Gamma / Inverse-Gamma** — priors on positive quantities: Gamma for precisions, Inverse-Gamma for variances.
 - **Beta** — priors on probabilities and rates, bounded on ``[0, 1]``.
 - **Bernoulli / Categorical** — single binary or discrete outcomes.
 - **Dirichlet** — priors on categorical probability vectors.
-- **Wishart / Inverse-Wishart** — priors on covariance and precision matrices.
+- **Wishart / Inverse-Wishart** — priors on matrices: Wishart for precision matrices, Inverse-Wishart for covariance matrices.
 - **Poisson** — counts of events per unit time.
 
 The family says which values are possible, and the parameters say which of them are plausible:
@@ -56,7 +56,8 @@ Classic examples:
 | Bernoulli   | Beta                 | Beta                 |
 | Categorical | Dirichlet            | Dirichlet            |
 | Gaussian (known variance) | Gaussian | Gaussian          |
-| Gaussian (known mean)     | Gamma    | Gamma             |
+| Gaussian (known mean, unknown precision) | Gamma    | Gamma             |
+| Gaussian (known mean, unknown variance) | Inverse-Gamma | Inverse-Gamma |
 | Poisson     | Gamma                | Gamma                |
 
 Conjugacy turns inference into arithmetic with parameters. The product of two `Beta` densities is a `Beta` density again (up to a constant), with parameters that you can add up by hand:

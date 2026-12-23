@@ -32,11 +32,11 @@ Factorisation constraints say *which groups of variables are allowed to carry de
   q(\mu, \tau, x) = q(\mu)\, q(\tau)\, q(x)\,.
   ```
   Cheapest, fastest, but ignores all posterior correlations.
-- **Structured** — preserve dependencies between groups of variables that are known (or suspected) to correlate strongly:
+- **Structured** — keep the dependencies inside a group of variables, for example between the states ``x`` of a time series, and separate the group from the others:
   ```math
-  q(\mu, \tau, x) = q(\mu, \tau)\, q(x)\,.
+  q(\mu, \tau, x) = q(\mu)\, q(\tau)\, q(x)\,, \quad x = (x_1, \dots, x_T)\,.
   ```
-  More accurate, slightly more expensive, and often the right default for the noise-plus-location style models common in signal processing.
+  More accurate than separating the states from each other, and more expensive. A group must have message passing rules: a joint ``q(\mu, \tau)`` of the mean and the precision of a `Normal` has none, see [Unknown variables that need a factorization](@ref missing-factorization).
 - **No factorisation** — pure belief propagation; exact on trees.
 
 In RxInfer these read almost literally like the math:
