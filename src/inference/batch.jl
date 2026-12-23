@@ -121,25 +121,25 @@ function inference_postprocess_or_missing(postprocess, actor)
     return inference_postprocess(postprocess, values)
 end
 
-function batch_inference(;
+Base.@nospecializeinfer function batch_inference(;
         # `model` must be a materialized graph object from GraphPPL
-        model::ModelGenerator,
+        @nospecialize(model::ModelGenerator),
         # NamedTuple or Dict with data, optional if predictvars are specified
-        data = nothing,
+        @nospecialize(data = nothing),
         # Initialization specification object
-        initialization = nothing,
+        @nospecialize(initialization = nothing),
         # How to approximate where the model has no exact rules, a `FallbackScheme`
-        fallback = nothing,
+        @nospecialize(fallback = nothing),
         # Constraints specification object
-        constraints = nothing,
+        @nospecialize(constraints = nothing),
         # Meta specification object
-        meta = nothing,
+        @nospecialize(meta = nothing),
         # Model creation options
-        options = nothing,
+        @nospecialize(options = nothing),
         # Return structure info, optional, defaults to return everything at each iteration
-        returnvars = nothing,
+        @nospecialize(returnvars = nothing),
         # Prediction structure info, optional, defaults to return everything at each iteration
-        predictvars = nothing,
+        @nospecialize(predictvars = nothing),
         # Number of iterations, defaults to 1, we do not distinguish between VMP, loopy belief propagation, or EP iterations
         iterations = nothing,
         # Do we compute FE, optional, defaults to false
@@ -436,17 +436,13 @@ function batch_inference(;
                 break
             end
             data_update_span_id = generate_span_id(callbacks)
-            invoke_callback(
+            # The type of these events depends on the type of the data, so they are not made without a need
+            isnothing(callbacks) || invoke_callback(
                 callbacks,
                 BeforeDataUpdateEvent(fmodel, data, data_update_span_id),
             )
-            for (key, value) in fdata
-                # `new_observation_indexed!` aligns by index, so a model that references a
-                # conditioned data tensor only partially (sparse data variables) is fed
-                # correctly from the dense `data` array; dense arrays behave as before.
-                new_observation_indexed!(cacheddatavars[key], get_data(value))
-            end
-            invoke_callback(
+            update_datavars!(cacheddatavars, fdata)
+            isnothing(callbacks) || invoke_callback(
                 callbacks,
                 AfterDataUpdateEvent(fmodel, data, data_update_span_id),
             )
@@ -504,6 +500,17 @@ function batch_inference(;
     return InferenceResult(
         posterior_values, predicted_values, fe_values, fmodel, potential_error
     )
+end
+
+# A function, because `batch_inference` does not specialize on the type of the data.
+# `new_observation_indexed!` aligns by index, so a model that references a conditioned data tensor
+# only partially (sparse data variables) is fed correctly from the dense `data` array; dense arrays
+# behave as before.
+function update_datavars!(datavars, data)
+    for (key, value) in data
+        new_observation_indexed!(datavars[key], get_data(value))
+    end
+    return nothing
 end
 
 function available_callbacks(::typeof(batch_inference))

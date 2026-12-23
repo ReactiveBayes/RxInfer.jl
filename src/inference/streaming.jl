@@ -594,19 +594,19 @@ function inference_fire_event(
     return nothing
 end
 
-function streaming_inference(;
-        model::ModelGenerator,
-        data = nothing,
-        datastream = nothing,
-        initialization = nothing,
+Base.@nospecializeinfer function streaming_inference(;
+        @nospecialize(model::ModelGenerator),
+        @nospecialize(data = nothing),
+        @nospecialize(datastream = nothing),
+        @nospecialize(initialization = nothing),
         # How to approximate where the model has no exact rules, a `FallbackScheme`
-        fallback = nothing,
-        autoupdates = nothing,
-        constraints = nothing,
-        meta = nothing,
-        options = nothing,
-        returnvars = nothing,
-        historyvars = nothing,
+        @nospecialize(fallback = nothing),
+        @nospecialize(autoupdates = nothing),
+        @nospecialize(constraints = nothing),
+        @nospecialize(meta = nothing),
+        @nospecialize(options = nothing),
+        @nospecialize(returnvars = nothing),
+        @nospecialize(historyvars = nothing),
         keephistory = nothing,
         iterations = nothing,
         free_energy = false,

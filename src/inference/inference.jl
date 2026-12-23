@@ -650,22 +650,22 @@ Note that changes to error hint settings require a Julia session restart to take
 See also: [`RxInfer.disable_inference_error_hint!`](@ref), [`RxInfer.enable_inference_error_hint!`](@ref)
 
 """
-function infer(;
-        model = nothing,
-        data = nothing,
-        datastream = nothing, # streamline specific
-        autoupdates = nothing, # streamline specific
-        initialization = nothing,
-        fallback = nothing,
+Base.@nospecializeinfer function infer(;
+        @nospecialize(model = nothing),
+        @nospecialize(data = nothing),
+        @nospecialize(datastream = nothing), # streamline specific
+        @nospecialize(autoupdates = nothing), # streamline specific
+        @nospecialize(initialization = nothing),
+        @nospecialize(fallback = nothing),
         initmessages = nothing, # removed, the error is thrown below for easier migration
         initmarginals = nothing, # removed, the error is thrown below for easier migration
-        constraints = nothing,
-        algorithm = nothing,
-        meta = nothing, # deprecated, the algorithm's old name
-        options = nothing,
-        returnvars = nothing,
-        predictvars = nothing, # batch specific
-        historyvars = nothing, # streamline specific
+        @nospecialize(constraints = nothing),
+        @nospecialize(algorithm = nothing),
+        @nospecialize(meta = nothing), # deprecated, the algorithm's old name
+        @nospecialize(options = nothing),
+        @nospecialize(returnvars = nothing),
+        @nospecialize(predictvars = nothing), # batch specific
+        @nospecialize(historyvars = nothing), # streamline specific
         keephistory = nothing, # streamline specific
         iterations = nothing,
         free_energy = false,
@@ -743,101 +743,74 @@ function infer(;
     )
     _options = options_without_callbacks(options)
 
+    # The arguments that every inference function takes. Their types are different for each model, so the
+    # fields have the type `Any`: the code below is compiled one time, not for each new model.
+    arguments = untyped(
+        (;
+            model, data, initialization, fallback, constraints, meta, options = _options, returnvars, iterations, free_energy,
+            free_energy_diagnostics, allow_node_contraction, callbacks = _callbacks, annotations, logscales, postprocess, warn, disable_inference_error_hint,
+        ),
+    )
+    batch_arguments = untyped((; predictvars, showprogress, catch_exception))
+    streaming_arguments = untyped((; datastream, autoupdates, historyvars, keephistory, autostart, events, uselock))
+    given_options = Ref{Any}(options)
+
     return with_session(session, :inference) do invoke
         append_invoke_context(invoke) do ctx
-            ctx[:model_name] = string(GraphPPL.get_model(model))
-            ctx[:model] = GraphPPL.get_source(model)
-            ctx[:data] = log_data_entries(data)
-
-            !isnothing(datastream) &&
-                (ctx[:datastream_type] = eltype(datastream))
-            !isnothing(constraints) &&
-                (ctx[:constraints] = GraphPPL.source_code(constraints))
-            !isnothing(meta) && (ctx[:meta] = GraphPPL.source_code(meta))
-            !isnothing(autoupdates) && (ctx[:autoupdates] = repr(autoupdates))
-            !isnothing(initialization) &&
-                (ctx[:initialization] = repr(initialization))
-            !isnothing(fallback) && (ctx[:fallback] = repr(fallback))
-            ctx[:returnvars] = log_dictnt_entries(returnvars)
-            ctx[:predictvars] = log_dictnt_entries(predictvars)
-            ctx[:historyvars] = log_dictnt_entries(historyvars)
-            !isnothing(keephistory) && (ctx[:keephistory] = keephistory)
-
-            ctx[:iterations] = iterations
-            ctx[:free_energy] = free_energy
-            ctx[:allow_node_contraction] = allow_node_contraction
-            ctx[:showprogress] = showprogress
-            ctx[:catch_exception] = catch_exception
-
-            ctx[:callbacks] = log_dictnt_entries(_callbacks)
-            ctx[:annotations] = log_dictnt_entries(annotations)
-            ctx[:options] = log_dictnt_entries(options)
+            log_inference_arguments!(ctx, arguments, batch_arguments, streaming_arguments, given_options[])
         end
 
-        if isnothing(autoupdates)
+        if isnothing(streaming_arguments.autoupdates)
             check_available_callbacks(
-                warn, _callbacks, available_callbacks(batch_inference)
+                arguments.warn, arguments.callbacks, available_callbacks(batch_inference)
             )
             check_available_events(
-                warn, events, available_events(batch_inference)
+                arguments.warn, streaming_arguments.events, available_events(batch_inference)
             )
-            batch_inference(;
-                model = model,
-                data = data,
-                initialization = initialization,
-                fallback = fallback,
-                constraints = constraints,
-                meta = meta,
-                options = _options,
-                returnvars = returnvars,
-                predictvars = predictvars,
-                iterations = iterations,
-                free_energy = free_energy,
-                free_energy_diagnostics = free_energy_diagnostics,
-                allow_node_contraction = allow_node_contraction,
-                showprogress = showprogress,
-                callbacks = _callbacks,
-                annotations = annotations,
-                logscales = logscales,
-                postprocess = postprocess,
-                warn = warn,
-                catch_exception = catch_exception,
-                disable_inference_error_hint = disable_inference_error_hint,
-            )
+            batch_inference(; arguments..., batch_arguments...)
         else
             check_available_callbacks(
-                warn, _callbacks, available_callbacks(streaming_inference)
+                arguments.warn, arguments.callbacks, available_callbacks(streaming_inference)
             )
             check_available_events(
-                warn, events, available_events(streaming_inference)
+                arguments.warn, streaming_arguments.events, available_events(streaming_inference)
             )
-            streaming_inference(;
-                model = model,
-                data = data,
-                datastream = datastream,
-                autoupdates = autoupdates,
-                initialization = initialization,
-                fallback = fallback,
-                constraints = constraints,
-                meta = meta,
-                options = _options,
-                returnvars = returnvars,
-                historyvars = historyvars,
-                keephistory = keephistory,
-                iterations = iterations,
-                free_energy = free_energy,
-                free_energy_diagnostics = free_energy_diagnostics,
-                allow_node_contraction = allow_node_contraction,
-                autostart = autostart,
-                callbacks = _callbacks,
-                annotations = annotations,
-                logscales = logscales,
-                postprocess = postprocess,
-                warn = warn,
-                events = events,
-                uselock = uselock,
-                disable_inference_error_hint = disable_inference_error_hint,
-            )
+            streaming_inference(; arguments..., streaming_arguments...)
         end
     end
+end
+
+# The same named tuple with fields of the type `Any`
+untyped(arguments::NamedTuple{names}) where {names} =
+    NamedTuple{names, NTuple{length(names), Any}}(values(arguments))
+
+function log_inference_arguments!(ctx, arguments, batch_arguments, streaming_arguments, @nospecialize(options))
+    (; model, data, constraints, meta, initialization, fallback) = arguments
+    (; datastream, autoupdates, historyvars, keephistory) = streaming_arguments
+    ctx[:model_name] = string(GraphPPL.get_model(model))
+    ctx[:model] = GraphPPL.get_source(model)
+    ctx[:data] = log_data_entries(data)
+
+    !isnothing(datastream) && (ctx[:datastream_type] = eltype(datastream))
+    !isnothing(constraints) &&
+        (ctx[:constraints] = GraphPPL.source_code(constraints))
+    !isnothing(meta) && (ctx[:meta] = GraphPPL.source_code(meta))
+    !isnothing(autoupdates) && (ctx[:autoupdates] = repr(autoupdates))
+    !isnothing(initialization) && (ctx[:initialization] = repr(initialization))
+    !isnothing(fallback) && (ctx[:fallback] = repr(fallback))
+    ctx[:returnvars] = log_dictnt_entries(arguments.returnvars)
+    ctx[:predictvars] = log_dictnt_entries(batch_arguments.predictvars)
+    ctx[:historyvars] = log_dictnt_entries(historyvars)
+    !isnothing(keephistory) && (ctx[:keephistory] = keephistory)
+
+    ctx[:iterations] = arguments.iterations
+    ctx[:free_energy] = arguments.free_energy
+    ctx[:allow_node_contraction] = arguments.allow_node_contraction
+    ctx[:showprogress] = batch_arguments.showprogress
+    ctx[:catch_exception] = batch_arguments.catch_exception
+
+    ctx[:callbacks] = log_dictnt_entries(arguments.callbacks)
+    ctx[:annotations] = log_dictnt_entries(arguments.annotations)
+    ctx[:options] = log_dictnt_entries(options)
+    return nothing
 end

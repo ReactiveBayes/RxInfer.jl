@@ -163,7 +163,7 @@ end
 Materializes the model specification conditioned on some data into a corresponding factor graph representation.
 Returns [`ProbabilisticModel`](@ref).
 """
-function create_model(generator::ConditionedModelGenerator)
+Base.@nospecializeinfer function create_model(@nospecialize(generator::ConditionedModelGenerator))
     return __infer_create_factor_graph_model(
         getgenerator(generator), getconditioned_on(generator)
     )
@@ -176,8 +176,8 @@ function __infer_create_factor_graph_model(::ModelGenerator, conditioned_on)
 end
 
 # This function works for static data, such as `NamedTuple` or a `Dict`
-function __infer_create_factor_graph_model(
-        generator::ModelGenerator, conditioned_on::Union{NamedTuple, Dict}
+Base.@nospecializeinfer function __infer_create_factor_graph_model(
+        @nospecialize(generator::ModelGenerator), @nospecialize(conditioned_on::Union{NamedTuple, Dict})
     )
     # If the data is already a `NamedTuple` this should not really matter
     # But it makes it easier to deal with the `Dict` type, which is unordered by default
