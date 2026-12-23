@@ -2496,3 +2496,23 @@ end
     @test stream(object) == stream(named)
     @test last(stream(object)) == Beta(3.0, 2.0)
 end
+
+@testitem "Streaming inference and check take data in a `Dict`" begin
+    @model function filtering(y, m, v)
+        x_prev ~ Normal(mean = m, variance = v)
+        x ~ Normal(mean = x_prev, variance = 1.0)
+        y ~ Normal(mean = x, variance = 1.0)
+    end
+    updates = @autoupdates begin
+        m, v = mean_var(q(x))
+    end
+    arguments(data) = (
+        model = filtering(), data = data, autoupdates = updates,
+        initialization = @initialization(q(x) = NormalMeanVariance(0.0, 1.0)),
+    )
+    run(data) = infer(; arguments(data)..., keephistory = 2, autostart = true).history[:x]
+    y = [1.0, 2.0]
+    @test run(Dict(:y => y)) == run((y = y,))
+    @test length(run(Dict(:y => y))) == 2
+    @test isempty(check(; arguments(Dict(:y => y))...))
+end
