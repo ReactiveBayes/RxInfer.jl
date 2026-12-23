@@ -99,8 +99,8 @@
     text = repr(MIME"text/plain"(), result)
     @test occursin("x[t] ~ Normal(mean = x[t - 1], precision = τ)", text)
     @test occursin("initialization = FromPriors()", text)
-    picture = repr(MIME"text/html"(), result)
-    @test occursin("needs an initialization", picture) && occursin("<svg", picture)
+    @test occursin("gppl-view", repr(MIME"text/html"(), result))
+    @test occursin("needs an initialization", repr(MIME"image/svg+xml"(), visualize(result)))
 end
 
 @testitem "check: the problems in the order in which they stop inference" begin
