@@ -398,104 +398,31 @@ function activate_rmp_variable!(
         nodedata::VariableNodeData,
     )
     if is_random(nodedata)
-        # Fetch "fold-strategy" for messages and marginals. The fold-strategy usually defines the order of messages multiplication (left-to-right)
-        # But can use some custom logic for product, e.g. parallel products
-        messages_fold_strategy = get_extra(
-            nodedata,
-            :messages_fold_strategy,
-            ReactiveMP.MessagesProductFromLeftToRight(),
-        )
-        marginal_fold_strategy = get_extra(
-            nodedata,
-            :marginal_fold_strategy,
-            ReactiveMP.MessagesProductFromLeftToRight(),
-        )
-        # Fetch "form-constraint" for messages and marginals. The form-constraint usually defines the form of the resulting distribution
-        # By default it is `UnspecifiedFormConstraint` which means that the form of the resulting distribution is not specified in advance
-        # and follows from the computation, but users may override it with other form constraints, e.g. `PointMassFormConstraint`, which
-        # constrains the resulting distribution to be of a point mass form. The option
-        # `default_form_constraint` stands in for a variable that has none of its own.
+        # The form constraints have the type `Any` in the node data, so the function that uses them takes them as arguments.
+        # The option `default_form_constraint` stands in for a variable that has none of its own.
         default_messages_form_constraint, default_marginal_form_constraint =
             default_form_constraints(getdefault_form_constraint(getoptions(plugin)))
-        messages_form = ReactiveMP.preprocess_form_constraints(
+        return activate_random_variable!(
             plugin,
-            model,
-            get_extra(
-                nodedata,
-                GraphPPL.VariationalConstraintsMessagesFormConstraintKey,
-                default_messages_form_constraint,
-            ),
-        )
-        messages_form_constraint = messages_form + EnsureSupportedFunctionalForm(
-            :μ,
-            GraphPPL.get_name(nodedata),
-            GraphPPL.get_index(nodedata),
-            leaves_products(messages_form),
-        )
-        marginal_form_constraint =
+            nodedata,
             ReactiveMP.preprocess_form_constraints(
-            plugin,
-            model,
-            get_extra(
-                nodedata,
-                GraphPPL.VariationalConstraintsMarginalFormConstraintKey,
-                default_marginal_form_constraint,
+                plugin,
+                model,
+                get_extra(
+                    nodedata,
+                    GraphPPL.VariationalConstraintsMessagesFormConstraintKey,
+                    default_messages_form_constraint,
+                ),
             ),
-        ) + EnsureSupportedFunctionalForm(
-            :q,
-            GraphPPL.get_name(nodedata),
-            GraphPPL.get_index(nodedata),
-        )
-        # Fetch "prod-constraint" for messages and marginals. The prod-constraint usually defines the constraints for a single product of messages
-        # It can for example preserve a specific parametrization of distribution, see BayesBase.prod documentation for more details on that
-        messages_prod_constraint = get_extra(
-            nodedata,
-            :messages_prod_constraint,
-            ReactiveMP.default_prod_constraint(messages_form_constraint),
-        )
-        marginal_prod_constraint = get_extra(
-            nodedata,
-            :marginal_prod_constraint,
-            ReactiveMP.default_prod_constraint(marginal_form_constraint),
-        )
-        # Fetch "form-check-strategy" for messages and marginals. The form-check-strategy usually defines the strategy for checking the form of the resulting distribution
-        # The functional form constraint can be applied either after all products are computed or after each product
-        messages_form_constraint_check_strategy = get_extra(
-            nodedata,
-            :messages_form_constraint_check_strategy,
-            ReactiveMP.default_form_check_strategy(messages_form_constraint),
-        )
-        marginal_form_constraint_check_strategy = get_extra(
-            nodedata,
-            :marginal_form_constraint_check_strategy,
-            ReactiveMP.default_form_check_strategy(marginal_form_constraint),
-        )
-        # Create the activation options for the random variable which consists of the messages and marginal product functions and stream postprocessor
-        prod_context_for_messages_computation = ReactiveMP.MessageProductContext(;
-            fold_strategy = messages_fold_strategy,
-            prod_constraint = messages_prod_constraint,
-            form_constraint = messages_form_constraint,
-            form_constraint_check_strategy = messages_form_constraint_check_strategy,
-            callbacks = getcallbacks(getoptions(plugin)),
-            annotations = getannotations(getoptions(plugin)),
-        )
-        prod_context_for_marginal_computation = ReactiveMP.MessageProductContext(;
-            fold_strategy = marginal_fold_strategy,
-            prod_constraint = marginal_prod_constraint,
-            form_constraint = marginal_form_constraint,
-            form_constraint_check_strategy = marginal_form_constraint_check_strategy,
-            callbacks = getcallbacks(getoptions(plugin)),
-            annotations = getannotations(getoptions(plugin)),
-        )
-        options = ReactiveMP.RandomVariableActivationOptions(
-            getpostprocessor(getoptions(plugin)),
-            prod_context_for_messages_computation,
-            prod_context_for_marginal_computation,
-            getsite_policy(getoptions(plugin)),
-        )
-        return ReactiveMP.activate!(
-            get_extra(nodedata, ReactiveMPExtraVariableKey)::RandomVariable,
-            options,
+            ReactiveMP.preprocess_form_constraints(
+                plugin,
+                model,
+                get_extra(
+                    nodedata,
+                    GraphPPL.VariationalConstraintsMarginalFormConstraintKey,
+                    default_marginal_form_constraint,
+                ),
+            ),
         )
     elseif is_data(nodedata)
         # The datavar can be linked to another variable via a `transform` function, which should be stored in the `value`
@@ -529,6 +456,94 @@ function activate_rmp_variable!(
             "Unknown `kind` of the variable node `$(nodedata)`. Expected `random`, `constant` or `data`.",
         )
     end
+end
+
+# Activates the random variable of `nodedata` with its preprocessed form constraints. A function of the two,
+# so that the activation options are built where the types of the constraints are known.
+function activate_random_variable!(
+        plugin::ReactiveMPInferencePlugin,
+        nodedata::VariableNodeData,
+        messages_form,
+        marginal_form,
+    )
+    # Fetch "fold-strategy" for messages and marginals. The fold-strategy usually defines the order of messages multiplication (left-to-right)
+    # But can use some custom logic for product, e.g. parallel products
+    messages_fold_strategy = get_extra(
+        nodedata,
+        :messages_fold_strategy,
+        ReactiveMP.MessagesProductFromLeftToRight(),
+    )
+    marginal_fold_strategy = get_extra(
+        nodedata,
+        :marginal_fold_strategy,
+        ReactiveMP.MessagesProductFromLeftToRight(),
+    )
+    # Fetch "form-constraint" for messages and marginals. The form-constraint usually defines the form of the resulting distribution
+    # By default it is `UnspecifiedFormConstraint` which means that the form of the resulting distribution is not specified in advance
+    # and follows from the computation, but users may override it with other form constraints, e.g. `PointMassFormConstraint`, which
+    # constrains the resulting distribution to be of a point mass form.
+    messages_form_constraint = messages_form + EnsureSupportedFunctionalForm(
+        :μ,
+        GraphPPL.get_name(nodedata),
+        GraphPPL.get_index(nodedata),
+        leaves_products(messages_form),
+    )
+    marginal_form_constraint = marginal_form + EnsureSupportedFunctionalForm(
+        :q,
+        GraphPPL.get_name(nodedata),
+        GraphPPL.get_index(nodedata),
+    )
+    # Fetch "prod-constraint" for messages and marginals. The prod-constraint usually defines the constraints for a single product of messages
+    # It can for example preserve a specific parametrization of distribution, see BayesBase.prod documentation for more details on that
+    messages_prod_constraint = get_extra(
+        nodedata,
+        :messages_prod_constraint,
+        ReactiveMP.default_prod_constraint(messages_form_constraint),
+    )
+    marginal_prod_constraint = get_extra(
+        nodedata,
+        :marginal_prod_constraint,
+        ReactiveMP.default_prod_constraint(marginal_form_constraint),
+    )
+    # Fetch "form-check-strategy" for messages and marginals. The form-check-strategy usually defines the strategy for checking the form of the resulting distribution
+    # The functional form constraint can be applied either after all products are computed or after each product
+    messages_form_constraint_check_strategy = get_extra(
+        nodedata,
+        :messages_form_constraint_check_strategy,
+        ReactiveMP.default_form_check_strategy(messages_form_constraint),
+    )
+    marginal_form_constraint_check_strategy = get_extra(
+        nodedata,
+        :marginal_form_constraint_check_strategy,
+        ReactiveMP.default_form_check_strategy(marginal_form_constraint),
+    )
+    # Create the activation options for the random variable which consists of the messages and marginal product functions and stream postprocessor
+    prod_context_for_messages_computation = ReactiveMP.MessageProductContext(;
+        fold_strategy = messages_fold_strategy,
+        prod_constraint = messages_prod_constraint,
+        form_constraint = messages_form_constraint,
+        form_constraint_check_strategy = messages_form_constraint_check_strategy,
+        callbacks = getcallbacks(getoptions(plugin)),
+        annotations = getannotations(getoptions(plugin)),
+    )
+    prod_context_for_marginal_computation = ReactiveMP.MessageProductContext(;
+        fold_strategy = marginal_fold_strategy,
+        prod_constraint = marginal_prod_constraint,
+        form_constraint = marginal_form_constraint,
+        form_constraint_check_strategy = marginal_form_constraint_check_strategy,
+        callbacks = getcallbacks(getoptions(plugin)),
+        annotations = getannotations(getoptions(plugin)),
+    )
+    options = ReactiveMP.RandomVariableActivationOptions(
+        getpostprocessor(getoptions(plugin)),
+        prod_context_for_messages_computation,
+        prod_context_for_marginal_computation,
+        getsite_policy(getoptions(plugin)),
+    )
+    return ReactiveMP.activate!(
+        get_extra(nodedata, ReactiveMPExtraVariableKey)::RandomVariable,
+        options,
+    )
 end
 
 # A node's algorithm: `where { algorithm = … }`, else what `@algorithm` or v6's `meta`, its
@@ -642,6 +657,21 @@ else
     (GraphPPL.get_name(edge), GraphPPL.get_index(edge))
 end
 
+# The entries of a node's interfaces. A function of `groups`, whose type is known only at run time.
+function node_interfaces(
+        model::Model, label::FactorNodeLabel, declared::Bool, groups::G
+    ) where {G}
+    interfaces = NodeInterfaceEntry[]
+    neighbors = variable_neighbors(model, label)
+    sizehint!(interfaces, length(neighbors))
+    for variable in neighbors
+        edge = get_edge_data(model, variable, label)
+        key = declared ? interface_key(edge, groups) : interface_key(edge)
+        push!(interfaces, (key, getvariable(get_variable_data(model, variable))))
+    end
+    return interfaces
+end
+
 function set_rmp_factornode!(
         model::Model, label::FactorNodeLabel, nodedata::FactorNodeData
     )
@@ -649,12 +679,7 @@ function set_rmp_factornode!(
     # Whether the node is declared, and its groups, are the node's, not each edge's.
     declared = isdeclarednode(fform)
     groups = declared ? MessagePassingRulesBase.interface_groups(fform) : ()
-    interfaces = NodeInterfaceEntry[]
-    for variable in variable_neighbors(model, label)
-        edge = get_edge_data(model, variable, label)
-        key = declared ? interface_key(edge, groups) : interface_key(edge)
-        push!(interfaces, (key, getvariable(get_variable_data(model, variable))))
-    end
+    interfaces = node_interfaces(model, label, declared, groups)
     # GraphPPL gives the factorisation as positions in the node's neighbours.
     positions = get_extra(
         nodedata, GraphPPL.VariationalConstraintsFactorizationIndicesKey
