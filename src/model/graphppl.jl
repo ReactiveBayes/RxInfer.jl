@@ -225,7 +225,7 @@ undeclared_node_behaviour(something) = error(
 )
 
 # If node contraction is enabled, a declared node is atomic; anything else falls back to the
-# `DefaultBackend`.
+# `DefaultStrategy`.
 function GraphPPL.get_node_type(
         backend::ReactiveMPGraphPPLBackend{Static.True}, something::F
     ) where {F}
