@@ -136,11 +136,12 @@ end
 
 # The distribution of a node at its parents' initial means; a `PriorValue` for a deterministic
 # node; `nothing` when it cannot be formed
-function prior_at_means(model::Model, factor::FactorNodeLabel)
+prior_at_means(model::Model, factor::FactorNodeLabel) = prior_at_means(label -> initial_mean(model, label), model, factor)
+function prior_at_means(mean_of::F, model::Model, factor::FactorNodeLabel) where {F}
     fform = GraphPPL.get_functional_form(get_factor_data(model, factor))
     # `x ~ d` for a distribution value
     fform isa Distribution && return fform
-    inputs = prior_inputs(model, factor)
+    inputs = prior_inputs(mean_of, model, factor)
     isnothing(inputs) && return nothing
     deterministic =
         isdeclarednode(fform) ?
@@ -158,7 +159,7 @@ end
 
 # The means of a node's inputs in the order its constructor takes them: the declared interfaces
 # after `out`, members of a group by their index; `nothing` when one has no mean yet
-function prior_inputs(model::Model, factor::FactorNodeLabel)
+function prior_inputs(mean_of::F, model::Model, factor::FactorNodeLabel) where {F}
     fform = GraphPPL.get_functional_form(get_factor_data(model, factor))
     edges = [
         (get_edge_data(model, variable, factor), variable) for
@@ -174,7 +175,7 @@ function prior_inputs(model::Model, factor::FactorNodeLabel)
     else
         sort(edges; by = edge -> something(GraphPPL.get_index(first(edge)), 1))
     end
-    values = map(((_, label),) -> initial_mean(model, label), order)
+    values = map(((_, label),) -> mean_of(label), order)
     any(isnothing, values) && return nothing
     return values
 end

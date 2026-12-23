@@ -22,9 +22,9 @@ catch err
 end
 ```
 
-The error comes from Julia's `dot` function and does not point at the `=`. For a function that has no method for a variable of the model, such as `exp(x)`, the error is a `ModelError` that names the line and suggests `:=`. The code fails because:
+The error is a `ModelError`: it names the line and suggests `:=`. The code fails because:
 1. During model creation, `x` is not an actual vector of numbers - it's a reference to a node in the factor graph
-2. Julia's `dot` function expects a vector input, not a graph node
+2. Julia's `dot` function needs two vectors, not a graph node
 3. The `=` operator performs immediate assignment and executes the `dot` function, which isn't what we want for building factor graphs
 
 ## The Solution

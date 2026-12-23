@@ -67,7 +67,18 @@ No known problems.
 check(; kwargs...) = check(model_to_check(; kwargs...))
 check(model::ProbabilisticModel) = check(getmodel(model))
 
+# The checks read what the plugins of `infer` add to a model
+function assert_inference_model(model::Model)
+    isnothing(inference_options(model)) || return nothing
+    throw(
+        ArgumentError(
+            "the model has no constraints and no inference backend. Use the arguments of `infer`, for example `check(model = …, data = …)`, or the model of a result, `check(result.model)`.",
+        )
+    )
+end
+
 function check(model::Model)
+    assert_inference_model(model)
     issues = ModelIssue[]
     for pair in nonconjugate_pairs(model)
         entry = pair.entry
@@ -79,16 +90,15 @@ function check(model::Model)
     end
     clusters = joint_clusters(model)
     for cluster in clusters
-        message = string("`", join(cluster.others, "`, `"), "` and `", cluster.scale, "` are unknown together, and their joint posterior has no closed form.")
-        push!(issues, ModelIssue(:factorization, :warning, message, ["constraints = MeanField(), initialization = FromPriors(), iterations = 10"], cluster.statement, [cluster.factor]))
+        message = string(joint_names(cluster), " are unknown together, and their joint posterior has no closed form.")
+        push!(issues, ModelIssue(:factorization, :warning, message, [FACTORIZATION_ADVICE], cluster.statement, [cluster.factor]))
     end
     # A factorization changes the loops, so they are useful only when the clusters are correct
     if isempty(clusters)
         for loop in check_loops(model).loops
             needs_initialization(loop) || continue
             message = string("`", join(loop.variables, "`, `"), "` wait for each other, and nothing gives the first value.")
-            advice = [loop.from_priors ? ["initialization = FromPriors()"] : String[]; [string("initialization = @initialization(", start, ")") for start in loop.starts]]
-            push!(issues, ModelIssue(:initialization, :error, message, advice, isempty(loop.statements) ? nothing : first(loop.statements), loop.labels))
+            push!(issues, ModelIssue(:initialization, :error, message, initialization_code(loop), isempty(loop.statements) ? nothing : first(loop.statements), loop.labels))
         end
     end
     return ModelCheck(model, issues)
@@ -129,13 +139,14 @@ end
 
 # The arguments of `infer` that do not change the model
 const ARGUMENTS_WITHOUT_EFFECT_ON_CHECK = (
-    :iterations, :free_energy, :free_energy_diagnostics, :returnvars, :predictvars, :historyvars, :keephistory, :showprogress, :callbacks,
+    :iterations, :free_energy, :free_energy_diagnostics, :returnvars, :historyvars, :keephistory, :showprogress, :callbacks,
     :annotations, :logscales, :postprocess, :warn, :catch_exception, :disable_inference_error_hint, :autostart, :events, :uselock, :report,
+    :session, :benchmark, :trace,
 )
 
 # The model as `infer` makes it, with all plugins, but without inference
 function model_to_check(;
-        model, data = (;), constraints = nothing, initialization = nothing, meta = nothing, algorithm = nothing, options = nothing,
+        model, data = nothing, datastream = nothing, predictvars = nothing, constraints = nothing, initialization = nothing, meta = nothing, algorithm = nothing, options = nothing,
         fallback = nothing, autoupdates = nothing, allow_node_contraction = false, unknown...,
     )
     for name in keys(unknown)
@@ -151,7 +162,14 @@ function model_to_check(;
     )
     strategy = ReactiveMPGraphPPLBackend(Static.static(allow_node_contraction), false)
     generator = GraphPPL.with_strategy(GraphPPL.with_plugins(model, plugins), strategy)
-    data = (; pairs(data)...)
-    isnothing(autoupdates) || (data = (; data..., autoupdates_data_handlers(autoupdates)...))
-    return create_model(generator | data)
+    if isnothing(autoupdates)
+        # As in `infer`, a prediction is data without a value
+        predictions = predictvars isa Union{Nothing, KeepEach, KeepLast} ? () : Tuple(keys(predictvars))
+        values = (; (name => missing for name in predictions)..., pairs(something(data, (;)))...)
+    else
+        # The model of a stream gets its data later, one element at a time
+        names = isnothing(datastream) ? Tuple(keys(something(data, (;)))) : fieldnames(eltype(datastream))
+        values = (; pairs(create_deferred_data_handlers(names))..., pairs(autoupdates_data_handlers(autoupdates))...)
+    end
+    return create_model(generator | values)
 end

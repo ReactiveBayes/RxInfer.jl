@@ -386,7 +386,7 @@ function inference_process_error(
         error; rethrow = true, disable_inference_error_hint = false, model = nothing
     )
     show_hint = preference_inference_error_hint && !disable_inference_error_hint
-    explained = show_hint ? explain_error(error, model) : error
+    explained = show_hint ? explain_error(error, catch_backtrace(), model) : error
     if explained !== error
         # The error has the complete explanation
         rethrow && Base.rethrow(explained)
@@ -673,7 +673,7 @@ function infer(;
         allow_node_contraction = false,
         showprogress = false, # batch specific
         catch_exception = false, # batch specific
-        disable_inference_error_hint = false, # batch specific
+        disable_inference_error_hint = false,
         callbacks = nothing,
         annotations = nothing,
         logscales = nothing,
@@ -836,6 +836,7 @@ function infer(;
                 warn = warn,
                 events = events,
                 uselock = uselock,
+                disable_inference_error_hint = disable_inference_error_hint,
             )
         end
     end

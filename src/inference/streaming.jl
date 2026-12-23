@@ -61,6 +61,7 @@ mutable struct RxInferenceEngine{
     # Whether to emit non-fatal warnings during inference (mirrors `infer`'s `warn` keyword).
     warn::Bool
     callbacks::C
+    disable_inference_error_hint::Bool
 
     RxInferenceEngine(
         ::Type{T},
@@ -83,6 +84,7 @@ mutable struct RxInferenceEngine{
         ticklock::J,
         warn::Bool = true,
         callbacks::C = nothing,
+        disable_inference_error_hint::Bool = false,
     ) where {T, D, L, V, P, H, S, U, A, FA, FS, R, I, M, N, X, E, J, C} = begin
         return new{T, D, L, V, P, H, S, U, A, FA, FS, R, I, M, N, X, E, J, C}(
             datastream,
@@ -111,6 +113,7 @@ mutable struct RxInferenceEngine{
             ticklock,
             warn,
             callbacks,
+            disable_inference_error_hint,
         )
     end
 end
@@ -316,7 +319,8 @@ function Rocket.on_next!(
     try
         return execute_event!(executor, event)
     catch error
-        explained = preference_inference_error_hint ? explain_error(error, executor.engine.model) : error
+        show_hint = preference_inference_error_hint && !executor.engine.disable_inference_error_hint
+        explained = show_hint ? explain_error(error, catch_backtrace(), executor.engine.model) : error
         explained === error ? rethrow() : rethrow(explained)
     end
 end
@@ -506,7 +510,7 @@ function Rocket.on_error!(executor::RxInferenceEventExecutor, err)
         Val(:on_error), Val(_enabled_events), _events, _model, err
     )
 
-    inference_process_error(err; model = _model)
+    inference_process_error(err; model = _model, disable_inference_error_hint = _engine.disable_inference_error_hint)
 end
 
 function Rocket.on_complete!(executor::RxInferenceEventExecutor)
@@ -616,6 +620,7 @@ function streaming_inference(;
         postprocess = nothing,
         uselock = false,
         warn = true,
+        disable_inference_error_hint = false,
     )
 
     # In case if `data` is used we cast to a synchronous `datastream` with zip operator
@@ -903,6 +908,7 @@ function streaming_inference(;
         _ticklock,
         warn,
         getcallbacks(_options),
+        disable_inference_error_hint,
     )
 
     if autostart

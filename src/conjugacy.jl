@@ -88,34 +88,56 @@ nonconjugate_pairs(model::ProbabilisticModel) = nonconjugate_pairs(getmodel(mode
 function nonconjugate_pairs(model::GraphPPL.Model)
     pairs = Dict{Any, NonConjugatePair}()
     order = Any[]
-    for factor in GraphPPL.get_factors(model)
-        data = GraphPPL.get_factor_data(model, factor)
-        fform = GraphPPL.get_functional_form(data)
-        for (position, variable) in enumerate(GraphPPL.variable_neighbors(model, factor))
-            position == 1 && continue
-            interface = GraphPPL.get_name(GraphPPL.get_edge_data(model, variable, factor))
-            at = findfirst(e -> e.interface === interface && is_node_of(fform, e.likelihood), CONJUGATE_PRIORS)
-            isnothing(at) && continue
-            entry = CONJUGATE_PRIORS[at]
-            vdata = GraphPPL.get_variable_data(model, variable)
-            GraphPPL.is_random(vdata) || continue
-            has_form_constraint(vdata) && continue
-            for maker in GraphPPL.factor_neighbors(model, variable)
-                maker == factor && continue
-                first(GraphPPL.variable_neighbors(model, maker)) == variable || continue
-                mdata = GraphPPL.get_factor_data(model, maker)
-                prior = GraphPPL.get_functional_form(mdata)
-                any(type -> is_node_of(prior, type), KNOWN_PRIORS) || continue
+    accepts = accepted_pairs(model)
+    for variable in GraphPPL.get_variables(model)
+        vdata = GraphPPL.get_variable_data(model, variable)
+        GraphPPL.is_random(vdata) && !has_form_constraint(vdata) && !has_posterior(vdata) || continue
+        factors = GraphPPL.factor_neighbors(model, variable)
+        makers = filter(factor -> first(GraphPPL.variable_neighbors(model, factor)) == variable, collect(factors))
+        for maker in makers
+            mdata = GraphPPL.get_factor_data(model, maker)
+            prior = GraphPPL.get_functional_form(mdata)
+            any(type -> is_node_of(prior, type), KNOWN_PRIORS) || continue
+            for factor in factors
+                factor == maker && continue
+                data = GraphPPL.get_factor_data(model, factor)
+                interface = GraphPPL.get_name(GraphPPL.get_edge_data(model, variable, factor))
+                at = findfirst(e -> e.interface === interface && is_node_of(GraphPPL.get_functional_form(data), e.likelihood), CONJUGATE_PRIORS)
+                isnothing(at) && continue
+                entry = CONJUGATE_PRIORS[at]
                 any(type -> is_node_of(prior, type), entry.priors) && continue
                 made, used = node_statement(mdata), node_statement(data)
                 key = (made, used, interface, prior, isnothing(made) ? variable : nothing)
                 haskey(pairs, key) && continue
+                pair = NonConjugatePair(variable_text(vdata, made), prior, made, used, entry, [maker, factor])
+                accepts(pair) && continue
                 push!(order, key)
-                pairs[key] = NonConjugatePair(variable_text(vdata, made), prior, made, used, entry, [maker, factor])
+                pairs[key] = pair
             end
         end
     end
     return NonConjugatePair[pairs[key] for key in order]
+end
+
+# Whether inference already computed the posterior of a variable: then its prior is not the problem
+function has_posterior(data)
+    GraphPPL.has_extra(data, ReactiveMPExtraVariableKey) || return false
+    marginal = Rocket.getrecent(ReactiveMP.get_stream_of_marginals(getvariable(data)))
+    return !isnothing(marginal) && !ReactiveMP.is_initial(marginal)
+end
+
+inference_options(model::GraphPPL.Model) = inference_options(GraphPPL.get_plugins(model))
+function inference_options(plugins::GraphPPL.PluginsCollection)
+    at = findfirst(plugin -> plugin isa ReactiveMPInferencePlugin, collect(plugins))
+    return isnothing(at) ? nothing : getoptions(collect(plugins)[at])
+end
+
+# The pairs for which the options of the model configure an approximation. No `fallback` supports a Gamma or Wishart prior on a variance.
+function accepted_pairs(model)
+    options = inference_options(model)
+    isnothing(options) && return _ -> false
+    isnothing(getrulefallback(options)) && isnothing(getsite_policy(options)) || return pair -> !(is_swap(pair) && pair.entry.interface in (:v, :Σ))
+    return _ -> !isnothing(getdefault_form_constraint(options))
 end
 
 # The variable as the statement has it, or its name
@@ -193,13 +215,15 @@ end
 # the cluster of a node, so `y ~ Normal(mean = 0.0, precision = τ)` works, but not the same statement with a random mean.
 
 # The parameters that need a factorization from the other random variables of the node
-const SCALE_PARAMETERS = (:v, :τ, :Σ, :Λ, :γ, :β)
+const SCALE_PARAMETERS = (:v, :τ, :Σ, :Λ, :γ, :β, :a)
+
+const FACTORIZATION_ADVICE = "constraints = MeanField(), initialization = FromPriors(), iterations = 10"
 
 "A statement with random variables that stay joint, and that has no rule for them."
 struct JointCluster
     statement::Union{Nothing, GraphPPL.StatementInfo}
     scale::Symbol           # the variable that has to be separate
-    others::Vector{Symbol}  # the variables that are joint with it
+    others::Vector{Symbol}  # the variables that are joint with it; `Symbol("")` is the result of an expression, such as `a + b`
     role::String
     nested::Bool            # in a submodel
     factor::GraphPPL.FactorNodeLabel
@@ -227,7 +251,7 @@ function joint_clusters(model::GraphPPL.Model)
                 interface in SCALE_PARAMETERS || continue
                 at = findfirst(e -> e.interface === interface && is_node_of(fform, e.likelihood), CONJUGATE_PRIORS)
                 isnothing(at) && continue
-                name(j) = GraphPPL.get_name(GraphPPL.get_variable_data(model, variables[j]))
+                name(j) = (d = GraphPPL.get_variable_data(model, variables[j]); GraphPPL.is_anonymous(d) ? Symbol("") : GraphPPL.get_name(d))
                 others = unique(name(j) for j in random if j != k)
                 nested = !isnothing(GraphPPL.get_parent(GraphPPL.get_context(data)))
                 joint = JointCluster(node_statement(data), name(k), others, CONJUGATE_PRIORS[at].role, nested, factor)
@@ -237,6 +261,8 @@ function joint_clusters(model::GraphPPL.Model)
     end
     return found
 end
+
+joint_names(c::JointCluster) = string(join((name === Symbol("") ? "an expression" : "`$name`" for name in c.others), ", "), " and `", c.scale, "`")
 
 """
     MissingFactorizationError(clusters, cause)
@@ -256,12 +282,12 @@ Base.show(io::IO, error::MissingFactorizationError) =
 function Base.showerror(io::IO, error::MissingFactorizationError)
     println(io, "MissingFactorizationError: inference failed, most likely because variables of a statement need a factorization.")
     for c in error.clusters
-        names = string("`", join(c.others, "`, `"), "` and `", c.scale, "`")
+        names = joint_names(c)
         println(io, "\n  ", statement_text(c.statement), "   ← ", names, " are unknown together, ", location_text(c.statement))
         println(io, "\n  Each prior can be conjugate, but the joint posterior of ", names, " has no closed form here.")
     end
     println(io, "\n  What to try: assume that the variables are independent in the posterior, and start from the priors:")
-    println(io, "    infer(...; constraints = MeanField(), initialization = FromPriors(), iterations = 10)")
+    println(io, "    infer(...; ", FACTORIZATION_ADVICE, ")")
     # A constraint on a variable of a submodel needs a block for the submodel
     if !any(c -> c.nested || c.scale in c.others || Symbol("") in c.others, error.clusters)
         println(io, "\n  Or separate only what is necessary, with the same `initialization` and `iterations`:")
@@ -272,6 +298,7 @@ function Base.showerror(io::IO, error::MissingFactorizationError)
         end
         println(io, "    end")
     end
+    println(io, "\n  If inference then stops with another error, use `check` with the new arguments.")
     println(io, "\n  Guide: https://docs.rxinfer.com/stable/manuals/sharpbits/missing-factorization/")
     return print(io, "  The original error (`err.cause`): ", short_message(error.cause))
 end
@@ -281,12 +308,37 @@ function short_message(cause)
     return length(message) > 160 ? string(first(message, 160), "…") : message
 end
 
+# The errors that a wrong prior, a missing factorization, or a missing initial value gives. Other errors, for example of a callback or of
+# the data, have another cause, so they stay as they are.
+is_inference_failure(::ReactiveMP.RuleNotFoundError, backtrace) = true
+is_inference_failure(error::ErrorException, backtrace) =
+    occursin("undefined functional form", error.msg) || occursin("have not been updated", error.msg) || failed_in_rule(backtrace)
+is_inference_failure(error, backtrace) = failed_in_rule(backtrace)
+
+# Whether a rule or a product of the packages threw the error, without code of the user or a callback between them
+function failed_in_rule(backtrace)
+    engine = joinpath(pkgdir(ReactiveMP), "src", "")
+    outside = (joinpath(engine, "callbacks.jl"), joinpath(engine, "variables", "data.jl"))
+    for frame in stacktrace(backtrace)
+        file = String(frame.file)
+        frame.func in (:invoke_callback, :new_observation!) && return false
+        startswith(file, engine) && return !(file in outside)
+        isabspath(file) && !is_package_file(file) && return false
+    end
+    return false
+end
+
+is_package_file(file) =
+    occursin(joinpath("share", "julia", ""), file) || any(depot -> startswith(file, joinpath(depot, "packages", "")), DEPOT_PATH) ||
+    any(package -> startswith(file, joinpath(pkgdir(package), "src", "")), (RxInfer, GraphPPL, ReactiveMP, BayesBase, ExponentialFamily))
+
 # The error to throw for `error`: with the statements of the model if a prior is the likely cause
-explain_error(error, ::Nothing) = error
-explain_error(error::Union{InterruptException, StackOverflowError, OutOfMemoryError}, model) = error
-function explain_error(error, model)
+explain_error(error, backtrace, ::Nothing) = error
+explain_error(error::Union{InterruptException, StackOverflowError, OutOfMemoryError}, backtrace, model) = error
+function explain_error(error, backtrace, model)
     # An explanation must not hide the original error, so a failure in the search gives the original error
     return try
+        is_inference_failure(error, backtrace) || return error
         pairs = nonconjugate_pairs(model)
         isempty(pairs) || return NonConjugatePriorError(pairs, error)
         clusters = joint_clusters(model)
@@ -295,7 +347,8 @@ function explain_error(error, model)
         occursin("have not been updated", sprint(showerror, error)) || return error
         waiting = filter(needs_initialization, check_loops(model).loops)
         isempty(waiting) ? error : MissingInitializationError(waiting, error)
-    catch
+    catch failure
+        failure isa InterruptException && rethrow()
         error
     end
 end

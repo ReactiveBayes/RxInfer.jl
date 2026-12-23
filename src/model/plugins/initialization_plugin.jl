@@ -174,10 +174,18 @@ function apply_init!(
         context::Context,
         init::InitObject{S, T} where {S <: InitDescriptor, T},
     )
-    nodes = unroll(
-        GraphPPL.get_variable(context, getvardescriptor(getvardescriptor(init)))
-    )
+    variable = getvardescriptor(getvardescriptor(init))
+    name = GraphPPL.get_name(variable)
+    GraphPPL.has_variable(context, name) || throw_unknown_init_variable(context, name)
+    nodes = unroll(GraphPPL.get_variable(context, variable))
     return apply_init!(model, context, init, nodes)
+end
+
+function throw_unknown_init_variable(context, name)
+    known = GraphPPL.collect_names!(Set{Symbol}(), context; children = false)
+    near = GraphPPL.nearest_name(name, known)
+    hint = isnothing(near) ? string("The model has the variables ", join(("`$n`" for n in sort!(collect(known))), ", "), ".") : "Did you mean `$near`?"
+    throw(ArgumentError("`@initialization` sets a value for `$name`, but the model has no variable with that name. $hint"))
 end
 
 apply_init!(

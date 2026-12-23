@@ -210,3 +210,132 @@ end
     end
     @test occursin("params(q(θ))", repr(MIME"image/svg+xml"(), visualize(online() | (y = 1.0,), autoupdates)))
 end
+
+@testitem "check_loops: variables that need a factorization get no initial value as advice" begin
+    @model function iid(y)
+        μ ~ Normal(mean = 0.0, variance = 100.0)
+        τ ~ Gamma(shape = 1.0, rate = 1.0)
+        y .~ Normal(mean = μ, precision = τ)
+    end
+
+    data = (y = [1.0, 2.0, 0.5],)
+    result = check_loops(model = iid(), data = data)
+    text = repr(MIME"text/plain"(), result)
+    @test length(result.clusters) == 1
+    @test occursin("need a factorization", text) && occursin("constraints = MeanField()", text)
+    @test !occursin("sufficient to start", text) && !occursin("@initialization", text)
+    # With the factorization, the initial value is the advice
+    result = check_loops(model = iid(), data = data, constraints = MeanField())
+    @test isempty(result.clusters)
+    @test occursin("initialization = FromPriors()", repr(MIME"text/plain"(), result))
+end
+
+@testitem "@initialization with an unknown name gives the nearest name" begin
+    @model function coin(y)
+        theta ~ Beta(1.0, 1.0)
+        y .~ Bernoulli(theta)
+    end
+
+    run(initialization) = infer(model = coin(), data = (y = [1.0, 0.0],), initialization = initialization)
+    @test_throws "Did you mean `theta`?" run(@initialization(q(thta) = Beta(1.0, 1.0)))
+    @test_throws "The model has the variables `theta`, `y`." run(@initialization(q(nope) = Beta(1.0, 1.0)))
+    @test_throws ArgumentError run(@initialization(μ(nope) = Beta(1.0, 1.0)))
+end
+
+@testitem "check agrees with inference: approximations, chains, and expressions" begin
+    @model function normal_probability(y)
+        p ~ Normal(mean = 0.5, variance = 0.1)
+        for i in eachindex(y)
+            y[i] ~ Bernoulli(p)
+        end
+    end
+    @model function gamma_variance(y)
+        v ~ Gamma(shape = 1.0, rate = 1.0)
+        for i in eachindex(y)
+            y[i] ~ Normal(mean = 0.0, variance = v)
+        end
+    end
+    @model function sum_of_means(y)
+        a ~ Normal(mean = 0.0, variance = 1.0)
+        b ~ Normal(mean = 0.0, variance = 1.0)
+        τ ~ Gamma(shape = 1.0, rate = 1.0)
+        for i in eachindex(y)
+            y[i] ~ Normal(mean = a + b, precision = τ)
+        end
+    end
+    @model function chain(y)
+        A ~ DirichletCollection(ones(2, 2))
+        s0 ~ Categorical([0.5, 0.5])
+        previous = s0
+        for t in eachindex(y)
+            s[t] ~ DiscreteTransition(previous, A)
+            y[t] ~ DiscreteTransition(s[t], [0.9 0.1; 0.1 0.9])
+            previous = s[t]
+        end
+    end
+    works(; kwargs...) = try
+        infer(; kwargs...)
+        true
+    catch
+        false
+    end
+    kinds(; kwargs...) = [issue.kind for issue in check(; kwargs...)]
+
+    numbers, states = [1.0, 0.0], [[1.0, 0.0], [0.0, 1.0]]
+    separate = @constraints begin
+        q(s0, s, A) = q(s0, s)q(A)
+    end
+    point = (default_form_constraint = PointMassFormConstraint(optimizer = (args...) -> 0.5),)
+    for (problem, arguments) in (
+            (:conjugacy, (model = normal_probability(), data = (y = numbers,))),
+            (nothing, (model = normal_probability(), data = (y = numbers,), fallback = NaturalGradientPropagation(), iterations = 5)),
+            (nothing, (model = normal_probability(), data = (y = numbers,), options = point)),
+            (:conjugacy, (model = gamma_variance(), data = (y = numbers,), fallback = NaturalGradientPropagation(), iterations = 5)),
+            (:factorization, (model = chain(), data = (y = states,))),
+            (:initialization, (model = chain(), data = (y = states,), constraints = separate)),
+            (nothing, (model = chain(), data = (y = states,), constraints = separate, initialization = FromPriors(), iterations = 5)),
+            # `FromPriors()` gives no value to a discrete chain
+            (:initialization, (model = chain(), data = (y = states,), constraints = MeanField(), initialization = FromPriors(), iterations = 5)),
+            (:initialization, (model = sum_of_means(), data = (y = numbers,), constraints = MeanField(), initialization = FromPriors(), iterations = 5)),
+        )
+        found = kinds(; arguments...)
+        @test isnothing(problem) ? isempty(found) : problem in found
+        @test works(; arguments..., disable_inference_error_hint = true) == isnothing(problem)
+    end
+
+    # The advice for the sum of two variables: the priors and one message. The advice works.
+    arguments = (model = sum_of_means(), data = (y = numbers,), constraints = MeanField())
+    @test any(advice -> occursin("FromPriors(@initialization(μ(a) = ", advice), only(check(; arguments...)).advice)
+    @test works(; arguments..., initialization = FromPriors(@initialization(μ(a) = NormalMeanVariance(0.0, 1.0))), iterations = 5)
+    # A result of an expression has no name for `@constraints`
+    text = try
+        infer(model = sum_of_means(), data = (y = numbers,))
+    catch error
+        sprint(showerror, error)
+    end
+    @test occursin("an expression and `τ`", text) && !occursin("anonymous", text) && !occursin("@constraints begin", text)
+end
+
+@testitem "check accepts the arguments of infer, and does not change a model" begin
+    @model function coin(y, a, b)
+        p ~ Beta(a, b)
+        y ~ Bernoulli(p)
+    end
+    autoupdates = @autoupdates begin
+        a, b = params(q(p))
+    end
+    initialization = @initialization(q(p) = Beta(1.0, 1.0))
+    @test isempty(check(model = coin(), data = (y = [1.0, 0.0],), autoupdates = autoupdates, initialization = initialization, session = nothing, trace = true, benchmark = true))
+    @test isempty(check(model = coin(), datastream = from([(y = 1.0,)]), autoupdates = autoupdates, initialization = initialization))
+    @test isempty(check(model = coin(a = 1.0, b = 1.0), predictvars = (y = KeepLast(),)))
+    @test_throws "Use the arguments of `infer`" check(RxInfer.create_model(coin(a = 1.0, b = 1.0) | (y = 1.0,)))
+    @test_throws "do not know the argument `dta`" check(model = coin(), dta = 1)
+
+    @model function unknown_both(y)
+        μ ~ Normal(mean = 0.0, variance = 100.0)
+        τ ~ Gamma(shape = 1.0, rate = 1.0)
+        y ~ Normal(mean = μ, precision = τ)
+    end
+    model = RxInfer.model_to_check(model = unknown_both(), data = (y = 1.0,), constraints = MeanField())
+    @test length(check(model)) == 1 && length(check(model)) == 1
+end
