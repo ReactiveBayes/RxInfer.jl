@@ -557,13 +557,17 @@ function share_session_data(
 
     # Share session statistics
     for (_, stats) in session.stats
-        shared_invokes += share_session_data(
+        shared = share_session_data(
             session,
             stats;
             show_progress = show_progress,
             share_source_code = share_source_code,
         )
-        shared_stats += 1
+        # `nothing` if the statistics could not be shared, the function gives a warning then
+        if !isnothing(shared)
+            shared_invokes += shared
+            shared_stats += 1
+        end
         show_progress && ProgressMeter.next!(stats_progress)
     end
 

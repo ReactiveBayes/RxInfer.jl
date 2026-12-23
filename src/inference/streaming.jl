@@ -644,7 +644,7 @@ function streaming_inference(;
 
     _options = convert(ReactiveMPInferenceOptions, options)
     # If the `options` does not have `warn` key inside, override it with the keyword `warn`
-    if isnothing(options) || !haskey(options, :warn)
+    if !has_warn_option(options)
         _options = setwarn(_options, warn)
     end
 

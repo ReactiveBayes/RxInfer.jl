@@ -366,9 +366,6 @@ function convert_init_variables(e::Expr)
     return e
 end
 
-what_walk(::typeof(convert_init_variables)) =
-    walk_until_occurrence(:(lhs_ -> rhs_))
-
 resolve_parametrization(fform, args::NamedTuple) = begin
     backend = ReactiveMPGraphPPLBackend(Static.True())
     aliased_interfaces = GraphPPL.get_interface_aliases(
@@ -421,8 +418,6 @@ function convert_init_fform(e::Expr)
     end
     return e
 end
-
-what_walk(::typeof(convert_init_fform)) = walk_until_occurrence(:(lhs_ -> rhs_))
 
 """
     convert_init_object(e::Expr)

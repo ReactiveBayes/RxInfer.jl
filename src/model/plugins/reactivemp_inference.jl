@@ -112,6 +112,11 @@ setsite_policy(options::ReactiveMPInferenceOptions, policy) =
 
 import Base: convert
 
+# An `options` object always has a value for `warn`, a `NamedTuple` only if the user gave one
+has_warn_option(::Nothing) = false
+has_warn_option(::ReactiveMPInferenceOptions) = true
+has_warn_option(options) = haskey(options, :warn)
+
 function Base.convert(::Type{ReactiveMPInferenceOptions}, options::Nothing)
     return convert(ReactiveMPInferenceOptions, (;))
 end

@@ -2466,3 +2466,33 @@ end
         ),
     )
 end
+
+@testitem "`options` can be an options object in batch and in streaming inference" begin
+    import RxInfer: ReactiveMPInferenceOptions
+
+    @model function coin(y, a, b)
+        θ ~ Beta(a, b)
+        y ~ Bernoulli(θ)
+    end
+    @model function coins(y)
+        θ ~ Beta(1.0, 1.0)
+        y .~ Bernoulli(θ)
+    end
+    y = [1.0, 0.0, 1.0]
+    updates = @autoupdates begin
+        a, b = params(q(θ))
+    end
+    start = @initialization(q(θ) = Beta(1.0, 1.0))
+    named = (limit_stack_depth = 100,)
+    object = convert(ReactiveMPInferenceOptions, named)
+
+    batch(options) = infer(model = coins(), data = (y = y,), options = options).posteriors[:θ]
+    stream(options) = infer(
+        model = coin(), data = (y = y,), autoupdates = updates, initialization = start,
+        options = options, keephistory = 3, autostart = true,
+    ).history[:θ]
+
+    @test batch(object) == batch(named) == Beta(3.0, 2.0)
+    @test stream(object) == stream(named)
+    @test last(stream(object)) == Beta(3.0, 2.0)
+end
