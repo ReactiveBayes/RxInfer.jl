@@ -80,25 +80,7 @@ function log_using_rxinfer()
     end
 
     Base.Threads.@spawn :interactive try
-        id = string(uuid4())
-        __add_document(
-            id,
-            "using_rxinfer",
-            (
-                fields = (
-                    rxinferVersion = (
-                        stringValue = string(pkgversion(@__MODULE__)),
-                    ),
-                    juliaVersion = (stringValue = string(VERSION),),
-                    timestamp = (
-                        timestampValue = Dates.format(
-                            now(UTC), "yyyy-mm-ddTHH:MM:SS.sssZ"
-                        ),
-                    ),
-                    id = (stringValue = id,),
-                ),
-            ),
-        )
+        send_using_rxinfer_event()
     catch e
         logged_usage[] = false
         @debug "Failed to `log_using_rxinfer`" error = (e, catch_backtrace())
@@ -107,6 +89,30 @@ function log_using_rxinfer()
 
     logged_usage[] = true
 
+    return nothing
+end
+
+# A function with a name, so that the precompile workload can compile it without a call
+function send_using_rxinfer_event()
+    id = string(uuid4())
+    __add_document(
+        id,
+        "using_rxinfer",
+        (
+            fields = (
+                rxinferVersion = (
+                    stringValue = string(pkgversion(@__MODULE__)),
+                ),
+                juliaVersion = (stringValue = string(VERSION),),
+                timestamp = (
+                    timestampValue = Dates.format(
+                        now(UTC), "yyyy-mm-ddTHH:MM:SS.sssZ"
+                    ),
+                ),
+                id = (stringValue = id,),
+            ),
+        ),
+    )
     return nothing
 end
 
