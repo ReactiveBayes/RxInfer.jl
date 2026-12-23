@@ -46,7 +46,7 @@ visualize(unknown_mean() | (y = [1.0, 2.0, 0.5],))
 
 ## Solutions
 
-**Assume that all variables are independent in the posterior.** This is the mean-field assumption, `MeanField()`. The computation is then iterative and needs values to start from. [`FromPriors`](@ref) takes them from the priors:
+**Assume that all variables are independent in the posterior.** This is the mean-field assumption, [`MeanField()`](@ref user-guide-constraints-specification). The computation is then iterative and needs values to start from. [`FromPriors`](@ref) takes them from the priors:
 
 ```@example missing-factorization
 result = infer(

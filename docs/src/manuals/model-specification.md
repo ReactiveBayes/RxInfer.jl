@@ -30,7 +30,7 @@ end
 The structure of this model:
 
 ```@example model-specification-model-macro
-RxInfer.create_model(my_model(hyperparameter = 3) | (observation = 1.0,))
+visualize(my_model(hyperparameter = 3) | (observation = 1.0,))
 ```
 
 ```@example model-specification-model-macro
@@ -66,7 +66,7 @@ end
 The picture shows one step of the loop. The dashed arrows show that `x[i - 1]` is the state of the step before:
 
 ```@example model-specification-ssm
-RxInfer.create_model(state_space_model(trend = 3.0, variance = 1.0) | (y = rand(100),))
+visualize(state_space_model(trend = 3.0, variance = 1.0) | (y = rand(100),))
 ```
 
 In this model we assign a prior distribution over latent state `x[1]`. All subsequent states `x[i]` depend on `x[i - 1]` and `trend` and are modelled 
@@ -306,9 +306,9 @@ Specifically for the Gaussian/Normal case we have custom implementations that yi
 2. Depending on the update rules, we might favor different parameterizations of the normal distributions. `ReactiveMP.jl` has quite a variety of parameterizations that allow us to perform efficient computations where we convert between parameterizations as little as possible.
 3. In certain situations we value stability a lot, especially when inverting matrices. `PDMats.jl`, and hence `Distributions.jl`, is not capable of fulfilling all the needs that we have here. Therefore we use `PositiveFactorizations.jl` to cope with the corner-cases.
 
-## [Model structure visualisation](@id user-guide-model-specification-visualization)
+## [Model structure visualization](@id user-guide-model-specification-visualization)
 
-The function [`visualize`](@ref) shows the structure of a model. It takes the model and the data as [`infer`](@ref) does, but it does not run inference. The result is an interactive picture in Pluto, in Jupyter, and on the pages of this documentation, and a text in the terminal. No extra package is necessary:
+The function [`visualize`](@ref) shows the structure of a model. It takes the model and the data as [`infer`](@ref) does, but it does not run inference. The result is an interactive picture in Pluto, in Jupyter, and on the pages of this documentation, and text in the terminal. No extra package is necessary:
 
 ```@example model-specification-visualization
 using RxInfer
@@ -323,9 +323,10 @@ end
 visualize(coin_toss() | (y = [ true, false, true ], ))
 ```
 
-- A blue box is a factor node, with its constants. A white node is a random variable, and a gray node is data.
+- A blue box is a factor node, with its constants. A large array shows only its size, for example `1000×1000 matrix`. A white node is a random variable, and a gray node is data.
 - A purple box is a loop. It shows one step, so the picture of a model with 100 000 observations is as large as the picture of a model with 3.
 - Drag the picture to move it. Zoom with the buttons, with a double click, or with Ctrl (⌘ on a Mac) and the scroll wheel. Point at a node to see only its connections.
+- The button "↓ SVG" downloads the complete picture. The picture follows the light or dark mode of the page, and the file has the colors of the light mode.
 
 `@model` itself shows nothing, because the structure depends on the data: here, the number of observations is the number of `Bernoulli` nodes.
 
@@ -352,13 +353,15 @@ end
 visualize(random_walk() | (y = rand(100),))
 ```
 
-To save a picture, use the model of `GraphPPL`:
+For streaming inference, `visualize(model | data, autoupdates)` also draws the automatic updates, see [Autoupdates](@ref autoupdates-visualization). [`check`](@ref) marks problems in the same picture, see [Check a model before inference](@ref check).
+
+To save a picture from code:
 
 ```julia
-model = RxInfer.getmodel(result.model)
-write("model.svg", repr(MIME"image/svg+xml"(), model))
-write("model.html", repr(MIME"text/html"(), model))
-write("model.mmd", RxInfer.GraphPPL.mermaid(model)) # a Mermaid flowchart
+view = visualize(coin_toss() | (y = [ true, false, true ], ))
+write("model.svg", repr(MIME"image/svg+xml"(), view))
+write("model.html", repr(MIME"text/html"(), view))
+write("model.mmd", RxInfer.GraphPPL.mermaid(view)) # a Mermaid flowchart
 ```
 
 Set the environment variable `GRAPHPPL_DISPLAY_MODEL` to `false` to show only text. The [documentation of `GraphPPL`](https://reactivebayes.github.io/GraphPPL.jl/stable/) has all options.
@@ -397,7 +400,7 @@ plot!(0:0.1:20.0, (x) -> pdf(result.posteriors[:mean], x), label = "posterior", 
 vline!([ 10.0 ], label = "data point")
 ```
 
-As we can see, we can run inference on this model. We can also visualize the model's structure, as shown in the [Model structure visualisation](@ref user-guide-model-specification-visualization) section.
+As we can see, we can run inference on this model. We can also visualize the model's structure, as shown in the [Model structure visualization](@ref user-guide-model-specification-visualization) section.
 
 ```@example node-contraction
 result.model.structure

@@ -147,7 +147,7 @@ The graph shows itself as a picture in a notebook and in this documentation:
 model = RxInfer.create_model(conditioned)
 ```
 
-The section [Model structure visualisation](@ref user-guide-model-specification-visualization) explains the picture.
+The section [Model structure visualization](@ref user-guide-model-specification-visualization) explains the picture.
 
 In addition, we can also programmatically query the structure of the graph:
 

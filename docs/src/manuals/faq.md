@@ -44,7 +44,7 @@ result = infer(model = my_model(), data = (y = data,))
 result.model.structure
 ```
 
-See [Model structure visualisation](@ref user-guide-model-specification-visualization). To draw the automatic updates of a streaming model too, use [`visualize`](@ref), see [Autoupdates](@ref autoupdates-visualization).
+See [Model structure visualization](@ref user-guide-model-specification-visualization). To draw the automatic updates of a streaming model too, give them as the second argument, see [Autoupdates](@ref autoupdates-visualization).
 
 ### Can I turn the pictures off?
 

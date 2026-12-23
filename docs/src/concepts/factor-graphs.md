@@ -36,7 +36,7 @@ visualize(coin() | (y = 1.0,))
 
 The rectangles are the factor nodes: the `Beta` prior and the `Bernoulli` likelihood. The rounded nodes are the variables. The two factors are connected through the shared variable ``\theta``. The variable ``y`` is gray because it is observed: its value is fixed to the data. The constants of a factor, such as the parameters of the prior, are written inside the factor.
 
-You can move the picture, zoom, and point at a node to see its connections. See [Model structure visualisation](@ref user-guide-model-specification-visualization) for the other ways to show a model.
+You can move the picture, zoom, and point at a node to see its connections. See [Model structure visualization](@ref user-guide-model-specification-visualization) for the other ways to show a model.
 
 ## [From `@model` code to a factor graph](@id concepts-factor-graphs-spec)
 
