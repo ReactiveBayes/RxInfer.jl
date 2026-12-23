@@ -217,7 +217,7 @@ x := exp(t) # x is linked deterministically to t
 y ~ Normal(mean = x, variance = 1.0)
 ```
 
-Using `x = exp(t)` directly would be incorrect and most likely would result in an `MethodError` because `t` does not have a definitive value at the model creation time 
+Using `x = exp(t)` directly is an error because `t` does not have a definitive value at the model creation time 
 (remember that our models create a factor graph under the hood and latent states do not have a value until the inference is performed).
 
 See [Using `=` instead of `:=` for deterministic nodes](@ref usage-colon-equality) for a detailed explanation of this design choice.
@@ -298,7 +298,7 @@ use broadcasting with [deferred data](@ref user-guide-model-specification-condit
 For some factor nodes we rely on the syntax from `Distributions.jl` to make it easy to adopt `RxInfer.jl` for these users. These nodes include for example the [`Beta`](https://en.wikipedia.org/wiki/Beta_distribution) and [`Wishart`](https://en.wikipedia.org/wiki/Wishart_distribution) distributions. These nodes can be created using the `~` syntax with the arguments as specified in `Distributions.jl`. Unfortunately, `RxInfer.jl` is not yet compatible with all possible distributions that can be used as factor nodes. If you feel that you would like to see another node implemented, please file an issue.
 
 !!! note
-    To quickly check the list of all available factor nodes that can be used in the model specification language call `?ReactiveMP.is_predefined_node` or `Base.doc(ReactiveMP.is_predefined_node)`.
+    `MessagePassingRulesBase.registered_nodes()` returns all available factor nodes that can be used in the model specification language.
 
 
 Specifically for the Gaussian/Normal case we have custom implementations that yield a higher computational efficiency and improved stability in comparison to `Distributions.jl` as these are optimized for sampling operations. Our aliases for these distributions therefore do not correspond to the implementations from `Distributions.jl`. However, our model specification language is compatible with syntax from `Distributions.jl` for normal distributions, which will be automatically converted. `RxInfer` has its own implementation because of the following 3 reasons:
@@ -589,13 +589,13 @@ Read more about initial messages in the [Initialization](@ref initialization) se
 ## [Relation to GraphPPL](@id user-guide-model-specification-relation-to-graphppl)
 
 Model creation in `RxInfer` largely depends on [`GraphPPL`](https://github.com/ReactiveBayes/GraphPPL.jl) package.
-`RxInfer` re-exports the `@model` macro from `GraphPPL` and defines extra plugins and data structures on top of the default functionality.
+`RxInfer` exports its own `@model` macro. It uses the macro functions of `GraphPPL` with the strategy, the plugins, and the data structures of `RxInfer`.
 
 !!! note
-    The model creation and construction were largely refactored in `GraphPPL` v4. 
-    Read [_Migration Guide_](https://reactivebayes.github.io/GraphPPL.jl/stable/migration_3_to_4/) for more details.
+    The internal functions of `GraphPPL` changed in version 5. The model specification language did not change.
+    Read the [_Migration Guide_](https://reactivebayes.github.io/GraphPPL.jl/stable/migration_4_to_5/) if your code uses these functions.
 
-Note, that `GraphPPL` also implements `@model` macro, but does **not** export it by default. This was a deliberate choice to allow inference backends (such as `RxInfer`) to implement [custom functionality](@ref user-guide-model-specification-pipelines) on top of the default `GraphPPL.@model` macro. This is done with a custom _backend_ for the `GraphPPL.@model` macro. Read more about backends in the corresponding section of `GraphPPL` [documentation](https://github.com/ReactiveBayes/GraphPPL.jl).
+Note, that `GraphPPL` also implements `@model` macro, but does **not** export it by default. This was a deliberate choice to allow inference backends (such as `RxInfer`) to implement [custom functionality](@ref user-guide-model-specification-pipelines) on top of the default `GraphPPL.@model` macro. This is done with a custom _strategy_ (a _backend_ in `GraphPPL` 4). Read more about strategies in the corresponding section of `GraphPPL` [documentation](https://github.com/ReactiveBayes/GraphPPL.jl).
 
 ```@docs
 RxInfer.ReactiveMPGraphPPLBackend

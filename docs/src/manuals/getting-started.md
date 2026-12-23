@@ -104,8 +104,8 @@ P(y_{1:N}, θ) = P(θ) \prod_{i=1}^N P(y_i | θ).
 Now let's see how to specify this model using GraphPPL's package syntax.
 
 ```@example coin
-# GraphPPL.jl exports the `@model` macro for model specification
-# It accepts a regular Julia function and builds an FFG under the hood
+# RxInfer exports the `@model` macro for model specification
+# It accepts a regular Julia function and builds a factor graph from it
 @model function coin_model(y, a, b)
     # We endow θ parameter of our model with some prior
     θ ~ Beta(a, b)
@@ -232,7 +232,7 @@ plot(p1, p2, layout = @layout([ a; b ]))
 ```
 
 In our dataset we used 10 coin flips and a skewed prior to estimate the bias of a coin. 
-This resulted in a vague posterior distribution; however, `RxInfer` scales very well for large models and factor graphs. 
+This resulted in a vague posterior distribution, because the dataset is small. 
 We may use more coin flips in our dataset for better posterior distribution estimates:
 
 ```@example coin

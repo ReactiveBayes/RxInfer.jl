@@ -98,7 +98,8 @@ The error `MissingInitializationError` names the variables, and [`check_loops`](
 
 1. Is each prior conjugate to the statements that use it? See [A prior that does not fit its likelihood](@ref non-conjugate-prior).
 2. Does a statement have two or more unknown variables? Add `constraints = MeanField()` or a smaller constraint.
-3. Does the model have constraints or a loop? Add `initialization = FromPriors()`.
+3. Does the model have constraints? Add `initialization = FromPriors()`.
+4. Does the graph have a loop that the constraints do not break? `FromPriors()` sets no messages, so set an initial message, see [Loops](@ref check-loops).
 
 ```@docs
 RxInfer.MissingFactorizationError
