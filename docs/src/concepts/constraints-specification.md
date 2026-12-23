@@ -41,10 +41,10 @@ Factorisation constraints say *which groups of variables are allowed to carry de
 
 In RxInfer these read almost literally like the math:
 
-```julia
+```@example concepts-constraints
 using RxInfer
 
-constraints = @constraints begin
+@constraints begin
     q(μ, τ) = q(μ)q(τ)           # mean-field between μ and τ
 end
 ```
@@ -53,39 +53,86 @@ end
 
 Functional form constraints pin down *which distribution family* a marginal is allowed to live in — for example forcing ``q(x)`` to be a `PointMass` (MAP-style estimation), a `Gaussian` (moment matching), or a collection of samples. These are covered in detail in [Built-in Functional Forms](@ref lib-forms).
 
-```julia
-using RxInfer
+Here the same coin has a full posterior, and then only its most likely value:
 
-constraints = @constraints begin
-    q(x) :: PointMassFormConstraint()   # collapse q(x) to a point estimate
+```@example concepts-constraints
+@model function coin(y)
+    θ ~ Beta(1.0, 1.0)
+    y .~ Bernoulli(θ)
 end
+
+flips = (y = [1.0, 0.0, 1.0, 1.0],)
+
+point = @constraints begin
+    q(θ) :: PointMassFormConstraint()   # collapse q(θ) to a point estimate
+end
+
+infer(model = coin(), data = flips).posteriors[:θ], infer(model = coin(), data = flips, constraints = point).posteriors[:θ]
 ```
 
 Together, factorisation and functional-form constraints let you shape the variational family precisely — from fully Bayesian to point-estimate and everything in between — in a single declarative block.
 
 ## [A worked intuition](@id concepts-constraints-specification-example)
 
-Consider the canonical IID Normal example — we want to estimate both a mean `μ` and a precision `τ`:
+A random walk `x` is observed with noise. The precision `τ` of its steps is unknown:
 
-```julia
-@model function iid_normal(y)
-    μ ~ Normal(mean = 0.0, variance = 1.0)
+```@example concepts-constraints
+using StableRNGs, Plots
+
+@model function random_walk(y)
     τ ~ Gamma(shape = 1.0, rate = 1.0)
-    y .~ Normal(mean = μ, precision = τ)
+    x[1] ~ Normal(mean = 0.0, variance = 100.0)
+    y[1] ~ Normal(mean = x[1], variance = 1.0)
+    for t in 2:length(y)
+        x[t] ~ Normal(mean = x[t - 1], precision = τ)
+        y[t] ~ Normal(mean = x[t], variance = 1.0)
+    end
 end
+
+rng = StableRNG(1)
+states = cumsum(0.3 .* randn(rng, 100))
+observations = states .+ randn(rng, 100)
+
+visualize(random_walk() | (y = observations,))
 ```
 
-Here the `Normal` likelihood is *not* conjugate when both `μ` and `τ` are unknown — the exact posterior has no closed form. The pragmatic fix is a mean-field factorisation between `μ` and `τ`:
+The joint posterior of `x` and `τ` has no closed form, so inference without constraints is not possible: [`infer`](@ref) throws an error that says so. There are two natural families:
 
-```julia
-constraints = @constraints begin
-    q(μ, τ) = q(μ)q(τ)
+- **Mean-field** separates everything, also each state from the state before it.
+- **Structured** separates only `x` from `τ`, and keeps the states together.
+
+```@example concepts-constraints
+structured = @constraints begin
+    q(x, τ) = q(x)q(τ)
 end
+
+estimate(constraints) = infer(
+    model = random_walk(),
+    data = (y = observations,),
+    constraints = constraints,
+    initialization = FromPriors(),
+    iterations = 50,
+    free_energy = true,
+)
+
+mean_field_result = estimate(MeanField())
+structured_result = estimate(structured)
+
+figure = plot(states, label = "true states", color = :black, legend = :topleft, xlabel = "t")
+for (result, label) in ((mean_field_result, "mean-field"), (structured_result, "structured"))
+    x = result.posteriors[:x][end]
+    plot!(figure, mean.(x), ribbon = std.(x), fillalpha = 0.2, label = label)
+end
+figure
 ```
 
-This assumption makes each individual update analytic: given `q(τ)`, the update for `q(μ)` is a Gaussian; given `q(μ)`, the update for `q(τ)` is a Gamma. RxInfer alternates between them until the [Bethe Free Energy](@ref lib-bethe-free-energy) converges. You gain tractability at the cost of ignoring the (typically weak) posterior correlation between mean and precision — an excellent trade in practice.
+Both are fast, because each update has a closed form. The structured family is the better approximation here, and its lower free energy shows it:
 
-See the [full example](@ref user-guide-constraints-specification-background) for the runnable version, including initialisation and diagnostic output.
+```@example concepts-constraints
+(mean_field = last(mean_field_result.free_energy), structured = last(structured_result.free_energy))
+```
+
+More examples: [Constraints Specification](@ref user-guide-constraints-specification-background) for the mean and the precision of independent data, and [Unknown variables that need a factorization](@ref missing-factorization) for the error without constraints.
 
 ## [Guidelines for choosing constraints](@id concepts-constraints-specification-guidelines)
 
@@ -94,7 +141,7 @@ A few rules of thumb when deciding how aggressively to factorise:
 - **Start lenient, tighten as needed.** No factorisation on trees; minimal mean-field assumptions on loopy or non-conjugate portions only.
 - **Factorise across variable *groups*, not within them.** If two variables are naturally coupled (location–location, scale–scale in the same layer) keep them together.
 - **Watch the Bethe Free Energy.** It is your convergence and sanity diagnostic — a BFE that fails to decrease, or that oscillates, often signals over- or under-constrained ``\mathcal{Q}``.
-- **Constraints imply initialisation.** A factorised `q` makes inference *iterative*, so you need an initial marginal somewhere in the loop. See [Initialization](@ref initialization) and the examples in the [manual](@ref user-guide-constraints-specification).
+- **Constraints imply initialization.** A factorised `q` makes inference *iterative*, so it needs a first guess, for example `initialization = FromPriors()`. [`check`](@ref) tells if one is missing. See [Initialization](@ref initialization) and the examples in the [manual](@ref user-guide-constraints-specification).
 
 ## [For deeper understanding](@id concepts-constraints-specification-deeper)
 

@@ -32,6 +32,17 @@ In practice you will keep running into a handful of distributions. RxInfer suppo
 - **Wishart / Inverse-Wishart** — priors on covariance and precision matrices.
 - **Poisson** — counts of events per unit time.
 
+The family says which values are possible, and the parameters say which of them are plausible:
+
+```@example concepts-probability-distributions
+using RxInfer, Plots
+
+normal = plot(-4:0.05:6, title = "Normal: any real number", titlefontsize = 9, [x -> pdf(NormalMeanVariance(0.0, 1.0), x), x -> pdf(NormalMeanVariance(2.0, 3.0), x)], label = ["mean 0, variance 1" "mean 2, variance 3"])
+gamma = plot(0.01:0.05:8, title = "Gamma: positive numbers", titlefontsize = 9, [x -> pdf(GammaShapeRate(1.0, 1.0), x), x -> pdf(GammaShapeRate(5.0, 2.0), x)], label = ["shape 1, rate 1" "shape 5, rate 2"])
+beta = plot(0.01:0.01:0.99, title = "Beta: between 0 and 1", titlefontsize = 9, [x -> pdf(Beta(2.0, 2.0), x), x -> pdf(Beta(8.0, 3.0), x)], label = ["a = 2, b = 2" "a = 8, b = 3"])
+plot(normal, gamma, beta, layout = (1, 3), size = (900, 260))
+```
+
 Each family comes with its own parameters (mean, variance, shape, rate, ...), and RxInfer lets you use whichever parameterisation is natural for your problem (see [Distributions.jl compatibility](@ref user-guide-model-specification-distributions)).
 
 ## [Conjugate pairs](@id concepts-probability-distributions-conjugate)
@@ -48,7 +59,15 @@ Classic examples:
 | Gaussian (known mean)     | Gamma    | Gamma             |
 | Poisson     | Gamma                | Gamma                |
 
+Conjugacy turns inference into arithmetic with parameters. The product of two `Beta` densities is a `Beta` density again (up to a constant), with parameters that you can add up by hand:
+
+```@example concepts-probability-distributions
+prod(GenericProd(), Beta(2.0, 2.0), Beta(3.0, 1.0)) # (2 + 3 - 1, 2 + 1 - 1)
+```
+
 RxInfer leans heavily on conjugacy: whenever a [factor graph](@ref concepts-factor-graphs) contains conjugate pairs, [message passing](@ref concepts-message-passing) dispatches to exact analytical update rules automatically. This is one of the main reasons inference in RxInfer is fast *and* accurate. See the [Wikipedia overview of conjugate priors](https://en.wikipedia.org/wiki/Conjugate_prior) for more examples.
+
+If a prior does not match its likelihood, the error of RxInfer suggests one that does. See [A prior that does not fit its likelihood](@ref non-conjugate-prior) for examples and for the full table.
 
 ## [The exponential family](@id concepts-probability-distributions-exponential-family)
 
@@ -70,13 +89,23 @@ You rarely need to write things in this form yourself, but it is the machinery t
 
 Inside a model specification, distributions appear on the right-hand side of the `~` operator:
 
-```julia
-μ ~ Normal(mean = 0.0, variance = 100.0)
-τ ~ Gamma(shape = 1.0, rate = 1.0)
-y ~ Normal(mean = μ, precision = τ)
+```@example concepts-probability-distributions
+@model function measurement(y)
+    μ ~ Normal(mean = 0.0, variance = 100.0)
+    y ~ Normal(mean = μ, variance = 1.0)
+end
+
+visualize(measurement() | (y = 3.0,))
 ```
 
-Each `~` statement introduces a factor node in the underlying [factor graph](@ref concepts-factor-graphs). During inference, messages flowing over the edges of that graph *are themselves distributions* from these same families — Gaussians, Gammas, Betas, and so on.
+Each `~` statement introduces a factor node in the underlying [factor graph](@ref concepts-factor-graphs). During inference, messages flowing over the edges of that graph *are themselves distributions* from these same families — Gaussians, Gammas, Betas, and so on. The result of inference is a distribution too:
+
+```@example concepts-probability-distributions
+result = infer(model = measurement(), data = (y = 3.0,))
+mean_var(result.posteriors[:μ])
+```
+
+[Messages by hand](@ref learning-messages-by-hand) computes such a result step by step.
 
 ## [For deeper understanding](@id concepts-probability-distributions-deeper)
 

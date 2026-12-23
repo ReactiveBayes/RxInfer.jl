@@ -26,7 +26,7 @@ A little algebra rewrites the KL divergence into an equivalent objective that *i
 F[q](\hat{y}) \;=\; \mathbb{E}_{q(x)}\!\left[\log \frac{q(x)}{p(x, \hat{y})}\right]\,.
 ```
 
-Minimising ``F`` is identical to minimising the KL, up to an additive constant equal to ``-\log p(\hat{y})`` — the log-evidence. So as a side-effect of variational inference, ``-F`` at the optimum gives you an approximation of the log model evidence, which is useful for model comparison and convergence diagnostics.
+Minimising ``F`` is identical to minimising the KL, up to an additive constant equal to ``-\log p(\hat{y})`` — the log-evidence. So as a side-effect of variational inference, ``-F`` at the optimum gives you an approximation of the log model evidence, which is useful for model comparison and convergence diagnostics. The [example below](@ref concepts-variational-inference-results) shows this with numbers.
 
 ## [The Bethe approximation](@id concepts-variational-inference-bethe)
 
@@ -42,10 +42,10 @@ This is the deep connection between variational inference and message passing: o
 
 ## [Choosing the variational family](@id concepts-variational-inference-family)
 
-The variational family ``\mathcal{Q}`` is under your control, through [constraints specifications](@ref concepts-constraints-specification). Two common choices:
+The variational family ``\mathcal{Q}`` is under your control, through [constraints specifications](@ref concepts-constraints-specification). Common choices:
 
 - **Mean-field** — all latent variables are independent in ``q``: ``q(\mu, \tau) = q(\mu)\, q(\tau)``. Cheapest, but ignores posterior correlations.
-- **Structured** — preserves dependencies that matter (e.g. ``q(\mu, \tau) = q(\mu \mid \tau)\, q(\tau)``). More faithful, more compute.
+- **Structured** — preserves dependencies that matter, for example between the states ``x`` of a time series: ``q(x, \tau) = q(x)\, q(\tau)``. More faithful, more compute.
 - **No extra constraints** — fall back to plain belief propagation; exact on trees, approximate on loops.
 
 You switch between these with a few lines of `@constraints` syntax — see the [Constraints Specification](@ref concepts-constraints-specification) page for how.
@@ -57,18 +57,54 @@ After the iterations converge, `RxInfer` returns, for each latent variable ``x_i
 - A **posterior marginal** ``q_i(x_i)`` — in a known distribution family (Gaussian, Gamma, Beta, ...).
 - Optionally, the **Bethe Free Energy** trajectory per iteration, which you can monitor to diagnose convergence (see [Convergence and Bethe Free Energy](@ref manual-static-inference-bfe)).
 
-```julia
+For example, these are ten noisy measurements. Both their mean `μ` and their precision `τ` are unknown:
+
+```@example concepts-variational-inference
+using RxInfer, StableRNGs, Plots
+
+@model function measurements(y)
+    μ ~ Normal(mean = 0.0, variance = 100.0)
+    τ ~ Gamma(shape = 1.0, rate = 1.0)
+    y .~ Normal(mean = μ, precision = τ)
+end
+
+observations = 2.0 .+ randn(StableRNG(42), 10) ./ sqrt(0.5) # the true values are μ = 2 and τ = 0.5
+
 result = infer(
-    model          = my_model(),
+    model          = measurements(),
     data           = (y = observations,),
-    constraints    = my_constraints,
-    initialization = my_init,
-    iterations     = 20,
+    constraints    = MeanField(),    # the variational family: q(μ, τ) = q(μ)q(τ)
+    initialization = FromPriors(),   # the first guess
+    iterations     = 10,
     free_energy    = true,
 )
 
-posterior_μ = result.posteriors[:μ][end]
-bfe         = result.free_energy
+q_μ = result.posteriors[:μ][end]
+q_τ = result.posteriors[:τ][end]
+q_μ, q_τ
+```
+
+Each iteration makes the free energy lower. This model has only two unknown variables, so we can also compute the exact ``-\log p(\hat{y})`` on a grid. The free energy cannot go below it:
+
+```@example concepts-variational-inference
+log_joint(μ, τ) = logpdf(NormalMeanVariance(0.0, 100.0), μ) + logpdf(GammaShapeRate(1.0, 1.0), τ) +
+    sum(y -> logpdf(NormalMeanPrecision(μ, τ), y), observations)
+
+μs, τs = range(-3, 7, 500), range(0.005, 5, 500)
+joint = [exp(log_joint(μ, τ)) for τ in τs, μ in μs]
+evidence = sum(joint) * step(μs) * step(τs)
+
+plot(result.free_energy, marker = :circle, label = "free energy", xlabel = "iteration")
+hline!([-log(evidence)], label = "-log p(y), exact", linestyle = :dash)
+```
+
+The remaining gap is the price of the assumption that `μ` and `τ` are independent. The approximation is close to the exact posterior, but not equal:
+
+```@example concepts-variational-inference
+approximation = [pdf(q_μ, μ) * pdf(q_τ, τ) for τ in τs, μ in μs]
+
+contour(μs, τs, joint ./ evidence, levels = 6, color = :black, colorbar = false, xlims = (0.5, 4.5), ylims = (0, 1.6), xlabel = "μ", ylabel = "τ", title = "Exact posterior (black) and mean-field (red)", titlefontsize = 10)
+contour!(μs, τs, approximation, levels = 6, color = :red, linestyle = :dash)
 ```
 
 The whole loop — factorised model, variational family, free energy objective, convergence — is covered end-to-end in [Static Inference](@ref manual-static-inference).

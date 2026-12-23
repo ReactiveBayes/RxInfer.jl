@@ -65,7 +65,7 @@ Each piece of syntax has a precise graph-level meaning:
 - Regular Julia control flow (`for`, `if`, comprehensions) is evaluated at graph-construction time and unrolls into multiple factor nodes.
 - Model arguments can be turned into observations via the `|` conditioning operator, e.g. `model | (y = data,)`.
 
-The full reference — including indexing rules, anonymous nodes, broadcasting and graph visualisation — lives in the [Model Specification](@ref user-guide-model-specification) manual. If you prefer to learn by example, the [Getting started](@ref user-guide-getting-started) guide walks through a complete model from scratch.
+The full reference — including indexing rules, anonymous nodes, broadcasting and graph visualization — lives in the [Model Specification](@ref user-guide-model-specification) manual. If you prefer to learn by example, the [Getting started](@ref user-guide-getting-started) guide walks through a complete model from scratch.
 
 !!! tip
     Every `~` statement you write becomes one factor node. Keeping that correspondence in mind makes it much easier to reason about the resulting graph — and to understand why certain [constraints](@ref concepts-constraints-specification) or [initialisations](@ref initialization) are required.
@@ -75,7 +75,34 @@ The full reference — including indexing rules, anonymous nodes, broadcasting a
 The *topology* of the graph determines what kind of inference is possible:
 
 - **Tree-structured graphs** (no cycles) admit *exact* inference via belief propagation — a single forward-backward sweep gives you the true marginal posteriors.
-- **Graphs with loops** require approximate inference, typically via **loopy belief propagation** or **variational message passing**. RxInfer handles both automatically — see [Message Passing](@ref concepts-message-passing) and [Variational Inference](@ref concepts-variational-inference).
+- **Graphs with loops** require approximate inference, typically via **loopy belief propagation** or **variational message passing**. RxInfer supports both — see [Message Passing](@ref concepts-message-passing) and [Variational Inference](@ref concepts-variational-inference).
+
+[`check_loops`](@ref) tells which kind you have. In a chain, there is one path between each pair of variables:
+
+```@example concepts-factor-graphs
+@model function chain(y)
+    a ~ Normal(mean = 0.0, variance = 1.0)
+    b ~ Normal(mean = a, variance = 1.0)
+    y ~ Normal(mean = b, variance = 1.0)
+end
+
+check_loops(model = chain(), data = (y = 1.0,))
+```
+
+Here, two paths go from `a` to `y`, one through `b` and one through `c`:
+
+```@example concepts-factor-graphs
+@model function two_paths(y)
+    a ~ Normal(mean = 0.0, variance = 1.0)
+    b ~ Normal(mean = a, variance = 1.0)
+    c ~ Normal(mean = a, variance = 1.0)
+    y ~ Normal(mean = b + c, variance = 1.0)
+end
+
+check_loops(model = two_paths(), data = (y = 1.0,))
+```
+
+Such a model needs an initial value to start. The [Initialization](@ref initialization) guide works through an example.
 
 You do not choose the algorithm explicitly: RxInfer inspects the graph and [dispatches](@ref what-is-a-rule) to the appropriate local update rule on every edge.
 
@@ -85,7 +112,7 @@ Representing a model as a factor graph buys you three things at once:
 
 1. **Scalability** — local updates mean cost grows with the size of each factor, not with the size of the joint.
 2. **Modularity** — adding or swapping a factor is a local change; the rest of the graph keeps working.
-3. **Automatic algorithm selection** — conjugate pairs trigger exact rules, non-conjugate regions fall back to variational ones, and deterministic factors compose through the delta trick. You write the model; RxInfer picks the math.
+3. **Automatic algorithm selection** — conjugate pairs trigger exact rules, factorization constraints select variational ones. You write the model; RxInfer picks the rules.
 
 ## [For deeper understanding](@id concepts-factor-graphs-deeper)
 

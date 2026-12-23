@@ -35,6 +35,34 @@ where ``q(y)`` and ``q(z)`` are the *current marginal beliefs* about the neighbo
 1. **BP is a special case**: with no extra factorisation constraints, VMP reduces to ordinary belief propagation.
 2. **Locality**: each update still depends only on immediate neighbours, so the reactive execution model scales naturally.
 
+In this model both the mean and the precision of the data are unknown. `MeanField()` separates them, so each update of `μ` uses the current belief about `τ`, and the reverse. The beliefs change from iteration to iteration until they agree:
+
+```@example concepts-message-passing
+using RxInfer, Plots
+
+@model function measurements(y)
+    μ ~ Normal(mean = 0.0, variance = 100.0)
+    τ ~ Gamma(shape = 1.0, rate = 1.0)
+    y .~ Normal(mean = μ, precision = τ)
+end
+
+result = infer(
+    model = measurements(),
+    data = (y = [1.2, 3.1, 2.4, 1.9, 2.8],),
+    constraints = MeanField(),
+    initialization = FromPriors(),
+    iterations = 5,
+)
+
+figure = plot(xlabel = "μ", title = "The belief about μ in each iteration")
+for (i, q) in enumerate(result.posteriors[:μ])
+    plot!(figure, 0:0.01:4.5, x -> pdf(q, x), label = "iteration $i")
+end
+figure
+```
+
+[Variational message passing by hand](@ref learning-vmp-by-hand) computes these updates one by one.
+
 Which factorisation you get — full mean-field, structured, or none at all — is controlled by [constraints specifications](@ref concepts-constraints-specification).
 
 ## [Automatic rule selection](@id concepts-message-passing-automatic)
@@ -49,8 +77,6 @@ You never choose a message update rule by hand. For every message, `RxInfer` fin
 When a [conjugate pair](@ref concepts-probability-distributions-conjugate) meets, the rule is a closed-form update. A Beta prior and a Bernoulli likelihood give an exact Beta posterior:
 
 ```@example concepts-message-passing
-using RxInfer
-
 @model function coin(y)
     θ ~ Beta(1.0, 1.0)
     for i in eachindex(y)

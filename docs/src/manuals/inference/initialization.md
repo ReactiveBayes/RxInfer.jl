@@ -1,19 +1,153 @@
-# [Understanding why we need to initialize posteriors or messages in RxInfer](@id initialization)
+# [Initialization](@id initialization)
 
-In certain models, after completing the model specification step and moving on to execute the inference procedure, you may encounter the error prompting you to _initialize required marginals and messages_. 
+RxInfer computes a message only when all its inputs have a value. In some models the variables wait for each other, so no message can be the first, and inference cannot start. An *initial value* for one of these variables breaks the circle.
 
-```@docs
-@initialization
+This page explains how to see that a model needs an initial value, which value to give, and how it changes the result.
+
+| Situation | What to do |
+|:----------|:-----------|
+| The model has no constraints and no loop | Nothing: no initialization is necessary |
+| The model has constraints, such as `MeanField()` | `initialization = FromPriors()`, see [Initialization from priors](@ref initialization-from-priors) |
+| Two paths connect the same variables | An initial message with `@initialization`, see [A loop in the model](@ref initialization-model-loop) |
+| A mixture, or another model with interchangeable parts | Different initial values for the parts, see [Equal priors](@ref initialization-symmetry) |
+| You do not know | Replace `infer` with [`check_loops`](@ref), see below |
+
+## [The error](@id initialization-error)
+
+In this model the mean and the precision of the data are unknown, and the prior of the mean uses the same precision:
+
+```@example init-start
+using RxInfer
+
+@model function hierarchy(y)
+    τ ~ Gamma(shape = 2.0, rate = 1.0)
+    μ ~ Normal(mean = 1.0, precision = τ)
+    y .~ Normal(mean = μ, precision = τ)
+end
+
+data = (y = [1.0, 2.0, 0.5],)
+nothing #hide
 ```
 
-In RxInfer, initialization is essential because both loopy belief propagation and variational message passing with factorization constraints require well‑defined starting messages and/or marginals. The exact requirements depend on how the model is specified. For this reason, whenever an error indicates missing initialization, the user should carefully review their model structure and intended factorization, and only then define the necessary initial messages and marginals. This tutorial provides intuition for why initialization is needed and demonstrates these ideas through a practical example.
+`MeanField()` separates `μ` and `τ`. The posterior of `μ` then needs the posterior of `τ`, and the reverse. Without an initial value, [`infer`](@ref) throws a [`RxInfer.MissingInitializationError`](@ref):
 
+```@example init-start
+try
+    infer(model = hierarchy(), data = data, constraints = MeanField(), iterations = 10)
+catch err
+    showerror(stdout, err)
+end
+```
 
+The error names the variables, the statements that connect them, and the initial values that are sufficient. Older versions of RxInfer gave only the text `Variables [ μ, τ ] have not been updated after an update event`. This text is now in the original error, `err.cause`.
 
-The syntax for the `@initialization` macro is similar to the `@constraints` and `@algorithm` macros. An example is shown below:
+One of the initial values from the message is enough:
+
+```@example init-start
+result = infer(
+    model = hierarchy(),
+    data = data,
+    constraints = MeanField(),
+    initialization = FromPriors(),
+    iterations = 10,
+)
+result.posteriors[:μ][end], result.posteriors[:τ][end]
+```
+
+## [Find the loops](@id initialization-find-loops)
+
+You do not have to draw the factor graph by hand. [`check_loops`](@ref) takes the arguments of `infer`, does not run inference, and marks the variables that wait for each other:
+
+```@example init-start
+check_loops(model = hierarchy(), data = data, constraints = MeanField())
+```
+
+Use it again with an initialization, to check that it is sufficient:
+
+```@example init-start
+check_loops(
+    model = hierarchy(),
+    data = data,
+    constraints = MeanField(),
+    initialization = @initialization(q(τ) = GammaShapeRate(2.0, 1.0)),
+)
+```
+
+[`check`](@ref) also reports a missing initialization, together with other problems, such as a prior that is not conjugate. See [Check a model before inference](@ref check).
+
+The picture of the model alone does not show each loop. What a message waits for depends on the model, on the constraints, and on the rules of the nodes. [Where loops come from](@ref check-loops) has an example of each.
+
+## [Initialization from priors](@id initialization-from-priors)
+
+[`FromPriors`](@ref) sets the initial marginal of each random variable to its prior. This is a good first choice for a model with constraints.
+
+If the parameters of a prior are random variables too, `FromPriors` uses their means. In the model above, `q(τ)` starts as `GammaShapeRate(2.0, 1.0)`, and `q(μ)` starts as `NormalMeanPrecision(1.0, 2.0)`, because the mean of `τ` is `2.0`.
+
+`FromPriors` does not set each value:
+
+- It sets only marginals, never messages. Thus it does not start a [loop in the model](@ref initialization-model-loop).
+- It leaves out a variable if a parameter of its prior is data, or if the variable is not the output of a distribution.
+
+An `@initialization` block inside `FromPriors` has priority. `FromPriors` then sets only the other variables:
+
+```julia
+initialization = FromPriors(@initialization begin
+    q(τ) = GammaShapeRate(1.0, 1.0)
+end)
+```
+
+### [Equal priors](@id initialization-symmetry)
+
+An initial value can be sufficient to start, and still give a bad result. The two components of this mixture have the same priors, so `FromPriors` gives both the same initial value:
+
+```@example init-mixture
+using RxInfer, StableRNGs
+
+@model function mixture(y)
+    local m, p
+    s ~ Beta(1.0, 1.0)
+    for k in 1:2
+        m[k] ~ Normal(mean = 0.0, variance = 100.0)
+        p[k] ~ Gamma(shape = 1.0, rate = 1.0)
+    end
+    for i in eachindex(y)
+        z[i] ~ Bernoulli(s)
+        y[i] ~ NormalMixture(switch = z[i], m = m, p = p)
+    end
+end
+
+# One half of the data is around -5, the other half is around 5
+rng = StableRNG(1)
+data = (y = [randn(rng, 50) .- 5; randn(rng, 50) .+ 5],)
+
+function means_of_components(initialization)
+    result = infer(
+        model = mixture(),
+        data = data,
+        constraints = MeanField(),
+        initialization = initialization,
+        iterations = 20,
+    )
+    return mean.(result.posteriors[:m][end])
+end
+
+means_of_components(FromPriors())
+```
+
+Both components stay near the mean of all data. With different initial values for `m`, inference finds the two groups:
+
+```@example init-mixture
+means_of_components(FromPriors(@initialization begin
+    q(m) = [NormalMeanVariance(-1.0, 1.0), NormalMeanVariance(1.0, 1.0)]
+end))
+```
+
+## [The `@initialization` macro](@id initialization-macro)
+
+The [`@initialization`](@ref) macro sets the initial values by hand. `q(x)` is the initial marginal of `x`, and `μ(x)` is the initial message from `x`. The syntax is similar to the `@constraints` macro:
 
 ```@example init-example
-using RxInfer
+using RxInfer #hide
 
 @model function submodel(z, x) 
     t := x + 1
@@ -73,9 +207,9 @@ Similar to the `@constraints` macro, the `@initialization` macro also supports f
 end
 ```
 
-The result of the initialization macro can be passed to the [`infer`](@ref) function with a keyword argument called [`initialization`](@ref user-guide-inference-execution).
+Give the result to [`infer`](@ref) with the keyword argument [`initialization`](@ref user-guide-inference-execution). A name that is not in the model is an error.
 
-## Inline initialization on submodel calls
+### Inline initialization on submodel calls
 
 Initialization can also be specified **inline** at the call site of a submodel using the `where` keyword. This is useful when you want to attach initialization to a specific invocation without defining a separate `@initialization` block at the outer level. For example:
 
@@ -119,43 +253,11 @@ Inline initialization applies only to the specific submodel invocation it is att
     ```
     Without the parentheses the parser will raise a syntax error.
 
-## [Initialization from priors](@id initialization-from-priors)
+## [A loop in the model](@id initialization-model-loop)
 
-The `initialization` keyword also accepts a strategy, which initializes every random variable that a specification leaves out. [`FromPriors`](@ref) initializes each such variable from its prior: the distribution of the node whose output the variable is, evaluated at the initial means of the variable's parents:
+This example has no constraints, and it needs an initial *message*.
 
-```julia
-@model function hierarchy(y)
-    τ ~ Gamma(shape = 2.0, rate = 1.0)
-    μ ~ Normal(mean = 1.0, precision = τ)
-    y .~ Normal(mean = μ, precision = τ)
-end
-
-# q(τ) = GammaShapeRate(2.0, 1.0) and q(μ) = NormalMeanPrecision(1.0, 2.0), where 2.0 is the mean of τ
-infer(model = hierarchy(), data = (y = y,), constraints = MeanField(), initialization = FromPriors(), iterations = 10)
-```
-
-Chains and hierarchies are initialized from the root down. A variable whose prior cannot be formed, because a parent is data or its node is not a distribution, is not initialized. The strategy sets only marginals and no messages, so belief propagation is unchanged.
-
-A specification wrapped in `FromPriors` is applied first, and the strategy does not overwrite it. Use this to break the symmetry of a mixture whose components have equal priors:
-
-```julia
-initialization = FromPriors(@initialization begin
-    q(m) = [NormalMeanVariance(-1.0, 1.0), NormalMeanVariance(1.0, 1.0)]
-end)
-```
-
-A package can define its own strategy as a subtype of `RxInfer.InitializationStrategy` with a method of `RxInfer.initial_marginal`:
-
-```@docs
-FromPriors
-RxInfer.InitializationStrategy
-RxInfer.initial_marginal
-RxInfer.initialization_specification
-```
-
-## Part 1. Framing the problem 
-
-John has recently acquired a new car and is keenly interested in its `fuel consumption` rate. He holds the belief that this rate follows a linear relationship with the variable `speed`. To validate this hypothesis, he plans to conduct tests by driving his car on the urban roads close to his home, recording both the `fuel consumption` and `speed` data. To ascertain the fuel consumption rate, John has opted for Bayesian linear regression as his analytical method.
+John wants to know the fuel consumption of his new car. He believes that it depends linearly on the speed, so he records both on the roads near his home and uses Bayesian linear regression:
 
 ```@example init-tutorial
 using Random, Plots, StableRNGs
@@ -164,9 +266,9 @@ function generate_data(a, b, v, nr_samples; rng = StableRNG(1234))
     x = float.(collect(1:nr_samples))
     y = a .* x .+ b .+ randn(rng, nr_samples) .* sqrt(v)
     return x, y
-end;
+end
 
-# For demonstration purposes we generate some fake data 
+# Synthetic data, with a = 0.5 and b = 25
 x_data, y_data = generate_data(0.5, 25.0, 1.0, 250)
 
 scatter(x_data, y_data, title = "Dataset (City road)", legend=false)
@@ -177,13 +279,13 @@ ylabel!("Fuel consumption")
 
 ### Univariate regression with known noise
 
-First, he drives the car on an urban road. John enjoys driving on the well-built, wide, and flat urban roads. Urban roads also offer the advantage of precise fuel consumption measurement with minimal noise. Therefore John models the fuel consumption $y_n\in\mathbb{R}$ as a normal distribution and treats $x_n$ as a fixed hyperparameter:
+John knows the noise of the measurements. He models the fuel consumption $y_n\in\mathbb{R}$ as a normal distribution, and the speed $x_n\in\mathbb{R}$ is known:
 
 $$\begin{aligned}
 p(y_n \mid a, b) = \mathcal{N}(y_n \mid a x_n + b , 1)
 \end{aligned}$$
 
-The recorded speed is denoted as $x_n \in \mathbb{R}$ and the recorded fuel consumption as $y_n \in \mathbb{R}$. Prior beliefs on $a$ and $b$ are informed by the vehicle manual.
+The prior beliefs on $a$ and $b$ come from the manual of the car:
 
 $$\begin{aligned}
     p(a) &= \mathcal{N}(a \mid m_a, v_a) \\
@@ -194,7 +296,7 @@ Together they form the probabilistic model
 $$p(y, a, b) = p(a)p(b) \prod_{n=1}^N p(y_n \mid a, b),$$
 where the goal is to infer the posterior distributions $p(a \mid y)$ and $p(b\mid y)$.
 
-In order to estimate the two parameters with the recorded data, he uses `RxInfer.jl` to create the model described above.
+The same model in RxInfer:
 
 ```@example init-tutorial
 using RxInfer
@@ -206,55 +308,27 @@ using RxInfer
 end
 ```
 
-Delighted with the convenience offered by the package's inference function ([`infer`](@ref)), he appreciates the time saved from building everything from the ground up. This feature allows him to effortlessly obtain the desired results for his specific road. Upon consulting the documentation, he proceeds to run the inference function.
+He runs inference:
 
-```julia
-results = infer(
-    model        = linear_regression(), 
-    data         = (y = y_data, x = x_data), 
-    returnvars   = (a = KeepLast(), b = KeepLast()),
-    iterations   = 20,
-    free_energy  = true
-)
+```@example init-tutorial
+data = (y = y_data, x = x_data)
+
+try
+    infer(model = linear_regression(), data = data, iterations = 20)
+catch err
+    showerror(stdout, err)
+end
 ```
 
-Oops! Exception?
+`check_loops` shows the reason in the picture:
 
-```
-exception =
-│    Variables [ a, b ] have not been updated after an update event. 
-│    Therefore, make sure to initialize all required marginals and messages. See `initialization` keyword argument for the inference function. 
-│    See the function documentation for detailed information regarding the initialization.
+```@example init-tutorial
+check_loops(model = linear_regression(), data = data)
 ```
 
-After running the inference procedure an error appears, which prompts him to _initialize all required messages and marginals_. Now, John is left pondering the reason behind this requirement. Why is it necessary? Should he indeed initialize all messages and marginals? And if so, how might this impact the inference procedure?
+Each observation connects `a` and `b`, so there are as many paths between them as observations. A message from `a` depends on the messages from `b`, and the reverse. The advice contains `μ(…)` and not `q(…)`, because without constraints the rules read messages.
 
-## Part 2. Why and What to initialize
-
-Before delving too deeply into the details, it's important to understand that RxInfer constructs a factorized representation of your model using a factor graph. In this structure, inference is executed through message passing.
-
-A challenge arises when RxInfer generates the FFG representation with structural loops in certain parts of the graph. These loops indicate that a message or marginal within the loop depends not only on its prior but also on itself. Consequently, proper initialization is crucial for initiating the inference process. Two general rules of thumb guide this initialization, although the intricate details are beyond the scope of this tutorial:
-
-1.	Initiate as few messages/marginals as possible when dealing with a loop structure, it will be more efficient and accurate.
-2.	Prioritize initializing marginals over messages.
-
-**How to identify and handle the loops?**
-
-Identifying loops is currently a manual process, as the current version of RxInfer doesn't support a graphical representation of the created graph. As such, the manual process involves:
-
-1.	Deriving the graphical representation of the model,
-2.	Identifying loops and the messages or marginals that need to be initialized within the loop.
-
-However, once you receive the message `Variables [x, y, z] have not been updated after an update event`, it is a good indication that there is a loop in your model. If you see this message, you should check your model for loops and try to initialize the messages and/or marginals that are part of the loop.
-
-### Deriving factor graph and identifying the loops
-
-John proceeds to derive the factor graph for his problem where he identifies where the loops are:
-
-![linear_regression_model](../../assets/img/linear_regresion_model.png)
-
-He does note that there is a loop in his model, namely all $a$ and $b$ variables are connected over all observations, therefore he needs to initialize one of the messages and run multiple iterations for the loopy belief propagation algorithm. Note that loopy belief propagation is not guaranteed to converge in general and might be highly influenced by the choice of the initial messages in the `initialization` argument. He is going to evaluate the convergence performance of the algorithm with the `free_energy = true` option:
- 
+John starts from the prior of `b`. The algorithm is now *loopy belief propagation*. It needs more than one iteration, and it does not converge for each model, so he also computes the free energy:
 
 ```@example init-tutorial
 init = @initialization begin
@@ -262,30 +336,22 @@ init = @initialization begin
 end
 
 results = infer(
-    model           = linear_regression(), 
-    data            = (y = y_data, x = x_data), 
-    initialization  = init, 
+    model           = linear_regression(),
+    data            = data,
+    initialization  = init,
     returnvars      = (a = KeepLast(), b = KeepLast()),
     iterations      = 20,
     free_energy     = true
 )
 
-# drop first iteration, which is influenced by the `initmessages`
+# without the first iteration, which depends on the initial message
 plot(2:20, results.free_energy[2:end], title="Free energy", xlabel="Iteration", ylabel="Free energy [nats]", legend=false)
 ```
-
-The structure of this model:
-
-```@example init-tutorial
-results.model.structure
-```
-
-Now the inference runs without the error! 🎉
 
 ```@example init-tutorial
 as = rand(results.posteriors[:a], 100)
 bs = rand(results.posteriors[:b], 100)
-p = scatter(x_data, y_data, title = "Linear regression with more noise", legend=false)
+p = scatter(x_data, y_data, title = "Linear regression", legend=false)
 xlabel!("Speed")
 ylabel!("Fuel consumption")
 for (a, b) in zip(as, bs)
@@ -294,7 +360,63 @@ end
 plot(p, size = (900, 400))
 ```
 
-## Implementation details 
+### A model without the loop
+
+The result of loopy belief propagation is an approximation. Sometimes the same model can be written without the loop. Here, one vector `w = [a, b]` replaces the two variables, so there is one path from the coefficients to each observation:
+
+```@example init-tutorial
+@model function joint_linear_regression(y, x)
+    w ~ MvNormal(mean = zeros(2), covariance = [1.0 0.0; 0.0 100.0])
+    for i in eachindex(y)
+        y[i] ~ Normal(mean = dot(w, x[i]), variance = 1.0)
+    end
+end
+
+joint_data = (y = y_data, x = [[x, 1.0] for x in x_data])
+
+check_loops(model = joint_linear_regression(), data = joint_data)
+```
+
+This model needs no initialization and no iterations, and its posterior is exact:
+
+```@example init-tutorial
+using LinearAlgebra
+
+exact = infer(model = joint_linear_regression(), data = joint_data)
+w = exact.posteriors[:w]
+
+(
+    exact = (means = mean(w), variances = diag(cov(w))),
+    loopy = (
+        means = [mean(results.posteriors[:a]), mean(results.posteriors[:b])],
+        variances = [var(results.posteriors[:a]), var(results.posteriors[:b])],
+    ),
+)
+```
+
+The means are close, and they get closer with more iterations. The variances are not: loopy belief propagation gives variances that are 4 times too small, also after convergence.
+
+## Which value to choose
+
+1. **Set as few values as possible.** One value for each loop is sufficient. `check_loops` lists which variables can start a loop.
+2. **Prefer marginals to messages** if both are possible.
+3. **Start from the prior** if you know nothing better. A very wide initial value can make the first iterations unstable or slow.
+4. **Run enough iterations.** The initial value affects the first iterations. Use `free_energy = true` to see when the result does not change anymore.
+5. **Try a different initial value** if the result is not plausible. Variational inference can stop at a local optimum, as in the mixture above.
+
+## Reference
+
+```@docs
+@initialization
+FromPriors
+RxInfer.InitializationStrategy
+RxInfer.initial_marginal
+RxInfer.initialization_specification
+```
+
+A package can define its own strategy as a subtype of `RxInfer.InitializationStrategy` with a method of `RxInfer.initial_marginal`.
+
+### Implementation details
 
 ```@docs
 RxInfer.InitializationPlugin

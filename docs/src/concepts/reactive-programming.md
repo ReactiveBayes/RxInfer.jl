@@ -15,7 +15,23 @@ message = compute(...)       ┆  message_stream : [m₀, m₁, m₂, m₃, ...]
 (one snapshot, recompute)    ┆  (keeps emitting as inputs change)
 ```
 
-Every variable and factor node in the [factor graph](@ref concepts-factor-graphs) owns such a stream. When a stream emits a new value, all downstream nodes subscribed to it react — re-running the local [message passing](@ref concepts-message-passing) update and, in turn, emitting into their own streams. Posteriors update automatically as long as new observations keep arriving.
+Every variable and factor node in the [factor graph](@ref concepts-factor-graphs) owns such a stream. This is a stream of [`Rocket.jl`](https://github.com/ReactiveBayes/Rocket.jl), and a second stream that depends on it. You say once *how* they depend on each other, and each new value then flows through:
+
+```@example concepts-reactive-programming
+using RxInfer
+
+numbers = Subject(Int)
+squares = numbers |> map(Int, x -> x^2)
+
+subscription = subscribe!(squares, x -> println("new square: ", x))
+
+next!(numbers, 2)
+next!(numbers, 5)
+
+unsubscribe!(subscription)
+```
+
+In the factor graph, when a stream emits a new value, all downstream nodes subscribed to it react — re-running the local [message passing](@ref concepts-message-passing) update and, in turn, emitting into their own streams. Posteriors update automatically as long as new observations keep arriving.
 
 ## [Dependency-driven execution](@id concepts-reactive-programming-execution)
 
@@ -36,6 +52,46 @@ Practical capabilities that come almost for free out of the reactive model:
 - **Online learning** — long-running models that keep refining themselves as data arrives, without periodic re-fitting.
 - **Selective updates** — only the part of the graph touched by new data recomputes, which matters a lot on large state-space models.
 - **Natural support for auto-updates** — posteriors from one time step can be wired as priors for the next through [autoupdates](@ref autoupdates-guide).
+
+A small example has all of these. The coin flips arrive one at a time, and the posterior after each flip becomes the prior for the next:
+
+```@example concepts-reactive-programming
+@model function coin(y, a, b)
+    θ ~ Beta(a, b)
+    y ~ Bernoulli(θ)
+end
+
+posterior_becomes_prior = @autoupdates begin
+    a, b = params(q(θ))
+end
+
+flips = Subject(Float64)
+
+engine = infer(
+    model = coin(),
+    datastream = flips |> map(NamedTuple{(:y,), Tuple{Float64}}, flip -> (y = flip,)),
+    autoupdates = posterior_becomes_prior,
+    initialization = @initialization(q(θ) = Beta(1.0, 1.0)),
+)
+
+visualize(engine)
+```
+
+The green arrows are the updates of the prior. Nothing is computed yet, because no data has arrived. Each flip that we push gives a new posterior:
+
+```@example concepts-reactive-programming
+subscription = subscribe!(engine.posteriors[:θ], q -> println(q, " with mean ", round(mean(q), digits = 2)))
+
+for flip in [1.0, 1.0, 0.0, 1.0]
+    next!(flips, flip)
+end
+
+unsubscribe!(subscription)
+RxInfer.stop(engine)
+nothing #hide
+```
+
+[Streaming (online) inference](@ref manual-online-inference) explains each argument, and [Autoupdates](@ref autoupdates-guide) has more examples.
 
 ## [Rocket.jl under the hood](@id concepts-reactive-programming-rocket)
 
