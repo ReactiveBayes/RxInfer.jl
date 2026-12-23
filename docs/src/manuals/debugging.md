@@ -304,7 +304,7 @@ $$\underbrace{\overrightarrow{\mu}_{θ}(θ)}_{\substack{ \text{outgoing}\\ \text
 
 The posterior has a second shape parameter on the order of `1e12`. Our plot failed because a Beta distribution with such a parameter cannot be accurately depicted using the range of $\theta$ we used in the code block above. So why does the posterior have this parameter?
 
-The messages from the observations `[2]` to `[5]` have small parameters. The message from the prior `[1]` has the unusual parameter `1e12`. If we look back at the model, the parameter was set to `huge` (which is a reserved keyword meaning `1e12`). Reducing the prior parameter will ensure the posterior has a reasonable parameter as well.
+The messages from the observations `[2]` to `[5]` have small parameters. The message from the prior `[1]` has the unusual parameter `1e12`. If we look back at the model, the parameter was set to `huge` (a constant that `RxInfer` exports, equal to `1e12`). Reducing the prior parameter will ensure the posterior has a reasonable parameter as well.
 
 ```@example addoncoin
 @model function coin_model(x)

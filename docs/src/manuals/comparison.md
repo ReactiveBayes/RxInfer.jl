@@ -67,7 +67,7 @@ end
 end
 ```
 
-The structure of this model:
+This model only shows the syntax. Inference in it needs an approximation, because `β` is the shape of a `Gamma` and can be negative under its prior. The structure of this model:
 
 ```@example comparison-hierarchical-models
 visualize(outer() | (;))

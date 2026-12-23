@@ -36,7 +36,7 @@ RxInfer aims to remedy these issues by running efficient Bayesian inference in s
   - Support for hybrid models combining discrete and continuous latent variables.
   - Factorization and functional form constraints specification.
   - Graph visualisation and extensions with different custom plugins.
-  - Saving graph on a disk and re-loading it later on.
+  - Saving graph on a disk and re-loading it later on (load the `JLD2` package first).
 - Automatic generation of message passing algorithms, achieved with [`ReactiveMP`](https://github.com/ReactiveBayes/ReactiveMP.jl).
   - Support for hybrid distinct message passing inference algorithm under a unified paradigm.
   - Evaluation of Bethe Free Energy as a model performance measure.
@@ -102,6 +102,9 @@ Pages = [
   "manuals/variational/constraints-specification.md",
   "manuals/inference/algorithm-specification.md",
   "manuals/inference/overview.md",
+  "manuals/inference/initialization.md",
+  "manuals/inference/check.md",
+  "manuals/sharpbits/overview.md",
   "manuals/inference/create-node.md",
   "manuals/performance-tips.md",
   "manuals/faq.md",
