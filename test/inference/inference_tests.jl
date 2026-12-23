@@ -2076,7 +2076,7 @@ end
     last_invoke = last(stats.invokes)
 
     @test last_invoke.status === :error
-    @test last_invoke.context[:error] === "ModelError(:statement, \"simple_errored_model\", \"Oops\")"
+    @test last_invoke.context[:error] === "ErrorException(\"Oops\")"
 end
 
 @testitem "Session should save the explained errors without the model and without paths" begin
