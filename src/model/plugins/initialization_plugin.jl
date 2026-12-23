@@ -261,6 +261,10 @@ InitializationPlugin(::Nothing) = InitializationPlugin(NoInit())
 GraphPPL.variable_fields(::Type{<:InitializationPlugin}) =
     @NamedTuple{init_msg::Any, init_mar::Any, from_priors::Any}
 
+# See `inference_plugins`
+GraphPPL.on_model!(plugin::InitializationPlugin{Any}, model::Model) =
+    GraphPPL.on_model!(InitializationPlugin(plugin.initialization), model)
+
 function GraphPPL.on_model!(
         plugin::InitializationPlugin{NoInit}, model::Model
     )

@@ -211,13 +211,7 @@ function batch_inference(;
 
     # We create a model with the `GraphPPL` package and insert a certain RxInfer related
     # plugins which include the VI plugin, meta plugin and the ReactiveMP integration plugin
-    modelplugins = GraphPPL.PluginsCollection(
-        GraphPPL.VariationalConstraintsPlugin(constraints),
-        GraphPPL.MetaPlugin(meta),
-        GraphPPL.NodeStatementPlugin(),
-        RxInfer.InitializationPlugin(_initialization),
-        RxInfer.ReactiveMPInferencePlugin(_options),
-    )
+    modelplugins = inference_plugins(constraints, meta, _initialization, _options)
 
     is_free_energy, S = unwrap_free_energy_option(free_energy)
 

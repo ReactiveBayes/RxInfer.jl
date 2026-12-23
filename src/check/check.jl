@@ -153,13 +153,7 @@ function model_to_check(;
         name in ARGUMENTS_WITHOUT_EFFECT_ON_CHECK || throw(ArgumentError("`check` and `check_loops` do not know the argument `$name`"))
     end
     options = apply_fallback(setwarn(convert(ReactiveMPInferenceOptions, options), false), fallback)
-    plugins = GraphPPL.PluginsCollection(
-        GraphPPL.VariationalConstraintsPlugin(constraints),
-        GraphPPL.MetaPlugin(something(algorithm, Some(meta))),
-        GraphPPL.NodeStatementPlugin(),
-        InitializationPlugin(fallback_initialization(initialization, fallback)),
-        ReactiveMPInferencePlugin(options),
-    )
+    plugins = inference_plugins(constraints, something(algorithm, Some(meta)), fallback_initialization(initialization, fallback), options)
     strategy = ReactiveMPGraphPPLBackend(Static.static(allow_node_contraction), false)
     generator = GraphPPL.with_strategy(GraphPPL.with_plugins(model, plugins), strategy)
     if isnothing(autoupdates)

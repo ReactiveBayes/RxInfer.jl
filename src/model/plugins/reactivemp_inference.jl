@@ -327,6 +327,21 @@ function GraphPPL.on_factor!(
     return nothing
 end
 
+# The plugins of `infer`. The type of a model holds the types of its plugins, and nearly all of the code that
+# creates, reads and shows a model is compiled for that type. Thus the types of the plugins leave out the
+# types of the constraints, the initialization and the options: all inferences share the compiled
+# code, which the precompile workload caches, and only the `on_model!` hooks compile for these types.
+inference_plugins(constraints, meta, initialization, options::ReactiveMPInferenceOptions) = GraphPPL.PluginsCollection(
+    GraphPPL.VariationalConstraintsPlugin{Any}(something(constraints, GraphPPL.NoConstraints())),
+    GraphPPL.MetaPlugin{Any}(something(meta, GraphPPL.EmptyMeta)),
+    GraphPPL.NodeStatementPlugin(),
+    InitializationPlugin{Any}(something(initialization, NoInit())),
+    ReactiveMPInferencePlugin{ReactiveMPInferenceOptions}(options),
+)
+
+GraphPPL.on_model!(plugin::ReactiveMPInferencePlugin{ReactiveMPInferenceOptions}, model::Model) =
+    GraphPPL.on_model!(ReactiveMPInferencePlugin(getoptions(plugin)), model)
+
 function GraphPPL.on_model!(plugin::ReactiveMPInferencePlugin, model::Model)
     # The variable nodes must be instantiated before the factor nodes
     for label in get_variables(model)
