@@ -25,7 +25,7 @@ end
     ModelCheck
 
 The result of [`check_model`](@ref). The field `issues` is a vector of [`RxInfer.ModelIssue`](@ref), and `isempty(check_model(...))` tells whether there is none.
-It shows itself as a picture of the model with the issues marked, and as text in the terminal.
+It is displayed as a picture of the model with the issues marked, and as text in the terminal.
 """
 struct ModelCheck
     model::GraphPPL.Model

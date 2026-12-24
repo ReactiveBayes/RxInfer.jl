@@ -35,7 +35,7 @@ See [Sharp Bits: Using `=` instead of `:=`](@ref usage-colon-equality) for detai
 
 ### How do I see the structure of my model?
 
-A model shows itself as an interactive picture in Pluto and Jupyter, and as text in the terminal. Create it from the data, or take it from a result:
+Pluto and Jupyter display a model as an interactive picture, and the terminal displays it as text. Create it from the data, or take it from a result:
 
 ```julia
 visualize_model(my_model() | (y = data,))
@@ -44,7 +44,7 @@ result = infer(model = my_model(), data = (y = data,))
 result.model.structure
 ```
 
-See [Model structure visualization](@ref user-guide-model-specification-visualization). To draw the automatic updates of a streaming model too, give them as the second argument, see [Autoupdates](@ref autoupdates-visualization).
+See [Model structure visualization](@ref user-guide-model-specification-visualization). To draw the automatic updates of a streaming model too, use the keyword `autoupdates`, see [Autoupdates](@ref autoupdates-visualization).
 
 ### Which algorithm does a node use, and which form does a posterior have?
 

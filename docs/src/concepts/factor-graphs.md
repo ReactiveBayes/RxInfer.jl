@@ -1,6 +1,6 @@
 # [Factor Graphs](@id concepts-factor-graphs)
 
-A **factor graph** is a picture of how a joint probability distribution factorises into smaller, local pieces. `RxInfer` compiles every `@model` you write into such a graph and performs [Bayesian inference](@ref concepts-bayesian-inference) by exchanging messages along its edges. Understanding what a factor graph is — and how your code maps to one — is the single most useful mental model for using RxInfer productively.
+A **factor graph** shows how a joint probability distribution factorises into smaller functions. `RxInfer` compiles every `@model` you write into such a graph and performs [Bayesian inference](@ref concepts-bayesian-inference) by exchanging messages along its edges. This page explains what a factor graph is, and how the code of a model corresponds to one.
 
 ## [Why factorise?](@id concepts-factor-graphs-why)
 
@@ -10,16 +10,16 @@ A generative model defines a joint distribution over all variables. For any non-
 p(x_1, x_2, \dots, x_n) = \prod_{a} f_a(\mathbf{x}_a)\,,
 ```
 
-exposes that structure. Every factor ``f_a`` touches only a small subset ``\mathbf{x}_a`` of variables, and that sparsity is what makes [message passing](@ref concepts-message-passing) — and therefore RxInfer — fast.
+exposes that structure. Every factor ``f_a`` depends on only a small subset ``\mathbf{x}_a`` of the variables, so each step of [message passing](@ref concepts-message-passing) is a small computation.
 
 ## [Anatomy of a factor graph](@id concepts-factor-graphs-anatomy)
 
 A factor graph is **bipartite**: it has two kinds of nodes, and edges only run between the two kinds.
 
-- **Variable nodes** ``\bigcirc`` — one per random quantity in the model. They can be *latent* (to be inferred), *observed* (conditioned on data) or *constant* (fixed hyperparameters).
-- **Factor nodes** ``\blacksquare`` — one per local function in the factorisation. They can be *stochastic* (a [probability distribution](@ref concepts-probability-distributions) such as a `Normal` or `Gamma`) or *deterministic* (a functional relationship such as `z = x + y`).
+- **Variable nodes** ``\bigcirc``: one per random quantity in the model. They can be *latent* (to be inferred), *observed* (conditioned on data) or *constant* (fixed hyperparameters).
+- **Factor nodes** ``\blacksquare``: one per local function in the factorisation. They can be *stochastic* (a [probability distribution](@ref concepts-probability-distributions) such as a `Normal` or `Gamma`) or *deterministic* (a functional relationship such as `z = x + y`).
 
-An edge connects a factor to every variable it depends on. Messages — themselves probability distributions — flow along these edges during inference.
+An edge connects a factor to every variable it depends on. During inference, messages go along these edges. A message is a probability distribution (up to a constant).
 
 This is the factor graph of a small model for the tosses of a coin:
 
@@ -61,21 +61,21 @@ Each piece of syntax has a precise graph-level meaning:
 
 - `x ~ Distribution(...)` introduces a **stochastic factor** connected to `x` and to the variables appearing in its arguments.
 - `z := f(x, y)` (or `z ~ f(x, y)` for random `z`) introduces a **deterministic factor** enforcing `z = f(x, y)`. See [`:=` vs `=`](@ref usage-colon-equality) for why this distinction matters.
-- `x .~ Distribution(...)` broadcasts the factor across a collection — convenient for IID data or vectorised observations.
+- `x .~ Distribution(...)` broadcasts the factor over a collection, for example for independent observations.
 - Regular Julia control flow (`for`, `if`, comprehensions) is evaluated at graph-construction time and unrolls into multiple factor nodes.
 - Model arguments can be turned into observations via the `|` conditioning operator, e.g. `model | (y = data,)`.
 
-The full reference — including indexing rules, anonymous nodes, broadcasting and graph visualization — lives in the [Model Specification](@ref user-guide-model-specification) manual. If you prefer to learn by example, the [Getting started](@ref user-guide-getting-started) guide walks through a complete model from scratch.
+The [Model Specification](@ref user-guide-model-specification) manual has the full reference, with indexing, anonymous nodes, broadcasting, and visualization. The [Getting started](@ref user-guide-getting-started) guide builds a complete model step by step.
 
 !!! tip
-    Each execution of a `~` statement creates one factor node: a statement in a loop or with `.~` creates one node for each element. A nested call creates its own node, and a submodel creates all the nodes of its body. Keeping that correspondence in mind makes it much easier to reason about the resulting graph — and to understand why certain [constraints](@ref concepts-constraints-specification) or [initialisations](@ref initialization) are required.
+    Each execution of a `~` statement creates one factor node: a statement in a loop or with `.~` creates one node for each element. A nested call creates its own node, and a submodel creates all the nodes of its body. This explains the size of the graph, and why certain [constraints](@ref concepts-constraints-specification) or [initialisations](@ref initialization) are required.
 
 ## [Trees, loops, and what they imply](@id concepts-factor-graphs-topology)
 
 The *topology* of the graph determines what kind of inference is possible:
 
-- **Tree-structured graphs** (no cycles) admit *exact* inference via belief propagation — a single forward-backward sweep gives you the true marginal posteriors.
-- **Graphs with loops** require approximate inference, typically via **loopy belief propagation** or **variational message passing**. RxInfer supports both — see [Message Passing](@ref concepts-message-passing) and [Variational Inference](@ref concepts-variational-inference).
+- **Tree-structured graphs** (no cycles) admit *exact* inference with belief propagation: one forward-backward sweep gives the true marginal posteriors.
+- **Graphs with loops** require approximate inference, typically via **loopy belief propagation** or **variational message passing**. RxInfer supports both, see [Message Passing](@ref concepts-message-passing) and [Variational Inference](@ref concepts-variational-inference).
 
 [`check_loops`](@ref) tells which kind you have. In a chain, there is one path between each pair of variables:
 
@@ -110,14 +110,14 @@ You do not choose the algorithm explicitly: RxInfer inspects the graph and [disp
 
 Representing a model as a factor graph buys you three things at once:
 
-1. **Scalability** — local updates mean cost grows with the size of each factor, not with the size of the joint.
-2. **Modularity** — adding or swapping a factor is a local change; the rest of the graph keeps working.
-3. **Automatic algorithm selection** — conjugate pairs trigger exact rules, factorization constraints select variational ones. You write the model; RxInfer picks the rules.
+1. **Scalability** : the cost of an update depends on the size of one factor and not on the size of the model.
+2. **Modularity** : a factor can be added or replaced without a change to the rest of the model.
+3. **Automatic algorithm selection** : RxInfer selects the rule for each message from the types of the nodes and of the incoming messages, and from the constraints.
 
 ## [For deeper understanding](@id concepts-factor-graphs-deeper)
 
-- **[GraphPPL.jl](https://reactivebayes.github.io/GraphPPL.jl/stable/)** — the model specification front-end and graph construction engine.
-- **[ReactiveMP.jl](https://reactivebayes.github.io/ReactiveMP.jl/stable/)** — the low-level factor graph and message passing back-end.
-- **[The Factor Graph Approach to Model-Based Signal Processing](https://ieeexplore.ieee.org/document/4282128/)** — Loeliger et al., the canonical introduction to Forney factor graphs.
-- **[Factor Graphs and the Sum-Product Algorithm](https://ieeexplore.ieee.org/document/910572)** — Kschischang, Frey and Loeliger (2001).
-- **[RxInfer Examples](https://examples.rxinfer.com/)** — gallery of models with visualised factor graphs.
+- **[GraphPPL.jl](https://reactivebayes.github.io/GraphPPL.jl/stable/)**: the model specification front-end and graph construction engine.
+- **[ReactiveMP.jl](https://reactivebayes.github.io/ReactiveMP.jl/stable/)**: the low-level factor graph and message passing back-end.
+- **[The Factor Graph Approach to Model-Based Signal Processing](https://ieeexplore.ieee.org/document/4282128/)**: Loeliger et al., the canonical introduction to Forney factor graphs.
+- **[Factor Graphs and the Sum-Product Algorithm](https://ieeexplore.ieee.org/document/910572)**: Kschischang, Frey and Loeliger (2001).
+- **[RxInfer Examples](https://examples.rxinfer.com/)** : notebooks with models and their pictures.

@@ -140,7 +140,7 @@ Given the model specification we can construct an actual model graph and visuali
 conditioned = coin_model(a = 2.0, b = 7.0) | (y = [ true, false, true ], )
 ```
 
-The graph shows itself as a picture in a notebook and in this documentation:
+A notebook and this documentation display the graph as a picture:
 
 ```@example coin
 # Create the actual graph of the model conditioned on the data

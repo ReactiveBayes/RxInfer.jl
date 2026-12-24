@@ -33,7 +33,7 @@ needs_initialization(loop::ModelLoop) = !loop.started
     ModelLoops
 
 The result of [`check_loops`](@ref). The field `loops` has a [`RxInfer.ModelLoop`](@ref) for each loop. The field `clusters` has the
-statements that need a factorization first: without it, no initial value helps. It shows itself as a picture of the model with the loops
+statements that need a factorization first: without it, no initial value helps. It is displayed as a picture of the model with the loops
 marked, and as text in the terminal.
 """
 struct ModelLoops

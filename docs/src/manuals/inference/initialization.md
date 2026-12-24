@@ -1,6 +1,6 @@
 # [Initialization](@id initialization)
 
-RxInfer computes a message only when all its inputs have a value. In some models the variables wait for each other, so no message can be the first, and inference cannot start. An *initial value* for one of these variables breaks the circle.
+RxInfer computes a message only when all its inputs have a value. In some models the variables wait for each other, so no message can be the first, and inference cannot start. An *initial value* for one of these variables lets inference start.
 
 This page explains how to see that a model needs an initial value, which value to give, and how it changes the result.
 

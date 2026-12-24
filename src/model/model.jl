@@ -46,7 +46,7 @@ function Base.show(io::IO, ::ProbabilisticModel)
     return print(io, "ProbabilisticModel()")
 end
 
-# In a notebook and in the documentation, a model shows itself as the picture of GraphPPL, and in the terminal as a table
+# In a notebook and in the documentation, a model is displayed as the picture of GraphPPL, and in the terminal as a table
 Base.showable(mime::Union{MIME"image/svg+xml", MIME"text/html"}, model::ProbabilisticModel) =
     model.model isa GraphPPL.Model && showable(mime, model.model)
 Base.show(io::IO, mime::MIME"image/svg+xml", model::ProbabilisticModel) = show(io, mime, model.model)

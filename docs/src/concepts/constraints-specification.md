@@ -1,6 +1,6 @@
 # [Constraints Specification](@id concepts-constraints-specification)
 
-[Variational inference](@ref concepts-variational-inference) solves an optimisation problem over a *variational family* ``\mathcal{Q}``. **Constraints specifications** are how you tell `RxInfer` which family to use. They are the main knob by which you trade **accuracy** for **tractability** — and the same knob that unlocks inference in models that would otherwise be intractable.
+[Variational inference](@ref concepts-variational-inference) solves an optimisation problem over a *variational family* ``\mathcal{Q}``. **Constraints specifications** are how you tell `RxInfer` which family to use. They decide how **accurate** the result is and how **expensive** it is to compute. They also make inference possible in models that would otherwise be intractable.
 
 This page covers the intuition. For the full `@constraints` syntax, macros and options, see the [Constraints Specification manual](@ref user-guide-constraints-specification).
 
@@ -12,7 +12,7 @@ Formally, `RxInfer` looks for
 q^\ast \;=\; \arg\min_{q(x) \in \mathcal{Q}}\; F[q](\hat{y})\,,
 ```
 
-where ``F`` is the [Bethe Free Energy](@ref lib-bethe-free-energy). Without any constraints, ``\mathcal{Q}`` is the set of all distributions, and — on a tree-structured [factor graph](@ref concepts-factor-graphs) — the optimum is the exact posterior. Once the graph is loopy, the likelihood is non-conjugate, or the joint posterior simply doesn't admit a closed form, you have two choices:
+where ``F`` is the [Bethe Free Energy](@ref lib-bethe-free-energy). Without any constraints, ``\mathcal{Q}`` is the set of all distributions, and on a tree-structured [factor graph](@ref concepts-factor-graphs) the optimum is the exact posterior. Once the graph is loopy, the likelihood is non-conjugate, or the joint posterior has no closed form, you have two choices:
 
 1. **Accept intractability** and run expensive sampling (e.g. HMC).
 2. **Narrow the family** ``\mathcal{Q}`` so that the optimum has a closed form, and optimise inside that narrower family with [message passing](@ref concepts-message-passing).
@@ -27,17 +27,17 @@ There are two kinds of assumptions you can impose on ``q``, and `RxInfer` suppor
 
 Factorisation constraints say *which groups of variables are allowed to carry dependencies in the approximation*. The extremes:
 
-- **Mean-field** — every latent variable is independent:
+- **Mean-field**: every latent variable is independent:
   ```math
   q(\mu, \tau, x) = q(\mu)\, q(\tau)\, q(x)\,.
   ```
   Cheapest, fastest, but ignores all posterior correlations.
-- **Structured** — keep the dependencies inside a group of variables, for example between the states ``x`` of a time series, and separate the group from the others:
+- **Structured**: keep the dependencies inside a group of variables, for example between the states ``x`` of a time series, and separate the group from the others:
   ```math
   q(\mu, \tau, x) = q(\mu)\, q(\tau)\, q(x)\,, \quad x = (x_1, \dots, x_T)\,.
   ```
   More accurate than separating the states from each other, and more expensive. A group must have message passing rules: a joint ``q(\mu, \tau)`` of the mean and the precision of a `Normal` has none, see [Unknown variables that need a factorization](@ref missing-factorization).
-- **No factorisation** — pure belief propagation; exact on trees.
+- **No factorisation**: pure belief propagation; exact on trees.
 
 In RxInfer these read almost literally like the math:
 
@@ -51,7 +51,7 @@ end
 
 ### [Functional form constraints](@id concepts-constraints-specification-form)
 
-Functional form constraints pin down *which distribution family* a marginal is allowed to live in — for example forcing ``q(x)`` to be a `PointMass` (MAP-style estimation), a `Gaussian` (moment matching), or a collection of samples. These are covered in detail in [Built-in Functional Forms](@ref lib-forms).
+Functional form constraints pin down *which distribution family* a marginal may have, for example forcing ``q(x)`` to be a `PointMass` (MAP-style estimation), a `Gaussian` (moment matching), or a collection of samples. These are covered in detail in [Built-in Functional Forms](@ref lib-forms).
 
 Here the same coin has a full posterior, and then only its most likely value:
 
@@ -76,7 +76,7 @@ The picture of the model shows the form constraint as a tag next to the variable
 visualize_model(coin() | flips; constraints = point)
 ```
 
-Together, factorisation and functional-form constraints let you shape the variational family precisely — from fully Bayesian to point-estimate and everything in between — in a single declarative block.
+One `@constraints` block can contain both kinds of constraints.
 
 ## [A worked intuition](@id concepts-constraints-specification-example)
 
@@ -154,12 +154,12 @@ A few rules of thumb when deciding how aggressively to factorise:
 
 - **Start lenient, tighten as needed.** No factorisation on trees; minimal mean-field assumptions on loopy or non-conjugate portions only.
 - **Factorise across variable *groups*, not within them.** If two variables are naturally coupled (location–location, scale–scale in the same layer) keep them together.
-- **Watch the Bethe Free Energy.** It is your convergence and sanity diagnostic — a BFE that fails to decrease, or that oscillates, often signals over- or under-constrained ``\mathcal{Q}``.
+- **Watch the Bethe Free Energy.** It shows whether inference converges. A BFE that does not decrease, or that oscillates, is often a sign of over- or under-constrained ``\mathcal{Q}``.
 - **Constraints imply initialization.** A factorised `q` makes inference *iterative*, so it needs a first guess, for example `initialization = FromPriors()`. [`check_model`](@ref) tells if one is missing. See [Initialization](@ref initialization) and the examples in the [manual](@ref user-guide-constraints-specification).
 
 ## [For deeper understanding](@id concepts-constraints-specification-deeper)
 
-- **[Constraints Specification manual](@ref user-guide-constraints-specification)** — the full `@constraints` macro reference.
-- **[Functional Form Constraints](@ref lib-forms)** — `PointMass`, `SampleList`, `FixedMarginal`, custom forms.
-- **[Bethe Free Energy](@ref lib-bethe-free-energy)** — the objective constraints reshape.
-- **[Variational Message Passing and Local Constraint Manipulation in Factor Graphs](https://doi.org/10.3390/e23070807)** — the theoretical grounding for local constraint manipulation in RxInfer.
+- **[Constraints Specification manual](@ref user-guide-constraints-specification)**: the full `@constraints` macro reference.
+- **[Functional Form Constraints](@ref lib-forms)**: `PointMass`, `SampleList`, `FixedMarginal`, custom forms.
+- **[Bethe Free Energy](@ref lib-bethe-free-energy)** : the objective that inference minimises.
+- **[Variational Message Passing and Local Constraint Manipulation in Factor Graphs](https://doi.org/10.3390/e23070807)** : the theory behind the constraints in RxInfer.

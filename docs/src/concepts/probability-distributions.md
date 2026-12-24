@@ -1,6 +1,6 @@
 # [Probability Distributions](@id concepts-probability-distributions)
 
-Probability distributions are the vocabulary of Bayesian inference. Every variable in an `RxInfer` model — observations, latent states, parameters, priors — is described by a distribution, and the job of [Bayesian inference](@ref concepts-bayesian-inference) is to reshape these distributions in light of data.
+A distribution describes what is known about each variable in an `RxInfer` model. [Bayesian inference](@ref concepts-bayesian-inference) updates these distributions with data.
 
 This page is a short refresher. If you have already worked with probabilistic programming, feel free to skim it and move on to [Bayesian Inference](@ref concepts-bayesian-inference) and [Factor Graphs](@ref concepts-factor-graphs).
 
@@ -22,15 +22,15 @@ That simple identity is the seed of [Bayes' rule](@ref concepts-bayesian-inferen
 
 ## [Families you will see most often](@id concepts-probability-distributions-families)
 
-In practice you will keep running into a handful of distributions. RxInfer supports many distributions from [`Distributions.jl`](https://juliastats.org/Distributions.jl/stable/), but not all: a distribution needs message passing rules to be part of a model. The most common ones are:
+RxInfer supports many distributions from [`Distributions.jl`](https://juliastats.org/Distributions.jl/stable/), but not all: a distribution needs message passing rules to be part of a model. The most common ones are:
 
-- **Gaussian / Normal** ``\mathcal{N}(\mu, \sigma^2)`` — the default for continuous real-valued variables; closed under linear operations, which is why it dominates state-space models and signal processing.
-- **Gamma / Inverse-Gamma** — priors on positive quantities: Gamma for precisions, Inverse-Gamma for variances.
-- **Beta** — priors on probabilities and rates, bounded on ``[0, 1]``.
-- **Bernoulli / Categorical** — single binary or discrete outcomes.
-- **Dirichlet** — priors on categorical probability vectors.
-- **Wishart / Inverse-Wishart** — priors on matrices: Wishart for precision matrices, Inverse-Wishart for covariance matrices.
-- **Poisson** — counts of events per unit time.
+- **Gaussian / Normal** ``\mathcal{N}(\mu, \sigma^2)``: the default for continuous real-valued variables; closed under linear operations, and therefore common in state-space models and signal processing.
+- **Gamma / Inverse-Gamma**: priors on positive quantities: Gamma for precisions, Inverse-Gamma for variances.
+- **Beta**: priors on probabilities and rates, bounded on ``[0, 1]``.
+- **Bernoulli / Categorical**: single binary or discrete outcomes.
+- **Dirichlet**: priors on categorical probability vectors.
+- **Wishart / Inverse-Wishart**: priors on matrices: Wishart for precision matrices, Inverse-Wishart for covariance matrices.
+- **Poisson**: counts of events per unit time.
 
 The family says which values are possible, and the parameters say which of them are plausible:
 
@@ -47,7 +47,7 @@ Each family comes with its own parameters (mean, variance, shape, rate, ...), an
 
 ## [Conjugate pairs](@id concepts-probability-distributions-conjugate)
 
-Two distributions form a **conjugate pair** when a likelihood from one family, multiplied by a prior from a matching family, yields a posterior in the *same* family as the prior. In that case the posterior update has a closed-form analytical expression — no numerical integration, no sampling, no gradient descent.
+Two distributions form a **conjugate pair** when a likelihood from one family, multiplied by a prior from a matching family, yields a posterior in the *same* family as the prior. In that case the posterior update has a closed-form expression, so no numerical integration or sampling is necessary.
 
 Classic examples:
 
@@ -60,7 +60,7 @@ Classic examples:
 | Gaussian (known mean, unknown variance) | Inverse-Gamma | Inverse-Gamma |
 | Poisson     | Gamma                | Gamma                |
 
-Conjugacy turns inference into arithmetic with parameters. The product of two `Beta` densities is a `Beta` density again (up to a constant), with parameters that you can add up by hand:
+With a conjugate prior, inference only computes new parameters. The product of two `Beta` densities is a `Beta` density again (up to a constant), with parameters that you can add up by hand:
 
 ```@example concepts-probability-distributions
 prod(GenericProd(), Beta(2.0, 2.0), Beta(3.0, 1.0)) # (2 + 3 - 1, 2 + 1 - 1)
@@ -99,7 +99,7 @@ end
 visualize_model(measurement() | (y = 3.0,))
 ```
 
-Each `~` statement introduces a factor node in the underlying [factor graph](@ref concepts-factor-graphs). During inference, messages flowing over the edges of that graph *are themselves distributions* from these same families — Gaussians, Gammas, Betas, and so on. The result of inference is a distribution too:
+Each `~` statement introduces a factor node in the underlying [factor graph](@ref concepts-factor-graphs). During inference, the messages on the edges of that graph are distributions from the same families, for example a `Normal`, a `Gamma`, or a `Beta`. The result of inference is a distribution too:
 
 ```@example concepts-probability-distributions
 result = infer(model = measurement(), data = (y = 3.0,))
@@ -110,7 +110,7 @@ mean_var(result.posteriors[:μ])
 
 ## [For deeper understanding](@id concepts-probability-distributions-deeper)
 
-- **[Distributions.jl](https://juliastats.org/Distributions.jl/stable/)** — the Julia ecosystem's reference catalogue of probability distributions.
-- **[ExponentialFamily.jl](https://github.com/ReactiveBayes/ExponentialFamily.jl)** — the exponential-family backbone used by RxInfer for efficient message representations.
-- **[Conjugate prior (Wikipedia)](https://en.wikipedia.org/wiki/Conjugate_prior)** — table of conjugate likelihood/prior pairs.
-- **Pattern Recognition and Machine Learning** by Christopher Bishop — classic textbook treatment of distributions, exponential families and conjugacy.
+- **[Distributions.jl](https://juliastats.org/Distributions.jl/stable/)** : probability distributions in Julia.
+- **[ExponentialFamily.jl](https://github.com/ReactiveBayes/ExponentialFamily.jl)** : the exponential family distributions that RxInfer uses for messages.
+- **[Conjugate prior (Wikipedia)](https://en.wikipedia.org/wiki/Conjugate_prior)**: table of conjugate likelihood/prior pairs.
+- **Pattern Recognition and Machine Learning** by Christopher Bishop: a textbook on distributions, exponential families, and conjugacy.

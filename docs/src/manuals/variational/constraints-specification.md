@@ -11,7 +11,7 @@ Here we briefly cover the mathematical aspects of constraints specification. For
 
 $$q^* = \arg\min_{q(s) \in \mathcal{Q}}F[q](\hat{y}) = \mathbb{E}_{q(s)}\left[\log \frac{q(s)}{p(s, y=\hat{y})} \right]\,.$$
 
-The [`@model`](@ref) macro specifies generative model `p(s, y)` where `s` is a set of random variables and `y` is a set of observations. In a nutshell the goal of probabilistic programming is to find `p(s|y)`. `RxInfer` approximates `p(s|y)` with a proxy distribution `q(s)` using the KL divergence and the Bethe Free Energy optimisation procedure. By default there are no extra factorization constraints on `q(s)`, and if the factor graph is a tree, the optimal solution is `q(s) = p(s|y)`.
+The [`@model`](@ref) macro specifies generative model `p(s, y)` where `s` is a set of random variables and `y` is a set of observations. The goal of inference is to find `p(s|y)`. `RxInfer` approximates `p(s|y)` with a proxy distribution `q(s)` using the KL divergence and the Bethe Free Energy optimisation procedure. By default there are no extra factorization constraints on `q(s)`, and if the factor graph is a tree, the optimal solution is `q(s) = p(s|y)`.
 
 For certain problems, it may be necessary to adjust the set of constraints $\mathcal{Q}$ (also known as the variational family of distributions) to either improve accuracy at the expense of computational resources or reduce accuracy to conserve computational resources. Sometimes, we are compelled to impose certain constraints because otherwise, the problem becomes too challenging to solve within a reasonable timeframe.
 
