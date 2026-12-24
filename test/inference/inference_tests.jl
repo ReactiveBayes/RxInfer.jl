@@ -2534,7 +2534,10 @@ end
         )
         next!(datastream, (y = 1.0,))
         # Rocket sends this error outside of any `catch`
-        @test_throws ErrorException("the sensor is not connected") error!(datastream, ErrorException("the sensor is not connected"))
+        # The hint stays on, so the CI setting that makes an error of each hint is off here
+        withenv("THROW_ON_INFERENCE_ERROR_HINT" => nothing) do
+            @test_throws ErrorException("the sensor is not connected") error!(datastream, ErrorException("the sensor is not connected"))
+        end
         @test engine.is_errored
         @test engine.error == ErrorException("the sensor is not connected")
     end

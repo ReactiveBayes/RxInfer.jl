@@ -2,11 +2,14 @@
     import RxInfer: NonConjugatePriorError
 
     struct StopFromCallback <: Exception end
-    failure(; kwargs...) = try
-        infer(; kwargs...)
-        nothing
-    catch error
-        error
+    # The hints stay on, so the CI setting that makes an error of each hint is off here
+    failure(; kwargs...) = withenv("THROW_ON_INFERENCE_ERROR_HINT" => nothing) do
+        try
+            infer(; kwargs...)
+            nothing
+        catch error
+            error
+        end
     end
     stop = (before_iteration = event -> throw(StopFromCallback()),)
 

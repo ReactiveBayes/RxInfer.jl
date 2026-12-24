@@ -294,18 +294,18 @@ end
 
     model = getmodel(RxInfer.create_model(deltas() | (y = 1.0,)))
     context = get_context(model)
-    keys = Dict()
+    interface_keys = Dict()
     for label in get_factors(model)
         fform = get_functional_form(get_factor_data(model, label))
         fform === f &&
-            (keys[f] = (node_interface_key(model, label, get_variable(context, :a)),))
+            (interface_keys[f] = (node_interface_key(model, label, get_variable(context, :a)),))
         fform === g && (
-            keys[g] = (
+            interface_keys[g] = (
                 node_interface_key(model, label, get_variable(context, :a)),
                 node_interface_key(model, label, get_variable(context, :b)),
             )
         )
     end
-    @test keys[f] == ((:in, 1),)
-    @test keys[g] == ((:in, 1), (:in, 2))
+    @test interface_keys[f] == ((:in, 1),)
+    @test interface_keys[g] == ((:in, 1), (:in, 2))
 end
