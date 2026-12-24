@@ -1,38 +1,40 @@
 # The picture of a model with its automatic updates. GraphPPL draws the model, and this file adds an arrow for each update.
 
-import GraphPPL: visualize, view_node, add_link!, add_mark!
+import GraphPPL: view_node, add_link!, add_mark!
 
 """
-    visualize(generator | data)
-    visualize(generator | data, autoupdates)
-    visualize(model::ProbabilisticModel)
-    visualize(model::ProbabilisticModel, autoupdates)
-    visualize(engine::RxInferenceEngine)
+    visualize_model(generator | data)
+    visualize_model(generator | data, autoupdates)
+    visualize_model(model::ProbabilisticModel)
+    visualize_model(model::ProbabilisticModel, autoupdates)
+    visualize_model(engine::RxInferenceEngine)
 
 The picture of the structure of a model. It takes the model and the data in the same form as [`infer`](@ref), and it does not run inference:
 
 ```julia
-visualize(coin() | (y = [1.0, 0.0],))
+visualize_model(coin() | (y = [1.0, 0.0],))
 ```
 
 After inference, `result.model.structure` is the same picture. Pluto, Jupyter, and Documenter show it as an interactive picture, and the terminal shows a text.
 
 With `autoupdates` as the second argument, a green arrow goes from each variable whose posterior or message is read to the argument that it updates, with the expression of the update.
 
-The arguments that `autoupdates` updates need no value: `visualize(coin() | (y = 1.0,), autoupdates)`.
+The arguments that `autoupdates` updates need no value: `visualize_model(coin() | (y = 1.0,), autoupdates)`.
 
-Inference with `autoupdates` gives an engine that knows its automatic updates, so `visualize(engine)` draws the arrows too. `engine.model.structure` shows only the model.
+Inference with `autoupdates` gives an engine that knows its automatic updates, so `visualize_model(engine)` draws the arrows too. `engine.model.structure` shows only the model.
 """
-visualize(model::ProbabilisticModel) = visualize(getmodel(model))
-visualize(generator::ConditionedModelGenerator) = visualize(create_model(generator))
+visualize_model(model::ProbabilisticModel) = visualize_model(getmodel(model))
+visualize_model(model::Model) = GraphPPL.visualize(model)
+visualize_model(generator::ModelGenerator; data...) = GraphPPL.visualize(generator; data...)
+visualize_model(generator::ConditionedModelGenerator) = visualize_model(create_model(generator))
 
 # `result.model.structure`
-Base.getproperty(model::ProbabilisticModel, name::Symbol) = name === :structure ? visualize(model) : getfield(model, name)
+Base.getproperty(model::ProbabilisticModel, name::Symbol) = name === :structure ? visualize_model(model) : getfield(model, name)
 Base.propertynames(::ProbabilisticModel) = (:model, :metadata, :structure)
 
-function visualize(model::ProbabilisticModel, autoupdates::AutoUpdateSpecification)
+function visualize_model(model::ProbabilisticModel, autoupdates::AutoUpdateSpecification)
     graph = getmodel(model)
-    view = visualize(graph)
+    view = visualize_model(graph)
     for update in getspecifications(autoupdates)
         text = update_text(getmapping(update))
         for from in update_sources(getmapping(update)), to in update_targets(getvarlabels(update))
@@ -44,15 +46,15 @@ function visualize(model::ProbabilisticModel, autoupdates::AutoUpdateSpecificati
     return view
 end
 
-function visualize(generator::ModelGenerator, autoupdates::AutoUpdateSpecification; data...)
-    return visualize(create_model(generator | (; data..., autoupdates_data_handlers(autoupdates)...)), autoupdates)
+function visualize_model(generator::ModelGenerator, autoupdates::AutoUpdateSpecification; data...)
+    return visualize_model(create_model(generator | (; data..., autoupdates_data_handlers(autoupdates)...)), autoupdates)
 end
 
-visualize(generator::ConditionedModelGenerator, autoupdates::AutoUpdateSpecification) =
-    visualize(getgenerator(generator), autoupdates; getconditioned_on(generator)...)
+visualize_model(generator::ConditionedModelGenerator, autoupdates::AutoUpdateSpecification) =
+    visualize_model(getgenerator(generator), autoupdates; getconditioned_on(generator)...)
 
-visualize(engine::RxInferenceEngine) =
-    isnothing(engine.autoupdates) ? visualize(engine.model) : visualize(engine.model, engine.autoupdates)
+visualize_model(engine::RxInferenceEngine) =
+    isnothing(engine.autoupdates) ? visualize_model(engine.model) : visualize_model(engine.model, engine.autoupdates)
 
 # The names (and the indices) of the arguments that an update sets
 update_targets(targets::Tuple) = collect(Iterators.flatten(map(update_targets, targets)))

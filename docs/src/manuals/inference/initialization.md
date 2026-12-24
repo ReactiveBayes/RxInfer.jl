@@ -73,7 +73,7 @@ check_loops(
 )
 ```
 
-[`check`](@ref) also reports a missing initialization, together with other problems, such as a prior that is not conjugate. See [Check a model before inference](@ref check).
+[`check_model`](@ref) also reports a missing initialization, together with other problems, such as a prior that is not conjugate. See [Check a model before inference](@ref check).
 
 The picture of the model alone does not show each loop. What a message waits for depends on the model, on the constraints, and on the rules of the nodes. [Where loops come from](@ref check-loops) has an example of each.
 
@@ -182,7 +182,7 @@ end
 The structure of this model:
 
 ```@example init-example
-visualize(mymodel() | (y = 1.0,))
+visualize_model(mymodel() | (y = 1.0,))
 ```
 
 Similar to the `@constraints` macro, the `@initialization` macro also supports function definitions:

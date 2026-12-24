@@ -370,7 +370,7 @@ println("Success rate: $(round(stats.success_rate * 100, digits=1))%")
 The structure of this model:
 
 ```@example performance
-visualize(simple_model() | (y = 1.0,))
+visualize_model(simple_model() | (y = 1.0,))
 ```
 
 !!! note

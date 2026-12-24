@@ -208,7 +208,7 @@ end
 The structure of this model:
 
 ```@example manual_constraints
-visualize(outer() | (;))
+visualize_model(outer() | (;))
 ```
 
 To access the variables in the submodels, we use the `for q in __submodel__` syntax, which will allow us to specify constraints over variables in the context of an inner submodel:

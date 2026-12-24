@@ -30,7 +30,7 @@ end
 The structure of this model:
 
 ```@example model-specification-model-macro
-visualize(my_model(hyperparameter = 3) | (observation = 1.0,))
+visualize_model(my_model(hyperparameter = 3) | (observation = 1.0,))
 ```
 
 ```@example model-specification-model-macro
@@ -66,7 +66,7 @@ end
 The picture shows one step of the loop. The dashed arrows show that `x[i - 1]` is the state of the step before:
 
 ```@example model-specification-ssm
-visualize(state_space_model(trend = 3.0, variance = 1.0) | (y = rand(100),))
+visualize_model(state_space_model(trend = 3.0, variance = 1.0) | (y = rand(100),))
 ```
 
 In this model we assign a prior distribution over latent state `x[1]`. All subsequent states `x[i]` depend on `x[i - 1]` and `trend` and are modelled 
@@ -308,7 +308,7 @@ Specifically for the Gaussian/Normal case we have custom implementations that yi
 
 ## [Model structure visualization](@id user-guide-model-specification-visualization)
 
-The function [`visualize`](@ref) shows the structure of a model. It takes the model and the data as [`infer`](@ref) does, but it does not run inference. The result is an interactive picture in Pluto, in Jupyter, and on the pages of this documentation, and text in the terminal. No extra package is necessary:
+The function [`visualize_model`](@ref) shows the structure of a model. It takes the model and the data as [`infer`](@ref) does, but it does not run inference. The result is an interactive picture in Pluto, in Jupyter, and on the pages of this documentation, and text in the terminal. No extra package is necessary:
 
 ```@example model-specification-visualization
 using RxInfer
@@ -320,7 +320,7 @@ using RxInfer
     end
 end
 
-visualize(coin_toss() | (y = [ true, false, true ], ))
+visualize_model(coin_toss() | (y = [ true, false, true ], ))
 ```
 
 - A blue box is a factor node, with its constants. A large array shows only its size, for example `1000×1000 matrix`. A white node is a random variable, and a gray node is data.
@@ -350,15 +350,15 @@ A time series goes from the left to the right. A dashed node is a variable of an
     end
 end
 
-visualize(random_walk() | (y = rand(100),))
+visualize_model(random_walk() | (y = rand(100),))
 ```
 
-For streaming inference, `visualize(model | data, autoupdates)` also draws the automatic updates, see [Autoupdates](@ref autoupdates-visualization). [`check`](@ref) marks problems in the same picture, see [Check a model before inference](@ref check).
+For streaming inference, `visualize_model(model | data, autoupdates)` also draws the automatic updates, see [Autoupdates](@ref autoupdates-visualization). [`check_model`](@ref) marks problems in the same picture, see [Check a model before inference](@ref check).
 
 To save a picture from code:
 
 ```julia
-view = visualize(coin_toss() | (y = [ true, false, true ], ))
+view = visualize_model(coin_toss() | (y = [ true, false, true ], ))
 write("model.svg", repr(MIME"image/svg+xml"(), view))
 write("model.html", repr(MIME"text/html"(), view))
 write("model.mmd", RxInfer.GraphPPL.mermaid(view)) # a Mermaid flowchart

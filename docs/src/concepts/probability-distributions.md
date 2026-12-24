@@ -96,7 +96,7 @@ Inside a model specification, distributions appear on the right-hand side of the
     y ~ Normal(mean = μ, variance = 1.0)
 end
 
-visualize(measurement() | (y = 3.0,))
+visualize_model(measurement() | (y = 3.0,))
 ```
 
 Each `~` statement introduces a factor node in the underlying [factor graph](@ref concepts-factor-graphs). During inference, messages flowing over the edges of that graph *are themselves distributions* from these same families — Gaussians, Gammas, Betas, and so on. The result of inference is a distribution too:

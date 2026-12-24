@@ -18,7 +18,7 @@ This page serves as a collection of sharp bits - potential pitfalls and common i
 - [Unknown variables that need a factorization](@ref missing-factorization)
     - Why conjugate priors are not always sufficient
     - `MeanField()`, a smaller constraint, and `FromPriors()`
-    - A checklist for a model that does not run, and [`check`](@ref), which does it for you
+    - A checklist for a model that does not run, and [`check_model`](@ref), which does it for you
 
 - [Stack Overflow during inference](@ref stack-overflow-inference)
     - Understanding the potential cause

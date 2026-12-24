@@ -2514,5 +2514,5 @@ end
     y = [1.0, 2.0]
     @test run(Dict(:y => y)) == run((y = y,))
     @test length(run(Dict(:y => y))) == 2
-    @test isempty(check(; arguments(Dict(:y => y))...))
+    @test isempty(check_model(; arguments(Dict(:y => y))...))
 end

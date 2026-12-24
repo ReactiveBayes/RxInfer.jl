@@ -179,7 +179,7 @@ catch err
 end
 ```
 
-The error names the statement that causes the problem: `μ` and `τ` are unknown together, and their joint posterior has no closed form. The error also shows the arguments to add to `infer`. See [Unknown variables that need a factorization](@ref missing-factorization). The function [`check`](@ref) finds the same problem without inference.
+The error names the statement that causes the problem: `μ` and `τ` are unknown together, and their joint posterior has no closed form. The error also shows the arguments to add to `infer`. See [Unknown variables that need a factorization](@ref missing-factorization). The function [`check_model`](@ref) finds the same problem without inference.
 
 We assume that `μ` and `τ` are independent in the posterior and perform variational inference. The updates of `μ` and `τ` then depend on each other, so they also need [initial values](@ref initialization). We specify the factorization constraints with the `@constraints` macro.
 

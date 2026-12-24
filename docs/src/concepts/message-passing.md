@@ -90,7 +90,7 @@ infer(model = coin(), data = (y = [1.0, 0.0, 1.0, 1.0],)).posteriors[:θ]
 The structure of this model:
 
 ```@example concepts-message-passing
-visualize(coin() | (y = [1.0, 0.0, 1.0, 1.0],))
+visualize_model(coin() | (y = [1.0, 0.0, 1.0, 1.0],))
 ```
 
 A nonlinear function of a variable, such as `sin(x)` below, has no closed-form rule. `RxInfer` represents it with a [Delta node](@ref delta-node-manual), and you choose its approximation with `@algorithm`:

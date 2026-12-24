@@ -3,8 +3,8 @@
 Debugging inference in `RxInfer` can be challenging due to the reactive nature of the inference, undefined order of computations, the use of observables, and generally hard-to-read stack traces in Julia. This page covers several techniques to help you find and fix problems in your model.
 
 !!! tip "Quick reference"
-    - **Find known problems first** — replace `infer` with [`check`](@ref) to find priors, constraints, and initial values that stop inference. See [Check a model before inference](@ref check).
-    - **Look at the model** — [`visualize`](@ref) draws its structure. See [Model structure visualization](@ref user-guide-model-specification-visualization).
+    - **Find known problems first** — replace `infer` with [`check_model`](@ref) to find priors, constraints, and initial values that stop inference. See [Check a model before inference](@ref check).
+    - **Look at the model** — [`visualize_model`](@ref) draws its structure. See [Model structure visualization](@ref user-guide-model-specification-visualization).
     - **Trace inference events** — use [`RxInferTraceCallbacks`](@ref) or `trace = true` to record every callback event. See [Trace callbacks](@ref manual-inference-trace-callbacks).
     - **Trace the free energy** — with `free_energy = true`, the trace holds every node's and every variable's term of it, to find the node that makes it wrong. See [Tracing the free energy](@ref trace-callbacks-free-energy).
     - **Benchmark performance** — use [`RxInferBenchmarkCallbacks`](@ref) or `benchmark = true` to collect timing statistics. See [Benchmark callbacks](@ref manual-inference-benchmark-callbacks).
@@ -207,7 +207,7 @@ end
 The structure of this model:
 
 ```@example debugging-with-callbacks
-visualize(iid_normal() | (y = dataset,))
+visualize_model(iid_normal() | (y = dataset,))
 ```
 
 To nicely display the statistics, install the `PrettyTables.jl` package.

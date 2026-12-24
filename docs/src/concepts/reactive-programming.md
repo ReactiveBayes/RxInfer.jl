@@ -74,7 +74,7 @@ engine = infer(
     initialization = @initialization(q(θ) = Beta(1.0, 1.0)),
 )
 
-visualize(engine)
+visualize_model(engine)
 ```
 
 The green arrows are the updates of the prior. Nothing is computed yet, because no data has arrived. Each flip that we push gives a new posterior:

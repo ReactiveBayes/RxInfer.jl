@@ -93,7 +93,7 @@ rng = StableRNG(1)
 states = cumsum(0.3 .* randn(rng, 100))
 observations = states .+ randn(rng, 100)
 
-visualize(random_walk() | (y = observations,))
+visualize_model(random_walk() | (y = observations,))
 ```
 
 The joint posterior of `x` and `τ` has no closed form, so inference without constraints is not possible: [`infer`](@ref) throws an error that says so. There are two natural families:
@@ -141,7 +141,7 @@ A few rules of thumb when deciding how aggressively to factorise:
 - **Start lenient, tighten as needed.** No factorisation on trees; minimal mean-field assumptions on loopy or non-conjugate portions only.
 - **Factorise across variable *groups*, not within them.** If two variables are naturally coupled (location–location, scale–scale in the same layer) keep them together.
 - **Watch the Bethe Free Energy.** It is your convergence and sanity diagnostic — a BFE that fails to decrease, or that oscillates, often signals over- or under-constrained ``\mathcal{Q}``.
-- **Constraints imply initialization.** A factorised `q` makes inference *iterative*, so it needs a first guess, for example `initialization = FromPriors()`. [`check`](@ref) tells if one is missing. See [Initialization](@ref initialization) and the examples in the [manual](@ref user-guide-constraints-specification).
+- **Constraints imply initialization.** A factorised `q` makes inference *iterative*, so it needs a first guess, for example `initialization = FromPriors()`. [`check_model`](@ref) tells if one is missing. See [Initialization](@ref initialization) and the examples in the [manual](@ref user-guide-constraints-specification).
 
 ## [For deeper understanding](@id concepts-constraints-specification-deeper)
 

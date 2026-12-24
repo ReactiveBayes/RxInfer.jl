@@ -100,7 +100,7 @@
     @test occursin("x[t] ~ Normal(mean = x[t - 1], precision = τ)", text)
     @test occursin("initialization = FromPriors()", text)
     @test occursin("gppl-view", repr(MIME"text/html"(), result))
-    @test occursin("needs an initialization", repr(MIME"image/svg+xml"(), visualize(result)))
+    @test occursin("needs an initialization", repr(MIME"image/svg+xml"(), visualize_model(result)))
 end
 
 @testitem "check: the problems in the order in which they stop inference" begin
@@ -122,20 +122,20 @@ end
     data = (y = [1.0, 2.0, 0.5],)
     kinds(result) = [issue.kind for issue in result]
 
-    @test kinds(check(model = wrong_prior(), data = data)) == [:conjugacy]
-    @test kinds(check(model = measurements(), data = data)) == [:factorization]
-    @test kinds(check(model = measurements(), data = data, constraints = MeanField())) == [:initialization]
-    result = check(model = measurements(), data = data, constraints = MeanField(), initialization = FromPriors(), iterations = 10)
+    @test kinds(check_model(model = wrong_prior(), data = data)) == [:conjugacy]
+    @test kinds(check_model(model = measurements(), data = data)) == [:factorization]
+    @test kinds(check_model(model = measurements(), data = data, constraints = MeanField())) == [:initialization]
+    result = check_model(model = measurements(), data = data, constraints = MeanField(), initialization = FromPriors(), iterations = 10)
     @test result isa ModelCheck && isempty(result) && length(result) == 0
     @test repr(MIME"text/plain"(), result) == "No known problems."
 
-    result = check(model = measurements(), data = data)
+    result = check_model(model = measurements(), data = data)
     text = repr(MIME"text/plain"(), result)
     @test occursin("`μ` and `τ` are unknown together", text) && occursin("MeanField()", text)
     @test occursin("are unknown together", repr(MIME"text/html"(), result))
 
     # The arguments of `infer` are correct, other arguments are not
-    @test_throws "do not know the argument `constraint`" check(model = measurements(), data = data, constraint = MeanField())
+    @test_throws "do not know the argument `constraint`" check_model(model = measurements(), data = data, constraint = MeanField())
 
     # `infer` gives the same information
     error = try
@@ -147,7 +147,7 @@ end
     @test occursin("FromPriors()", sprint(showerror, error)) && occursin("have not been updated", sprint(showerror, error))
 end
 
-@testitem "visualize: a model with its automatic updates" begin
+@testitem "visualize_model: a model with its automatic updates" begin
     @model function coin(a, b, y)
         θ ~ Beta(a, b)
         y ~ Bernoulli(θ)
@@ -163,24 +163,24 @@ end
         a, b = params(q(θ))
     end
     expected = Set([("θ", "a", "params(q(θ))"), ("θ", "b", "params(q(θ))")])
-    @test links(visualize(coin(), updates; y = 1.0)) == expected
+    @test links(visualize_model(coin(), updates; y = 1.0)) == expected
     engine = infer(model = coin(), autoupdates = updates, data = (y = [1.0, 0.0],), initialization = @initialization(q(θ) = Beta(1, 1)))
-    @test links(visualize(engine)) == expected
-    @test isempty(links(visualize(engine.model)))
+    @test links(visualize_model(engine)) == expected
+    @test isempty(links(visualize_model(engine.model)))
 
     updates = @autoupdates begin
         m = mean(q(x))
         v = var(q(x)) + 1.0
     end
-    @test links(visualize(filter_step(), updates; y = 1.0)) == Set([("x", "m", "mean(q(x))"), ("x", "v", "+(var(q(x)), 1.0)")])
+    @test links(visualize_model(filter_step(), updates; y = 1.0)) == Set([("x", "m", "mean(q(x))"), ("x", "v", "+(var(q(x)), 1.0)")])
 
     wrong = @autoupdates begin
         a, b = params(q(w))
     end
-    @test_throws "no variable named `w`" visualize(coin(), wrong; y = 1.0)
+    @test_throws "no variable named `w`" visualize_model(coin(), wrong; y = 1.0)
 end
 
-@testitem "visualize: from a model with data, and from the result of inference" begin
+@testitem "visualize_model: from a model with data, and from the result of inference" begin
     import RxInfer: GraphPPL
 
     @model function coin(y)
@@ -190,7 +190,7 @@ end
         end
     end
     data = (y = [1.0, 0.0, 1.0],)
-    before = visualize(coin() | data)
+    before = visualize_model(coin() | data)
     result = infer(model = coin(), data = data)
     after = result.model.structure
     @test before isa GraphPPL.ModelView && after isa GraphPPL.ModelView
@@ -208,7 +208,7 @@ end
     autoupdates = @autoupdates begin
         a, b = params(q(θ))
     end
-    @test occursin("params(q(θ))", repr(MIME"image/svg+xml"(), visualize(online() | (y = 1.0,), autoupdates)))
+    @test occursin("params(q(θ))", repr(MIME"image/svg+xml"(), visualize_model(online() | (y = 1.0,), autoupdates)))
 end
 
 @testitem "check_loops: variables that need a factorization get no initial value as advice" begin
@@ -279,7 +279,7 @@ end
     catch
         false
     end
-    kinds(; kwargs...) = [issue.kind for issue in check(; kwargs...)]
+    kinds(; kwargs...) = [issue.kind for issue in check_model(; kwargs...)]
 
     numbers, states = [1.0, 0.0], [[1.0, 0.0], [0.0, 1.0]]
     separate = @constraints begin
@@ -305,7 +305,7 @@ end
 
     # The advice for the sum of two variables: the priors and one message. The advice works.
     arguments = (model = sum_of_means(), data = (y = numbers,), constraints = MeanField())
-    @test any(advice -> occursin("FromPriors(@initialization(μ(a) = ", advice), only(check(; arguments...)).advice)
+    @test any(advice -> occursin("FromPriors(@initialization(μ(a) = ", advice), only(check_model(; arguments...)).advice)
     @test works(; arguments..., initialization = FromPriors(@initialization(μ(a) = NormalMeanVariance(0.0, 1.0))), iterations = 5)
     # A result of an expression has no name for `@constraints`
     text = try
@@ -325,11 +325,11 @@ end
         a, b = params(q(p))
     end
     initialization = @initialization(q(p) = Beta(1.0, 1.0))
-    @test isempty(check(model = coin(), data = (y = [1.0, 0.0],), autoupdates = autoupdates, initialization = initialization, session = nothing, trace = true, benchmark = true))
-    @test isempty(check(model = coin(), datastream = from([(y = 1.0,)]), autoupdates = autoupdates, initialization = initialization))
-    @test isempty(check(model = coin(a = 1.0, b = 1.0), predictvars = (y = KeepLast(),)))
-    @test_throws "Use the arguments of `infer`" check(RxInfer.create_model(coin(a = 1.0, b = 1.0) | (y = 1.0,)))
-    @test_throws "do not know the argument `dta`" check(model = coin(), dta = 1)
+    @test isempty(check_model(model = coin(), data = (y = [1.0, 0.0],), autoupdates = autoupdates, initialization = initialization, session = nothing, trace = true, benchmark = true))
+    @test isempty(check_model(model = coin(), datastream = from([(y = 1.0,)]), autoupdates = autoupdates, initialization = initialization))
+    @test isempty(check_model(model = coin(a = 1.0, b = 1.0), predictvars = (y = KeepLast(),)))
+    @test_throws "Use the arguments of `infer`" check_model(RxInfer.create_model(coin(a = 1.0, b = 1.0) | (y = 1.0,)))
+    @test_throws "do not know the argument `dta`" check_model(model = coin(), dta = 1)
 
     @model function unknown_both(y)
         μ ~ Normal(mean = 0.0, variance = 100.0)
@@ -337,5 +337,5 @@ end
         y ~ Normal(mean = μ, precision = τ)
     end
     model = RxInfer.model_to_check(model = unknown_both(), data = (y = 1.0,), constraints = MeanField())
-    @test length(check(model)) == 1 && length(check(model)) == 1
+    @test length(check_model(model)) == 1 && length(check_model(model)) == 1
 end

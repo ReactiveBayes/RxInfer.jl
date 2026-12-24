@@ -1,6 +1,6 @@
 # [Check a model before inference](@id check)
 
-[`check`](@ref) looks for known problems of a model, and [`check_loops`](@ref) shows which variables wait for each other. Both take the arguments of [`infer`](@ref), and do not run inference.
+[`check_model`](@ref) looks for known problems of a model, and [`check_loops`](@ref) shows which variables wait for each other. Both take the arguments of [`infer`](@ref), and do not run inference.
 
 ## An example
 
@@ -19,7 +19,7 @@ end
 
 data = (y = [1.0, 2.0, 0.5, 0.7],)
 
-check(model = measurements(), data = data)
+check_model(model = measurements(), data = data)
 ```
 
 The picture marks the statement with the problem. Point at the badge `!` to read it. In the terminal, only the text is shown.
@@ -27,13 +27,13 @@ The picture marks the statement with the problem. Point at the badge `!` to read
 With the factorization from the advice, the next problem shows:
 
 ```@example check
-check(model = measurements(), data = data, constraints = MeanField())
+check_model(model = measurements(), data = data, constraints = MeanField())
 ```
 
 With an initialization, no problem is left, and inference works:
 
 ```@example check
-check(model = measurements(), data = data, constraints = MeanField(), initialization = FromPriors())
+check_model(model = measurements(), data = data, constraints = MeanField(), initialization = FromPriors())
 ```
 
 ```@example check
@@ -47,7 +47,7 @@ result = infer(
 result.posteriors[:μ][end]
 ```
 
-`check` finds three problems, in the order in which they stop inference:
+`check_model` finds three problems, in the order in which they stop inference:
 
 | Problem | `kind` | Read more |
 |:--------|:-------|:----------|
@@ -55,14 +55,14 @@ result.posteriors[:μ][end]
 | Unknown variables of a statement stay joint | `:factorization` | [Unknown variables that need a factorization](@ref missing-factorization) |
 | Variables wait for each other | `:initialization` | [Loops](@ref check-loops) |
 
-An empty result does not guarantee that inference works: `check` does not test that a rule exists for each message.
+An empty result does not guarantee that inference works: `check_model` does not test that a rule exists for each message.
 
-`check` uses the arguments that change the model or the rules, such as `constraints`, `initialization`, `fallback`, `options` and `autoupdates`. For example, with `fallback = NaturalGradientPropagation()` a prior that is not conjugate is not a problem, except for a `Gamma` or `Wishart` prior on a variance or covariance.
+`check_model` uses the arguments that change the model or the rules, such as `constraints`, `initialization`, `fallback`, `options` and `autoupdates`. For example, with `fallback = NaturalGradientPropagation()` a prior that is not conjugate is not a problem, except for a `Gamma` or `Wishart` prior on a variance or covariance.
 
 The result is also data, for example for an automatic test of an exercise:
 
 ```@example check
-result = check(model = measurements(), data = data)
+result = check_model(model = measurements(), data = data)
 isempty(result), [issue.kind for issue in result]
 ```
 
@@ -147,13 +147,13 @@ The functions also take a model, for example from a result with `infer(...; catc
 
 ```@example check
 result = infer(model = random_walk(), data = data, constraints = separate, catch_exception = true, disable_inference_error_hint = true)
-check(result.model)
+check_model(result.model)
 ```
 
 ## Reference
 
 ```@docs
-check
+check_model
 check_loops
 RxInfer.ModelCheck
 RxInfer.ModelIssue

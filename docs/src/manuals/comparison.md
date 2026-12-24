@@ -70,7 +70,7 @@ end
 This model only shows the syntax. Inference in it needs an approximation, because `β` is the shape of a `Gamma` and can be negative under its prior. The structure of this model:
 
 ```@example comparison-hierarchical-models
-visualize(outer() | (;))
+visualize_model(outer() | (;))
 ```
 
 - **Expressiveness**: `RxInfer.jl` empowers users to elegantly and concisely craft models, closely mirroring probabilistic notation, thanks to Julia's macro capabilities.
@@ -100,12 +100,12 @@ end
 The structure of this model:
 
 ```@example comparison-expresiveness
-visualize(example_model() | (;))
+visualize_model(example_model() | (;))
 ```
 
 - **Debugging & Visualization**: `RxInfer.jl` draws the structure of each model as an interactive picture in Pluto, in Jupyter, and in documentation, as on this page. No extra package is necessary. The tools for a model that does not work yet are:
-  - [`visualize`](@ref) shows the structure of a model, also with its [automatic updates](@ref autoupdates-visualization) for streaming data, see [Model structure visualization](@ref user-guide-model-specification-visualization).
-  - [`check`](@ref) finds known problems before inference and marks them in the picture, and [`check_loops`](@ref) shows which variables need an initial value, see [Check a model before inference](@ref check).
+  - [`visualize_model`](@ref) shows the structure of a model, also with its [automatic updates](@ref autoupdates-visualization) for streaming data, see [Model structure visualization](@ref user-guide-model-specification-visualization).
+  - [`check_model`](@ref) finds known problems before inference and marks them in the picture, and [`check_loops`](@ref) shows which variables need an initial value, see [Check a model before inference](@ref check).
   - The errors of [`infer`](@ref) name the statement and suggest a solution, for example for [a prior that does not fit its likelihood](@ref non-conjugate-prior).
   - Callbacks, traces, and benchmarks show what happens during inference, see [Debugging](@ref user-guide-debugging).
 
@@ -120,5 +120,5 @@ using RxInfer #hide
     y .~ Normal(mean = μ, precision = τ)
 end
 
-check(model = measurements(), data = (y = [1.0, 2.0, 0.5],))
+check_model(model = measurements(), data = (y = [1.0, 2.0, 0.5],))
 ```

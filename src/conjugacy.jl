@@ -298,7 +298,7 @@ function Base.showerror(io::IO, error::MissingFactorizationError)
         end
         println(io, "    end")
     end
-    println(io, "\n  If inference then stops with another error, use `check` with the new arguments.")
+    println(io, "\n  If inference then stops with another error, use `check_model` with the new arguments.")
     println(io, "\n  Guide: https://docs.rxinfer.com/stable/manuals/sharpbits/missing-factorization/")
     return print(io, "  The original error (`err.cause`): ", short_message(error.cause))
 end

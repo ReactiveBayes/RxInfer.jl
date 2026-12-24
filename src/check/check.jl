@@ -1,9 +1,9 @@
-# `check(model)`: the known problems of a model, before inference.
+# `check_model(model)`: the known problems of a model, before inference.
 
 """
     ModelIssue
 
-One problem that [`check`](@ref) found. Fields:
+One problem that [`check_model`](@ref) found. Fields:
 
 - `kind`: `:conjugacy`, `:factorization`, or `:initialization`;
 - `severity`: `:error` if inference cannot give a result, `:warning` if it probably fails;
@@ -24,7 +24,7 @@ end
 """
     ModelCheck
 
-The result of [`check`](@ref). The field `issues` is a vector of [`RxInfer.ModelIssue`](@ref), and `isempty(check(...))` tells whether there is none.
+The result of [`check_model`](@ref). The field `issues` is a vector of [`RxInfer.ModelIssue`](@ref), and `isempty(check_model(...))` tells whether there is none.
 It shows itself as a picture of the model with the issues marked, and as text in the terminal.
 """
 struct ModelCheck
@@ -38,11 +38,11 @@ Base.iterate(result::ModelCheck, state...) = iterate(result.issues, state...)
 Base.eltype(::Type{ModelCheck}) = ModelIssue
 
 """
-    check(; model, data, constraints, initialization, ...)
-    check(model::ProbabilisticModel)
+    check_model(; model, data, constraints, initialization, ...)
+    check_model(model::ProbabilisticModel)
 
 Looks for known problems of a model, and does not run inference. The method with keyword arguments takes the arguments of
-[`infer`](@ref): replace `infer` with `check`. The other method takes a model, for example `result.model`.
+[`infer`](@ref): replace `infer` with `check_model`. The other method takes a model, for example `result.model`.
 
 It finds three problems, in the order in which they stop inference:
 
@@ -60,24 +60,24 @@ julia> @model function coin(y)
            y ~ Bernoulli(p)
        end
 
-julia> check(model = coin(), data = (y = 1.0,))
+julia> check_model(model = coin(), data = (y = 1.0,))
 No known problems.
 ```
 """
-check(; kwargs...) = check(model_to_check(; kwargs...))
-check(model::ProbabilisticModel) = check(getmodel(model))
+check_model(; kwargs...) = check_model(model_to_check(; kwargs...))
+check_model(model::ProbabilisticModel) = check_model(getmodel(model))
 
 # The checks read what the plugins of `infer` add to a model
 function assert_inference_model(model::Model)
     isnothing(inference_options(model)) || return nothing
     throw(
         ArgumentError(
-            "the model has no constraints and no inference backend. Use the arguments of `infer`, for example `check(model = …, data = …)`, or the model of a result, `check(result.model)`.",
+            "the model has no constraints and no inference backend. Use the arguments of `infer`, for example `check_model(model = …, data = …)`, or the model of a result, `check_model(result.model)`.",
         )
     )
 end
 
-function check(model::Model)
+function check_model(model::Model)
     assert_inference_model(model)
     issues = ModelIssue[]
     for pair in nonconjugate_pairs(model)
@@ -121,8 +121,8 @@ end
 Base.show(io::IO, result::ModelCheck) = print(io, "ModelCheck(", length(result), " issues)")
 Base.show(io::IO, result::ModelLoops) = print(io, "ModelLoops(", length(result.loops), " loops)")
 
-function visualize(result::ModelCheck)
-    view = visualize(result.model)
+function visualize_model(result::ModelCheck)
+    view = visualize_model(result.model)
     for (i, issue) in enumerate(result.issues), label in issue.labels
         add_mark!(view, label, string(i, ". ", issue.message); severity = issue.severity)
     end
@@ -133,7 +133,7 @@ end
 function Base.show(io::IO, mime::MIME"text/html", result::Union{ModelCheck, ModelLoops})
     text = repr(MIME"text/plain"(), result)
     escaped = replace(text, "&" => "&amp;", "<" => "&lt;", ">" => "&gt;")
-    GraphPPL.display_enabled() && show(io, mime, visualize(result))
+    GraphPPL.display_enabled() && show(io, mime, visualize_model(result))
     return print(io, "<pre>", escaped, "</pre>")
 end
 
@@ -150,7 +150,7 @@ function model_to_check(;
         fallback = nothing, autoupdates = nothing, allow_node_contraction = false, unknown...,
     )
     for name in keys(unknown)
-        name in ARGUMENTS_WITHOUT_EFFECT_ON_CHECK || throw(ArgumentError("`check` and `check_loops` do not know the argument `$name`"))
+        name in ARGUMENTS_WITHOUT_EFFECT_ON_CHECK || throw(ArgumentError("`check_model` and `check_loops` do not know the argument `$name`"))
     end
     options = apply_fallback(setwarn(convert(ReactiveMPInferenceOptions, options), false), fallback)
     plugins = inference_plugins(constraints, something(algorithm, Some(meta)), fallback_initialization(initialization, fallback), options)

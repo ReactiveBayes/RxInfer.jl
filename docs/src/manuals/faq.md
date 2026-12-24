@@ -38,7 +38,7 @@ See [Sharp Bits: Using `=` instead of `:=`](@ref usage-colon-equality) for detai
 A model shows itself as an interactive picture in Pluto and Jupyter, and as text in the terminal. Create it from the data, or take it from a result:
 
 ```julia
-visualize(my_model() | (y = data,))
+visualize_model(my_model() | (y = data,))
 
 result = infer(model = my_model(), data = (y = data,))
 result.model.structure
@@ -73,10 +73,10 @@ See [Understanding Rules](@ref what-is-a-rule) for an explanation of what rules 
 
 ### My model does not run. Where do I start?
 
-Replace `infer` with [`check`](@ref) and keep the arguments:
+Replace `infer` with [`check_model`](@ref) and keep the arguments:
 
 ```julia
-check(model = my_model(), data = (y = data,), constraints = my_constraints)
+check_model(model = my_model(), data = (y = data,), constraints = my_constraints)
 ```
 
 It does not run inference. It looks for three problems, and gives advice for each:
@@ -121,7 +121,7 @@ Some variables wait for each other, and nothing gives the first value. Add `init
 
 ### I'm getting "Rule not found" errors. What does this mean?
 
-This error occurs when RxInfer can't find appropriate message update rules for your model. Use [`check`](@ref) first, because a prior or a missing constraint is often the reason. See [Rule Not Found Error](@ref rule-not-found) for solutions.
+This error occurs when RxInfer can't find appropriate message update rules for your model. Use [`check_model`](@ref) first, because a prior or a missing constraint is often the reason. See [Rule Not Found Error](@ref rule-not-found) for solutions.
 
 ### Can I hide the advice in the error messages?
 
@@ -156,7 +156,7 @@ Yes! RxInfer is designed for real-time inference with reactive message passing. 
 
 ### How does the posterior become the prior for the next observation?
 
-The `@autoupdates` macro sets arguments of the model from the last posterior, for example `a, b = params(q(θ))`. `visualize(my_model() | (y = 1.0,), autoupdates)` draws these updates as green arrows. See [Autoupdates](@ref autoupdates-guide).
+The `@autoupdates` macro sets arguments of the model from the last posterior, for example `a, b = params(q(θ))`. `visualize_model(my_model() | (y = 1.0,), autoupdates)` draws these updates as green arrows. See [Autoupdates](@ref autoupdates-guide).
 
 ## Community and Support
 

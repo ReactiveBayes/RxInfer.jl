@@ -53,7 +53,7 @@ for, so the check asks the inference engine for the inputs of each message and e
 
 The method with keyword arguments takes the arguments of [`infer`](@ref). The other method takes a model, for example `result.model`.
 
-See also [`check`](@ref), [`FromPriors`](@ref), [`@initialization`](@ref).
+See also [`check_model`](@ref), [`FromPriors`](@ref), [`@initialization`](@ref).
 """
 check_loops(; kwargs...) = check_loops(model_to_check(; kwargs...))
 check_loops(model::ProbabilisticModel) = check_loops(getmodel(model))
@@ -207,8 +207,8 @@ function initialization_code(loop::ModelLoop)
     return string.("initialization = ", [loop.from_priors ? [first_values] : String[]; with_start.(loop.starts)])
 end
 
-function visualize(result::ModelLoops)
-    view = visualize(result.model)
+function visualize_model(result::ModelLoops)
+    view = visualize_model(result.model)
     for (i, loop) in enumerate(result.loops), label in loop.labels
         text = string("loop ", i, ": ", join(loop.variables, ", "), loop.started ? "" : ", needs an initialization")
         add_mark!(view, label, text; severity = loop.started ? :info : :warning)

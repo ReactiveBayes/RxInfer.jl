@@ -31,7 +31,7 @@ using RxInfer
     y ~ Bernoulli(θ)
 end
 
-visualize(coin() | (y = 1.0,))
+visualize_model(coin() | (y = 1.0,))
 ```
 
 The rectangles are the factor nodes: the `Beta` prior and the `Bernoulli` likelihood. The rounded nodes are the variables. The two factors are connected through the shared variable ``\theta``. The variable ``y`` is gray because it is observed: its value is fixed to the data. The constants of a factor, such as the parameters of the prior, are written inside the factor.
@@ -52,7 +52,7 @@ You can move the picture, zoom, and point at a node to see its connections. See 
     end
 end
 
-visualize(state_space_model(variance = 1.0) | (y = rand(10),))
+visualize_model(state_space_model(variance = 1.0) | (y = rand(10),))
 ```
 
 The box is the loop. The picture shows one step of it, and the dashed arrows show that `x[i - 1]` is the state of the step before.

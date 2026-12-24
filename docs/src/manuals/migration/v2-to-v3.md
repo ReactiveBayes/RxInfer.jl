@@ -66,7 +66,7 @@ infer(
 The structure of this model:
 
 ```@example migration-guide
-visualize(coin_toss(prior = Beta(1, 1)) | (y = [1, 0, 1],))
+visualize_model(coin_toss(prior = Beta(1, 1)) | (y = [1, 0, 1],))
 ```
 
 ### Multiple dispatch is no longer supported

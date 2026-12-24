@@ -41,7 +41,7 @@ end
 The reason is the number of unknown variables. RxInfer separates data and constants from the other variables of a statement automatically. In the first model `τ` is then alone. In the second model `μ` and `τ` are unknown together, as the picture shows:
 
 ```@example missing-factorization
-visualize(unknown_mean() | (y = [1.0, 2.0, 0.5],))
+visualize_model(unknown_mean() | (y = [1.0, 2.0, 0.5],))
 ```
 
 ## Solutions
@@ -94,7 +94,7 @@ The error `MissingInitializationError` names the variables, and [`check_loops`](
 
 ## A checklist for a model that does not run
 
-[`check`](@ref) does these steps for a model and its data: replace `infer` with `check`.
+[`check_model`](@ref) does these steps for a model and its data: replace `infer` with `check_model`.
 
 1. Is each prior conjugate to the statements that use it? See [A prior that does not fit its likelihood](@ref non-conjugate-prior).
 2. Does a statement have two or more unknown variables? Add `constraints = MeanField()` or a smaller constraint.

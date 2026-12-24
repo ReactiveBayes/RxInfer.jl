@@ -179,8 +179,8 @@ end
         infer(model = state_space(), data = (y = y,), options = (limit_stack_depth = 2,), session = session)
 
         # the pictures, which a notebook shows, and the check of a model
-        repr(MIME"text/html"(), visualize(beta_bernoulli() | (y = coin,)))
-        checked = check(model = iid(), data = (y = y,), constraints = MeanField())
+        repr(MIME"text/html"(), visualize_model(beta_bernoulli() | (y = coin,)))
+        checked = check_model(model = iid(), data = (y = y,), constraints = MeanField())
         repr(MIME"text/plain"(), checked)
         repr(MIME"text/html"(), checked)
 
