@@ -8,6 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [6.4.0] - 2026-12-24
+
 ### Added
 - `visualize_model(model | data)` shows the structure of a model without inference, and `result.model.structure` shows it after inference:
   an interactive picture in Pluto, Jupyter, and Documenter, and a text in the terminal. Set the environment variable `GRAPHPPL_DISPLAY_MODEL` to `false` to show only text.
@@ -29,7 +31,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   that says how to change the model and the constraint.
 
 ### Changed
-- RxInfer uses GraphPPL 5. `GraphViz.load` and `GraphPlot.gplot` do not work with a model any more.
+- RxInfer uses GraphPPL 5. `GraphViz.load` and `GraphPlot.gplot` do not work with a model any more: use `visualize_model`.
+- A mistake in the code of a model throws `GraphPPL.ModelError`, which names the statement and says what to try. Code that catches the
+  original type, such as `BoundsError` or `RuleNotFoundError`, must read the field `cause` of the new error.
+- A key in `@meta` that no plugin declares is an error.
+- `savegraph` and `loadgraph` need `using JLD2`.
+- Code that uses the internal functions of GraphPPL needs the
+  [migration guide](https://reactivebayes.github.io/GraphPPL.jl/stable/migration_4_to_5/).
 - The general message after an inference error is shorter, and it is not shown together with specific advice.
 
 ### Fixed
@@ -534,7 +542,8 @@ The last release of the 5.x series; RxInfer 6 runs on ReactiveMP 7.
 
 ---
 
-[Unreleased]: https://github.com/ReactiveBayes/RxInfer.jl/compare/v6.3.0...HEAD
+[Unreleased]: https://github.com/ReactiveBayes/RxInfer.jl/compare/v6.4.0...HEAD
+[6.4.0]: https://github.com/ReactiveBayes/RxInfer.jl/compare/v6.3.0...v6.4.0
 [6.3.0]: https://github.com/ReactiveBayes/RxInfer.jl/compare/v6.2.0...v6.3.0
 [6.2.0]: https://github.com/ReactiveBayes/RxInfer.jl/compare/v6.1.3...v6.2.0
 [6.1.3]: https://github.com/ReactiveBayes/RxInfer.jl/compare/v6.1.2...v6.1.3

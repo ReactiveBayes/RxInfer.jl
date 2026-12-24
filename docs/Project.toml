@@ -37,8 +37,6 @@ StatsPlots = "f3b207a7-027a-5e70-b257-86293d7955fd"
 # This checkout of RxInfer; everything else comes from General. The docs load every node package, so
 # their pages can show every node.
 [sources]
-# Until the release of GraphPPL 5.0: the branch of ReactiveBayes/GraphPPL.jl#336. Remove this before the merge.
-GraphPPL = {url = "https://github.com/ReactiveBayes/GraphPPL.jl", rev = "interface_disentanglement"}
 RxInfer = {path = ".."}
 
 [compat]
