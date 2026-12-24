@@ -510,7 +510,11 @@ function Rocket.on_error!(executor::RxInferenceEventExecutor, err)
         Val(:on_error), Val(_enabled_events), _events, _model, err
     )
 
-    inference_process_error(err; model = _model, disable_inference_error_hint = _engine.disable_inference_error_hint)
+    # The error of a datastream arrives as a value outside of any `catch`, where `rethrow` is not allowed
+    explained, _ = inference_process_error(
+        err; rethrow = false, model = _model, disable_inference_error_hint = _engine.disable_inference_error_hint
+    )
+    throw(explained)
 end
 
 function Rocket.on_complete!(executor::RxInferenceEventExecutor)

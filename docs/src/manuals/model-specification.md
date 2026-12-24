@@ -353,7 +353,30 @@ end
 visualize_model(random_walk() | (y = rand(100),))
 ```
 
-For streaming inference, `visualize_model(model | data, autoupdates)` also draws the automatic updates, see [Autoupdates](@ref autoupdates-visualization). [`check_model`](@ref) marks problems in the same picture, see [Check a model before inference](@ref check).
+### [Constraints in the picture](@id user-guide-model-specification-visualization-constraints)
+
+With the keyword `constraints`, the picture also shows which variables stay joint in the posterior:
+
+```@example model-specification-visualization
+constraints = @constraints begin
+    q(x, τ) = q(x)q(τ)
+end
+
+visualize_model(random_walk() | (y = rand(100),); constraints = constraints)
+```
+
+- A colored area holds the variables that stay joint. A dashed arrow with a cut goes to a variable that is alone in its cluster.
+- The button "Clusters" cuts each factor into its clusters, and "Areas" goes back.
+- The text in the terminal lists the clusters under each statement, for example `{x[t], x[t - 1]} {τ}`.
+- After inference with constraints, `result.model.structure` shows them too. The picture is the plain structure if the constraints separate nothing.
+
+One box stands for all steps of a loop. If the constraints split a statement in some steps and not in others, for example with `q(x) = q(x[1:50])q(x[51:100])`, the picture has no areas for these variables and marks the statement. The text still lists each case with its steps.
+
+[How to read the picture of a variational family](@ref concepts-variational-inference-pictures) explains the pictures of different constraints for the same model.
+
+### Other information in the picture
+
+For streaming inference, `visualize_model(model | data; autoupdates = autoupdates)` also draws the automatic updates, see [Autoupdates](@ref autoupdates-visualization). [`check_model`](@ref) marks problems in the same picture, see [Check a model before inference](@ref check).
 
 To save a picture from code:
 

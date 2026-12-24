@@ -48,7 +48,80 @@ The variational family ``\mathcal{Q}`` is under your control, through [constrain
 - **Structured** — preserves dependencies that matter, for example between the states ``x`` of a time series: ``q(x, \tau) = q(x)\, q(\tau)``. More faithful, more compute.
 - **No extra constraints** — fall back to plain belief propagation; exact on trees, approximate on loops.
 
+The section [below](@ref concepts-variational-inference-pictures) shows how each choice looks for the same model.
+
 You switch between these with a few lines of `@constraints` syntax — see the [Constraints Specification](@ref concepts-constraints-specification) page for how.
+
+## [How to read the picture of a variational family](@id concepts-variational-inference-pictures)
+
+[`visualize_model`](@ref) draws a model together with its constraints. Take a small model with two unknown variables, the mean `μ` and the precision `τ` of the data:
+
+```@example concepts-variational-inference-pictures
+using RxInfer
+
+@model function measurements(y)
+    μ ~ Normal(mean = 0.0, variance = 100.0)
+    τ ~ Gamma(shape = 1.0, rate = 1.0)
+    y .~ Normal(mean = μ, precision = τ)
+end
+
+visualize_model(measurements() | (y = rand(10),))
+```
+
+There are no constraints, so the picture shows only the structure: ``q(\mu, \tau)`` is one joint distribution. The same model with the mean-field family ``q(\mu)\, q(\tau)``:
+
+```@example concepts-variational-inference-pictures
+visualize_model(measurements() | (y = rand(10),); constraints = MeanField())
+```
+
+- **A colored area** holds the variables that stay joint in ``q``. Here `μ` and `τ` have an area each, so they are independent in ``q``.
+- **A dashed arrow with a cut** connects a factor to a variable that is alone in its cluster. The factor uses the marginal ``q(\mu)`` or ``q(\tau)``, and not a joint distribution.
+- **A solid colored arrow** has no cut: the variable shares a cluster with another variable of the factor, or it is the only unknown variable of the factor, as in a prior.
+- **Gray** nodes are data. The constraints do not concern them.
+
+The difference between the families is easier to see with more variables. This random walk has the states `x` and the unknown precision `τ` of their steps:
+
+```@example concepts-variational-inference-pictures
+@model function random_walk(y)
+    τ ~ Gamma(shape = 1.0, rate = 1.0)
+    x[1] ~ Normal(mean = 0.0, variance = 100.0)
+    y[1] ~ Normal(mean = x[1], variance = 1.0)
+    for t in 2:length(y)
+        x[t] ~ Normal(mean = x[t - 1], precision = τ)
+        y[t] ~ Normal(mean = x[t], variance = 1.0)
+    end
+end
+
+data = (y = rand(100),)
+nothing # hide
+```
+
+**Structured**, ``q(x)\, q(\tau)``. One area goes through `x[1]`, `x[t - 1]`, and `x[t]`: the complete time series is one joint distribution. Only `τ` is apart.
+
+```@example concepts-variational-inference-pictures
+structured = @constraints begin
+    q(x, τ) = q(x)q(τ)
+end
+
+visualize_model(random_walk() | data; constraints = structured)
+```
+
+**Mean-field**, ``q(\tau) \prod_t q(x_t)``. The area of `x` falls apart, and the arrow from `x[t - 1]` to `x[t]` has cuts. The areas have the same color because they belong to the same variable `x`, but each state is now independent of the state before it.
+
+```@example concepts-variational-inference-pictures
+visualize_model(random_walk() | data; constraints = MeanField())
+```
+
+Both pictures come from the same model. The model did not change, only the approximation of its posterior. The [Constraints Specification](@ref concepts-constraints-specification-example) page runs inference with these two families and compares the results.
+
+The button "Clusters" shows the same information in the factors: each factor is cut into the groups of variables that it keeps joint. In the terminal, the text has these clusters under each statement:
+
+```@example concepts-variational-inference-pictures
+show(stdout, MIME"text/plain"(), visualize_model(random_walk() | data; constraints = structured))
+```
+
+!!! note
+    An area shows which variables are connected through joint clusters. If the graph has loops, this is the [Bethe approximation](@ref concepts-variational-inference-bethe) and not one exact joint distribution.
 
 ## [What you get back](@id concepts-variational-inference-results)
 

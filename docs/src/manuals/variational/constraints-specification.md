@@ -2,6 +2,9 @@
 
 `RxInfer.jl` uses a macro called `@constraints` from `GraphPPL` to add extra constraints during the inference process. For details on using the `@constraints` macro, you can check out the [official documentation](https://reactivebayes.github.io/GraphPPL.jl/stable/) of GraphPPL.
 
+!!! tip
+    `visualize_model(model | data; constraints = constraints)` draws the constraints before inference, see [Constraints in the picture](@ref user-guide-model-specification-visualization-constraints).
+
 ## [Background and example](@id user-guide-constraints-specification-background)
 
 Here we briefly cover the mathematical aspects of constraints specification. For additional information and relevant links, please refer to the [Bethe Free Energy](@ref lib-bethe-free-energy) section. In essence, `RxInfer` performs Variational Inference (via message passing) given specific constraints $\mathcal{Q}$:

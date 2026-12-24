@@ -101,11 +101,19 @@ The joint posterior of `x` and `τ` has no closed form, so inference without con
 - **Mean-field** separates everything, also each state from the state before it.
 - **Structured** separates only `x` from `τ`, and keeps the states together.
 
+[`visualize_model`](@ref) also draws the constraints. A colored area holds the variables that stay joint, see [How to read the picture](@ref concepts-variational-inference-pictures):
+
 ```@example concepts-constraints
 structured = @constraints begin
     q(x, τ) = q(x)q(τ)
 end
 
+visualize_model(random_walk() | (y = observations,); constraints = structured)
+```
+
+Now run inference with both families:
+
+```@example concepts-constraints
 estimate(constraints) = infer(
     model = random_walk(),
     data = (y = observations,),

@@ -102,7 +102,7 @@ Read more about streaming inference in the [Streaming (online) inference](@ref m
 [`visualize_model`](@ref) draws a model together with its automatic updates. Use it before inference to check that each update reads and sets the correct variables. The arguments that `autoupdates` updates need no value:
 
 ```@example autoupdates-examples
-visualize_model(kalman_filter() | (y = 1.0,), autoupdates)
+visualize_model(kalman_filter() | (y = 1.0,); autoupdates = autoupdates)
 ```
 
 - A green arrow is an update. It starts at the variable whose posterior, `q(x)`, or message, `μ(x)`, is read, and its text is the expression of the update.

@@ -2516,3 +2516,47 @@ end
     @test length(run(Dict(:y => y))) == 2
     @test isempty(check_model(; arguments(Dict(:y => y))...))
 end
+
+@testitem "The error of a datastream reaches the user" begin
+    @model function coin(y, a, b)
+        p ~ Beta(a, b)
+        y ~ Bernoulli(p)
+    end
+    autoupdates = @autoupdates begin
+        a, b = params(q(p))
+    end
+
+    for hint in (true, false)
+        datastream = Subject(@NamedTuple{y::Float64})
+        engine = infer(
+            model = coin(), datastream = datastream, autoupdates = autoupdates, initialization = @initialization(q(p) = Beta(1.0, 1.0)),
+            autostart = true, disable_inference_error_hint = !hint
+        )
+        next!(datastream, (y = 1.0,))
+        # Rocket sends this error outside of any `catch`
+        @test_throws ErrorException("the sensor is not connected") error!(datastream, ErrorException("the sensor is not connected"))
+        @test engine.is_errored
+        @test engine.error == ErrorException("the sensor is not connected")
+    end
+end
+
+@testitem "`local x .~ ...` in a loop gives each step its own variables" begin
+    @model function steps(y)
+        for i in eachindex(y)
+            local x .~ Normal(mean = zeros(1), variance = 1.0)
+            y[i] ~ Normal(mean = x[1], variance = 1.0)
+        end
+    end
+    @model function named_steps(y)
+        for i in eachindex(y)
+            x[i] ~ Normal(mean = 0.0, variance = 1.0)
+            y[i] ~ Normal(mean = x[i], variance = 1.0)
+        end
+    end
+    data = (y = [1.0, 3.0],)
+    result = infer(model = steps(), data = data, free_energy = true)
+    named = infer(model = named_steps(), data = data, free_energy = true)
+    @test mean.(named.posteriors[:x]) ≈ [0.5, 1.5]
+    # Before, both steps used the same `x`, with the free energy of another model
+    @test result.free_energy ≈ named.free_energy
+end

@@ -156,7 +156,7 @@ Yes! RxInfer is designed for real-time inference with reactive message passing. 
 
 ### How does the posterior become the prior for the next observation?
 
-The `@autoupdates` macro sets arguments of the model from the last posterior, for example `a, b = params(q(θ))`. `visualize_model(my_model() | (y = 1.0,), autoupdates)` draws these updates as green arrows. See [Autoupdates](@ref autoupdates-guide).
+The `@autoupdates` macro sets arguments of the model from the last posterior, for example `a, b = params(q(θ))`. `visualize_model(my_model() | (y = 1.0,); autoupdates = autoupdates)` draws these updates as green arrows. See [Autoupdates](@ref autoupdates-guide).
 
 ## Community and Support
 

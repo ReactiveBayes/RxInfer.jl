@@ -11,6 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - `visualize_model(model | data)` shows the structure of a model without inference, and `result.model.structure` shows it after inference:
   an interactive picture in Pluto, Jupyter, and Documenter, and a text in the terminal. Set the environment variable `GRAPHPPL_DISPLAY_MODEL` to `false` to show only text.
+- `visualize_model(model | data; constraints = constraints)` also shows the constraints: a colored area holds the variables that stay joint, the button "Clusters"
+  cuts each factor into its clusters, and the text in the terminal lists the clusters under each statement.
 - `NonConjugatePriorError`: if inference fails and a prior is not conjugate to the statement that uses it, the error names both
   statements and gives a prior that works. It also finds `Gamma` on a variance and `Wishart` on a covariance matrix. Set the
   environment variable `RXINFER_ADVANCED_HINTS` to `false` to hide the advice about approximations.
@@ -20,11 +22,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `check_loops(; model, data, ...)` shows the variables that wait for each other, and which initial values start them. It uses the inputs
   that the constraints and the rules give to each message.
 - `MissingInitializationError` replaces the message "variables have not been updated" if a loop is the reason.
-- `visualize_model(model, autoupdates)` draws a model with its automatic updates.
+- `visualize_model(model | data; autoupdates = autoupdates)` draws a model with its automatic updates.
+- A constraint that separates the inputs of an expression without a name, such as `A * x + B * u` with `q(x, u) = q(x)q(u)`, gets an error
+  that says how to change the model and the constraint.
 
 ### Changed
 - RxInfer uses GraphPPL 5. `GraphViz.load` and `GraphPlot.gplot` do not work with a model any more.
 - The general message after an inference error is shorter, and it is not shown together with specific advice.
+
+### Fixed
+- `local x .~ ...` in a model creates new variables each time the statement runs. Before, each step of a loop added one more prior to the
+  same `x` without a warning, so the posterior was wrong.
+- An error that a datastream sends reaches the user. Before, the message was "rethrow(exc) not allowed outside a catch block".
 
 ## [6.3.0] - 2026-12-22
 
