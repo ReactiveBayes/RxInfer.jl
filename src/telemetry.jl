@@ -80,25 +80,7 @@ function log_using_rxinfer()
     end
 
     Base.Threads.@spawn :interactive try
-        id = string(uuid4())
-        __add_document(
-            id,
-            "using_rxinfer",
-            (
-                fields = (
-                    rxinferVersion = (
-                        stringValue = string(pkgversion(@__MODULE__)),
-                    ),
-                    juliaVersion = (stringValue = string(VERSION),),
-                    timestamp = (
-                        timestampValue = Dates.format(
-                            now(UTC), "yyyy-mm-ddTHH:MM:SS.sssZ"
-                        ),
-                    ),
-                    id = (stringValue = id,),
-                ),
-            ),
-        )
+        send_using_rxinfer_event()
     catch e
         logged_usage[] = false
         @debug "Failed to `log_using_rxinfer`" error = (e, catch_backtrace())
@@ -107,6 +89,30 @@ function log_using_rxinfer()
 
     logged_usage[] = true
 
+    return nothing
+end
+
+# A function with a name, so that the precompile workload can compile it without a call
+function send_using_rxinfer_event()
+    id = string(uuid4())
+    __add_document(
+        id,
+        "using_rxinfer",
+        (
+            fields = (
+                rxinferVersion = (
+                    stringValue = string(pkgversion(@__MODULE__)),
+                ),
+                juliaVersion = (stringValue = string(VERSION),),
+                timestamp = (
+                    timestampValue = Dates.format(
+                        now(UTC), "yyyy-mm-ddTHH:MM:SS.sssZ"
+                    ),
+                ),
+                id = (stringValue = id,),
+            ),
+        ),
+    )
     return nothing
 end
 
@@ -557,13 +563,17 @@ function share_session_data(
 
     # Share session statistics
     for (_, stats) in session.stats
-        shared_invokes += share_session_data(
+        shared = share_session_data(
             session,
             stats;
             show_progress = show_progress,
             share_source_code = share_source_code,
         )
-        shared_stats += 1
+        # `nothing` if the statistics could not be shared, the function gives a warning then
+        if !isnothing(shared)
+            shared_invokes += shared
+            shared_stats += 1
+        end
         show_progress && ProgressMeter.next!(stats_progress)
     end
 

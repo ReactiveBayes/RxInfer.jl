@@ -86,10 +86,10 @@ node_function_name(node) =
 const CONSTANT_REF = "\0constant"
 
 variable_ref(variable) = label_ref(variable.label, variable)
-function label_ref(label::GraphPPL.VariableNodeProperties, variable)
+function label_ref(label::GraphPPL.VariableNodeData, variable)
     GraphPPL.is_anonymous(label) && return ("·", nothing)
-    GraphPPL.is_constant(label) && return (CONSTANT_REF, constant_display(GraphPPL.value(label)))
-    return (string(GraphPPL.getname(label)), GraphPPL.index(label))
+    GraphPPL.is_constant(label) && return (CONSTANT_REF, constant_display(GraphPPL.get_value(label)))
+    return (string(GraphPPL.get_name(label)), GraphPPL.get_index(label))
 end
 label_ref(label::Symbol, variable) = (string(label), nothing)
 label_ref(::Nothing, variable::ReactiveMP.ConstVariable) = (CONSTANT_REF, constant_display(variable.constant))
@@ -361,7 +361,7 @@ end
 target_variable(factornode, target) = nothing
 
 # A variable by its name and index, as the model names it
-variable_key(label::GraphPPL.VariableNodeProperties) = (GraphPPL.getname(label), GraphPPL.index(label))
+variable_key(label::GraphPPL.VariableNodeData) = (GraphPPL.get_name(label), GraphPPL.get_index(label))
 variable_key(label::Symbol) = (label, nothing)
 variable_key(label) = (Symbol(repr(label)), nothing)
 

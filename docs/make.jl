@@ -47,6 +47,10 @@ makedocs(;
         canonical="https://docs.rxinfer.com/stable",
         edit_link="main",
         warn_outdated=true,
+        # Documenter replaces an interactive picture larger than this (8 KiB by default) with an image
+        example_size_threshold=200 * 1024,
+        size_threshold_warn=500 * 1024,
+        size_threshold=1000 * 1024,
         sidebar_sitename=false,
         assets=["assets/theme.css", "assets/header.css", "assets/header.js", "assets/chat.js", "assets/favicon.ico"],
         analytics="G-X4PH160GMF",
@@ -84,6 +88,7 @@ makedocs(;
                 "Streamline inference" => "manuals/inference/streamlined.md",
                 "Static vs. Streamlined" => "manuals/inference/static-vs-streamlined.md",
                 "Initialization" => "manuals/inference/initialization.md",
+                "Check a model before inference" => "manuals/inference/check.md",
                 "Algorithm specification" => "manuals/inference/algorithm-specification.md",
                 "Auto-updates" => "manuals/inference/autoupdates.md",
                 "Partially-referenced (sparse) data" =>
@@ -112,6 +117,8 @@ makedocs(;
             "Sharp bits of RxInfer" => [
                 "Overview" => "manuals/sharpbits/overview.md",
                 "Rule Not Found Error" => "manuals/sharpbits/rule-not-found.md",
+                "A prior that does not fit its likelihood" => "manuals/sharpbits/non-conjugate-prior.md",
+                "Unknown variables that need a factorization" => "manuals/sharpbits/missing-factorization.md",
                 "Stack Overflow in Message Computations" => "manuals/sharpbits/stack-overflow-inference.md",
                 "Using `=` instead of `:=` for deterministic nodes" => "manuals/sharpbits/usage-colon-equality.md"
             ]

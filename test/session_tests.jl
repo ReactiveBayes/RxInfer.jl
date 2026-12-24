@@ -440,3 +440,14 @@ end
         delete!(RxInfer.id_name_mapping, id)
     end
 end
+
+@testitem "summarize_session without a session says that logging is disabled" begin
+    default = RxInfer.default_session()
+    try
+        RxInfer.set_default_session!(nothing)
+        @test isnothing(redirect_stdout(() -> RxInfer.summarize_session(), devnull))
+        @test occursin("disabled", sprint(io -> RxInfer.summarize_session(io)))
+    finally
+        RxInfer.set_default_session!(default)
+    end
+end

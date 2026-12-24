@@ -48,6 +48,12 @@ end
 println("...")
 ```
 
+The structure of this model:
+
+```@example manual-inference-trace-callbacks
+result.model.structure
+```
+
 ## Using `trace = true`
 
 Instead of creating a `RxInferTraceCallbacks` instance manually, you can use the `trace = true` keyword argument in the [`infer`](@ref) function.
@@ -129,6 +135,12 @@ result = infer(
 rule_calls = RxInfer.tracedevents(result.model.metadata[:trace])
 @test all(e -> event_name(typeof(e.event)) === :after_message_rule_call, rule_calls) #hide
 [(e.event.mapping.algorithm, e.event.result, e.event.logscale) for e in rule_calls]
+```
+
+The structure of this model:
+
+```@example manual-inference-trace-callbacks
+result.model.structure
 ```
 
 ## [Tracing the free energy](@id trace-callbacks-free-energy)

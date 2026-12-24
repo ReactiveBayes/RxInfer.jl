@@ -10,6 +10,16 @@ This page serves as a collection of sharp bits - potential pitfalls and common i
     - How to diagnose and fix it
     - Common scenarios
 
+- [A prior that does not fit its likelihood](@ref non-conjugate-prior)
+    - Which prior is conjugate to which likelihood
+    - `Gamma` or `InverseGamma`, `Wishart` or `InverseWishart`
+    - How to keep a prior that is not conjugate
+
+- [Unknown variables that need a factorization](@ref missing-factorization)
+    - Why conjugate priors are not always sufficient
+    - `MeanField()`, a smaller constraint, and `FromPriors()`
+    - A checklist for a model that does not run, and [`check_model`](@ref), which does it for you
+
 - [Stack Overflow during inference](@ref stack-overflow-inference)
     - Understanding the potential cause
     - Prevention strategies
@@ -58,6 +68,8 @@ Then add a new entry to the `pages` array in the `docs/make.jl` file.
     "Rule Not Found Error" => "manuals/sharpbits/rule-not-found.md",
     "Stack Overflow in Message Computations" => "manuals/sharpbits/stack-overflow-inference.md",
     "Using `=` instead of `:=` for deterministic nodes" => "manuals/sharpbits/usage-colon-equality.md",
+    "A prior that does not fit its likelihood" => "manuals/sharpbits/non-conjugate-prior.md",
+    "Unknown variables that need a factorization" => "manuals/sharpbits/missing-factorization.md",
     # ...
     "New section" => "manuals/sharpbits/new-section.md",
 ]

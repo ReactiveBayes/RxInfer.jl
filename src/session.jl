@@ -373,7 +373,7 @@ The default label is `:inference` which gathers statistics of the `infer` functi
     It is not bundled with `RxInfer` by default, but, if installed manually, it makes the output more readable.
 """
 summarize_session(
-    session::Session = RxInfer.default_session(),
+    session::Union{Session, Nothing} = RxInfer.default_session(),
     label::Symbol = :inference;
     n_last = 5,
 ) = summarize_session(stdout, session, label; n_last = n_last)

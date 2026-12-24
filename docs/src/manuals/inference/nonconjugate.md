@@ -38,7 +38,17 @@ using RxInfer
 end
 ```
 
-If we attempt inference with this model, `RxInfer` will throw an error because the necessary computational rules for such a model are not available in closed form. This is due to the non-conjugate nature of the priors used.
+Inference with this model throws an error, because the priors are not conjugate. The error names each prior and a conjugate one, see [A prior that does not fit its likelihood](@ref non-conjugate-prior):
+
+```@example non-conjugacy-prior-likelihood
+try
+    infer(model = non_conjugate_model(), data = (y = data,))
+catch err
+    showerror(stdout, err)
+end
+```
+
+If the conjugate prior is not acceptable, as here, continue with an approximation.
 
 ## Addressing Non-conjugacy with ExponentialFamilyProjection
 
@@ -75,6 +85,12 @@ Read more about factorization constraints in the [Constraints Specification](@re
 
 !!! note
     The `ProjectedTo` structure is defined in the `ExponentialFamilyProjection` package. To fully explore its capabilities and hyper-parameters, we invite you to read the detailed [documentation](https://github.com/ReactiveBayes/ExponentialFamilyProjection.jl).
+
+[`visualize_model`](@ref) shows both kinds of constraints. The pink tag next to `m` and `p` is the form of their posterior, and the two colored areas say that they are independent:
+
+```@example non-conjugacy-prior-likelihood
+visualize_model(non_conjugate_model() | (y = data,); constraints = non_conjugate_model_constraints())
+```
 
 ### Initialization
 

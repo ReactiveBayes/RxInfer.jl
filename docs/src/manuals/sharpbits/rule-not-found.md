@@ -11,7 +11,7 @@ Message-passing inference works by exchanging messages between nodes in a factor
 3. The interface through which the message is being computed
 4. The inference method being used (Belief Propagation or Variational Message Passing), and the node's algorithm
 
-The fourth point is particularly important - some message update rules may exist for Variational Message Passing (VMP) but not for Belief Propagation (BP), or vice versa. This is because BP aims to compute exact posterior distributions through message passing (when possible), while VMP approximates the posterior using the Bethe approximation. For a detailed mathematical treatment of these differences, see our [Bethe Free Energy implementation](@ref lib-bethe-free-energy) guide.
+About the fourth point: some message update rules may exist for Variational Message Passing (VMP) but not for Belief Propagation (BP), or vice versa. This is because the rules have different inputs: a BP rule receives messages, and a VMP rule receives marginals. BP is exact if the graph is a tree, and VMP approximates the posterior with a factorized distribution. For a detailed mathematical treatment of these differences, see our [Bethe Free Energy implementation](@ref lib-bethe-free-energy) guide.
 
 For example, consider this simple model:
 
@@ -25,14 +25,14 @@ using RxInfer
 end
 ```
 
-Inference with belief propagation, the default, fails with a `RuleNotFoundError`:
+Inference with belief propagation, the default, fails with a `RuleNotFoundError`. For this model `infer` normally throws a [`MissingFactorizationError`](@ref missing-factorization), which explains the solution and keeps the original error in `err.cause`. Here `disable_inference_error_hint = true` shows the original error:
 
 ```@example rule-not-found
 try
     infer(
         model = problematic_model(),
         data = (y = 1.0,),
-        disable_inference_error_hint = true, #hide
+        disable_inference_error_hint = true,
     )
 catch err
     showerror(stdout, err)
@@ -65,7 +65,7 @@ In the example, the diagnosis is the last one. Two of the near misses take `q[:o
 
 You're likely to encounter this error when:
 
-1. Using non-conjugate pairs of distributions (e.g., `Beta` prior with `Normal` likelihood with precision parameterization)
+1. Using non-conjugate pairs of distributions (e.g., `Beta` prior with `Normal` likelihood with precision parameterization). For the known pairs, `infer` throws a `NonConjugatePriorError` that names a conjugate prior, see [A prior that does not fit its likelihood](@ref non-conjugate-prior)
 2. Working with custom distributions or factor nodes without defining all necessary update rules
 3. Using complex transformations between variables that don't have defined message computations
 4. Mixing different types of distributions in ways that don't have analytical solutions
@@ -124,7 +124,7 @@ A `RuleNotFoundError` occurs when any of these rules are missing. For example, i
 
 ### 1. Convert to conjugate pairs
 
-First, try to reformulate your model using conjugate prior-likelihood pairs. Conjugate pairs have analytical solutions for message passing and are well-supported in RxInfer. For example, instead of using a `Normal` likelihood with `Beta` prior on its precision, use a `Normal-Gamma` conjugate pair. See [Conjugate prior - Wikipedia](https://en.wikipedia.org/wiki/Conjugate_prior#Table_of_conjugate_distributions) for a comprehensive list of conjugate distributions.
+First, try to reformulate your model using conjugate prior-likelihood pairs, see [the table of conjugate priors in RxInfer](@ref non-conjugate-prior). Conjugate pairs have analytical solutions for message passing . For example, instead of using a `Normal` likelihood with `Beta` prior on its precision, use a `Normal-Gamma` conjugate pair. See [Conjugate prior - Wikipedia](https://en.wikipedia.org/wiki/Conjugate_prior#Table_of_conjugate_distributions) for a list of conjugate distributions.
 
 ### 2. Check available rules
 
@@ -176,6 +176,12 @@ result = infer(
 )
 
 result.posteriors[:μ][end]
+```
+
+The structure of this model:
+
+```@example rule-not-found
+result.model.structure
 ```
 
 !!! note

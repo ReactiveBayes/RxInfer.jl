@@ -32,11 +32,31 @@ struct UnpackMarginalPostprocess end
 inference_postprocess(::UnpackMarginalPostprocess, result::Marginal) =
     getdata(result)
 inference_postprocess(::UnpackMarginalPostprocess, ::Missing) = missing
-inference_postprocess(::UnpackMarginalPostprocess, result::AbstractArray) = map(
-    (element) ->
-    inference_postprocess(UnpackMarginalPostprocess(), element),
-    result,
-)
+function inference_postprocess(
+        strategy::UnpackMarginalPostprocess, result::AbstractArray
+    )
+    # `map` over an array of the abstract type `Marginal` asks the compiler for the result type on every
+    # call, which costs more than the work itself in a streaming inference. The elements usually have one
+    # type, so take the type of the first one, and leave an empty or a mixed array to `map`.
+    if !isempty(result)
+        element = inference_postprocess(strategy, first(result))
+        unpacked = similar(result, typeof(element))
+        unpack_marginals!(unpacked, strategy, result) && return unpacked
+    end
+    return map(element -> inference_postprocess(strategy, element), result)
+end
+
+# Fills `unpacked` from `result`. Gives `false` if an element has another type than `T`.
+function unpack_marginals!(
+        unpacked::AbstractArray{T}, strategy, result
+    ) where {T}
+    for i in eachindex(unpacked, result)
+        element = inference_postprocess(strategy, result[i])
+        element isa T || return false
+        unpacked[i] = element
+    end
+    return true
+end
 
 """
     NoopPostprocess

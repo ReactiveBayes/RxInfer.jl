@@ -113,6 +113,12 @@ result = infer(
 )
 ```
 
+The structure of this model:
+
+```@example inference-undefinedrules
+result.model.structure
+```
+
 !!! note 
     For `rulefallback = NodeFunctionRuleFallback()` to apply to a `Stochastic` node, calling the node with its inputs, for example `BernoulliDistribution(p)`, must return an object that has a `logpdf`. A node with interface groups needs its own node function. For a `Deterministic` node, such as a Delta node without an approximation method, the fallback sends towards an input the message on the output pulled back through the node's function, and towards the output the function evaluated at the means of the inputs. The fallback does not apply to an input that is a joint marginal. If one of the node's rules fits, that rule is used instead of the fallback.
 
@@ -540,6 +546,12 @@ result = infer(
         rulefallback = NodeFunctionRuleFallback(),
     )
 )
+```
+
+The structure of this model:
+
+```@example fusedelta
+result.model.structure
 ```
 
 ### Result analysis

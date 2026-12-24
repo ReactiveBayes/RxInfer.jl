@@ -74,6 +74,12 @@ result = infer(
 mean(result.posteriors[:θ][end])
 ```
 
+The structure of this model. The orange tag next to the node `AR` is its algorithm:
+
+```@example algorithm-specification
+result.model.structure
+```
+
 The posterior mean of the coefficients is close to `θ_real`. Without an algorithm, no rule of
 `AR` applies, and inference stops with an error that says so:
 
@@ -125,6 +131,12 @@ result = infer(
 )
 
 mean(result.posteriors[:θ][end])
+```
+
+The structure of this model:
+
+```@example algorithm-specification
+result.model.structure
 ```
 
 `AR()` selects every `AR` node of the model. The result is the same as with
@@ -191,6 +203,12 @@ result = infer(
 (x = mean(result.posteriors[:x][end]), z = mean(result.posteriors[:z][end]))
 ```
 
+The tag in the picture shows that the selection found the node:
+
+```@example algorithm-specification
+result.model.structure
+```
+
 The data have mean 1 and log-variance 0.5, which the posteriors of `x` and `z` recover. A
 specification holds as many entries as you need, one per line:
 
@@ -200,6 +218,24 @@ combined_algorithm = @algorithm begin
     AR() -> ARVMP(Multivariate, 2, ARsafe())
 end
 nothing # hide
+```
+
+## [See the algorithms of a model](@id user-guide-algorithm-specification-visualization)
+
+[`visualize_model`](@ref) takes the same `algorithm` as `infer`, and does not run inference. Use it to check that an entry selects the nodes that you want:
+
+```@example algorithm-specification
+visualize_model(volatility_model(κ = 1.0, ω = 0.0) | (y = volatility_data,); algorithm = volatility_algorithm)
+```
+
+- The tag is the algorithm that inference uses, from `where { algorithm = ... }` or from `@algorithm`. Point at it to read the complete algorithm.
+- A node that runs under its default algorithm has no tag. `GCVApproximation()` with 20 points is the default of `GCV`, so it has none.
+- If only some nodes of a loop have the algorithm, the tag says how many, for example `(1 of 200)`.
+
+In the terminal, the algorithm is under the statement:
+
+```@example algorithm-specification
+show(stdout, MIME"text/plain"(), visualize_model(volatility_model(κ = 1.0, ω = 0.0) | (y = volatility_data,); algorithm = volatility_algorithm))
 ```
 
 ## Algorithms for nodes in submodels
@@ -239,6 +275,12 @@ result = infer(
 )
 
 mean(result.posteriors[:θ][end])
+```
+
+The structure of this model:
+
+```@example algorithm-specification
+result.model.structure
 ```
 
 The block is written `for meta in …` in both macros. The entries inside it apply only to the
@@ -302,6 +344,12 @@ result          = infer(model = gaussian_model(), data = (y = 4.0,))
 result_tempered = infer(model = gaussian_model(), data = (y = 4.0,), algorithm = tempered)
 
 (exact = mean_var(result.posteriors[:x]), tempered = mean_var(result_tempered.posteriors[:x]))
+```
+
+The structure of this model:
+
+```@example custom-algorithm
+result.model.structure
 ```
 
 The tempered posterior stays closer to the prior mean, 2.5, and has a larger variance. Its

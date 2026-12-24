@@ -3,10 +3,12 @@
 Debugging inference in `RxInfer` can be challenging due to the reactive nature of the inference, undefined order of computations, the use of observables, and generally hard-to-read stack traces in Julia. This page covers several techniques to help you find and fix problems in your model.
 
 !!! tip "Quick reference"
-    - **Trace inference events** — use [`RxInferTraceCallbacks`](@ref) or `trace = true` to record every callback event. See [Trace callbacks](@ref manual-inference-trace-callbacks).
-    - **Trace the free energy** — with `free_energy = true`, the trace holds every node's and every variable's term of it, to find the node that makes it wrong. See [Tracing the free energy](@ref trace-callbacks-free-energy).
-    - **Benchmark performance** — use [`RxInferBenchmarkCallbacks`](@ref) or `benchmark = true` to collect timing statistics. See [Benchmark callbacks](@ref manual-inference-benchmark-callbacks).
-    - **Custom callbacks** — use the [Callbacks](@ref manual-inference-callbacks) system to inject arbitrary logic at any point during inference.
+    - **Find known problems first**: replace `infer` with [`check_model`](@ref) to find priors, constraints, and initial values that stop inference. See [Check a model before inference](@ref check).
+    - **Look at the model**: [`visualize_model`](@ref) draws its structure. See [Model structure visualization](@ref user-guide-model-specification-visualization).
+    - **Trace inference events**: use [`RxInferTraceCallbacks`](@ref) or `trace = true` to record every callback event. See [Trace callbacks](@ref manual-inference-trace-callbacks).
+    - **Trace the free energy**: with `free_energy = true`, the trace holds every node's and every variable's term of it, to find the node that makes it wrong. See [Tracing the free energy](@ref trace-callbacks-free-energy).
+    - **Benchmark performance**: use [`RxInferBenchmarkCallbacks`](@ref) or `benchmark = true` to collect timing statistics. See [Benchmark callbacks](@ref manual-inference-benchmark-callbacks).
+    - **Custom callbacks**: use the [Callbacks](@ref manual-inference-callbacks) system to run your own functions during inference.
 
 ## Getting Help from the Community
 
@@ -18,7 +20,7 @@ When you encounter issues that are difficult to debug, the RxInfer community is 
 
 ## [Using callbacks to inspect the inference procedure](@id user-guide-debugging-callbacks)
 
-The [Callbacks](@ref manual-inference-callbacks) system lets you inject custom logic at specific moments during inference — for example, to print intermediate posteriors, track the order of updates, or collect diagnostics.
+The [Callbacks](@ref manual-inference-callbacks) system runs your own functions at specific moments during inference, for example to print intermediate posteriors, track the order of updates, or collect diagnostics.
 
 Below we show an application of callbacks to a model containing both scalar and vectorized latent variables.
 
@@ -88,6 +90,12 @@ result = infer(
 nothing #hide
 ```
 
+The structure of this model:
+
+```@example debugging-with-callbacks
+result.model.structure
+```
+
 We can see that the callback has been correctly executed for each intermediate variational iteration, correctly handling both the scalar `θ` and the vector `u`.
 
 ```@example debugging-with-callbacks
@@ -102,7 +110,7 @@ nothing #hide
 !!! tip
     For the full API reference, see the dedicated [Trace callbacks](@ref manual-inference-trace-callbacks) page.
 
-For a quick overview of _which_ events fired and in what order, use [`RxInferTraceCallbacks`](@ref) (or pass `trace = true` to [`infer`](@ref)). This records every callback event — both RxInfer-level and ReactiveMP-level — as a [`TracedEvent`](@ref), making it easy to inspect the full inference lifecycle after the fact.
+For a quick overview of _which_ events fired and in what order, use [`RxInferTraceCallbacks`](@ref) (or pass `trace = true` to [`infer`](@ref)). This records every callback event of RxInfer and ReactiveMP as a [`TracedEvent`](@ref), which you can inspect after inference.
 
 ```@example debugging-with-callbacks
 using RxInfer
@@ -136,7 +144,7 @@ println("Number of before_iteration events: ", length(before_iters))
 
 ## [Tracing individual message computations](@id user-guide-debugging-message-computations)
 
-The `on_marginal_update` callback shown above reports posteriors as they become available. To trace finer-grained events — every individual rule invocation, message product, or marginal computation — use the lower-level message-passing callbacks such as `before_message_rule_call` and `after_message_rule_call`. See the [Callbacks](@ref manual-inference-callbacks) page for the full list of available events and their fields.
+The `on_marginal_update` callback shown above reports posteriors as they become available. To trace smaller events, such as each rule call, message product, or marginal computation, use the lower-level message-passing callbacks such as `before_message_rule_call` and `after_message_rule_call`. See the [Callbacks](@ref manual-inference-callbacks) page for the full list of available events and their fields.
 
 For a drop-in solution that records every event (iteration boundaries, rule calls, marginal updates, ...) into a structured log you can filter and inspect after inference, use [`RxInferTraceCallbacks`](@ref) or pass `trace = true` to [`infer`](@ref). See [Trace callbacks](@ref manual-inference-trace-callbacks) for details.
 
@@ -196,6 +204,12 @@ for i in 1:3  # Usually you'd want more runs for better statistics
 end
 ```
 
+The structure of this model:
+
+```@example debugging-with-callbacks
+visualize_model(iid_normal() | (y = dataset,))
+```
+
 To nicely display the statistics, install the `PrettyTables.jl` package.
 It is not bundled with `RxInfer` by default, but if installed, it makes the output more readable.
 
@@ -246,7 +260,13 @@ result = infer(
 )
 ```
 
-The model runs without errors. But when we plot the posterior distribution for $\theta$, something's wrong — the posterior seems to be a flat distribution:
+The structure of this model:
+
+```@example addoncoin
+result.model.structure
+```
+
+The model runs without errors. But when we plot the posterior distribution for $\theta$, something is wrong. The posterior seems to be flat:
 
 ```@example addoncoin
 
@@ -284,7 +304,7 @@ $$\underbrace{\overrightarrow{\mu}_{θ}(θ)}_{\substack{ \text{outgoing}\\ \text
 
 The posterior has a second shape parameter on the order of `1e12`. Our plot failed because a Beta distribution with such a parameter cannot be accurately depicted using the range of $\theta$ we used in the code block above. So why does the posterior have this parameter?
 
-The messages from the observations `[2]` to `[5]` have small parameters. The message from the prior `[1]` has the unusual parameter `1e12`. If we look back at the model, the parameter was set to `huge` (which is a reserved keyword meaning `1e12`). Reducing the prior parameter will ensure the posterior has a reasonable parameter as well.
+The messages from the observations `[2]` to `[5]` have small parameters. The message from the prior `[1]` has the unusual parameter `1e12`. If we look back at the model, the parameter was set to `huge` (a constant that `RxInfer` exports, equal to `1e12`). Reducing the prior parameter will ensure the posterior has a reasonable parameter as well.
 
 ```@example addoncoin
 @model function coin_model(x)
@@ -296,6 +316,12 @@ result = infer(
     model = coin_model(),
     data  = (x = dataset, ),
 )
+```
+
+The structure of this model:
+
+```@example addoncoin
+result.model.structure
 ```
 
 ```@example addoncoin

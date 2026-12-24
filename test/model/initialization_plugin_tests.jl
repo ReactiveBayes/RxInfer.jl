@@ -155,7 +155,7 @@ end
         GeneralSubModelInit,
         getgeneralsubmodelinit,
         getspecificsubmodelinit
-    import GraphPPL: FactorID, hasextra
+    import GraphPPL: FactorID, has_extra
 
     init = InitSpecification()
     push!(init, GeneralSubModelInit(sin, InitSpecification()))
@@ -190,7 +190,7 @@ end
         apply_init!,
         InitMsgExtraKey,
         InitMarExtraKey
-    import GraphPPL: create_model, getcontext, getextra, hasextra
+    import GraphPPL: create_model, get_context, get_extra, has_extra
 
     @model function gcv(κ, ω, z, x, y)
         log_σ := κ * z + ω
@@ -207,9 +207,19 @@ end
         end
     end
 
+    # The extra fields that `apply_init!` writes must be declared by a plugin
+    struct DeclareInitFields end
+    GraphPPL.variable_fields(::Type{DeclareInitFields}) =
+        GraphPPL.variable_fields(RxInfer.InitializationPlugin)
+    create_gcv_model() = create_model(
+        GraphPPL.with_plugins(
+            gcv_collection(), GraphPPL.PluginsCollection(DeclareInitFields())
+        ),
+    )
+
     # Test apply init marginal for top level variable
-    model = create_model(gcv_collection())
-    context = getcontext(model)
+    model = create_gcv_model()
+    context = get_context(model)
     init = InitSpecification(
         [
             InitObject(
@@ -222,16 +232,16 @@ end
         [],
     )
     apply_init!(model, context, init)
-    node = context[:κ]
-    @test !hasextra(model[node], InitMsgExtraKey)
-    @test getextra(model[node], InitMarExtraKey) == Normal(0, 1)
-    node = context[:ω]
-    @test !hasextra(model[node], InitMsgExtraKey)
-    @test !hasextra(model[node], InitMarExtraKey)
+    node = GraphPPL.get_variable(context, :κ)
+    @test !has_extra(GraphPPL.get_variable_data(model, node), InitMsgExtraKey)
+    @test get_extra(GraphPPL.get_variable_data(model, node), InitMarExtraKey) == Normal(0, 1)
+    node = GraphPPL.get_variable(context, :ω)
+    @test !has_extra(GraphPPL.get_variable_data(model, node), InitMsgExtraKey)
+    @test !has_extra(GraphPPL.get_variable_data(model, node), InitMarExtraKey)
 
     # Test apply init marginal for top level variable
-    model = create_model(gcv_collection())
-    context = getcontext(model)
+    model = create_gcv_model()
+    context = get_context(model)
     init = InitSpecification(
         [
             InitObject(
@@ -244,16 +254,16 @@ end
         [],
     )
     apply_init!(model, context, init)
-    node = context[:κ]
-    @test getextra(model[node], InitMsgExtraKey) == Normal(0, 1)
-    @test !hasextra(model[node], InitMarExtraKey)
-    node = context[:ω]
-    @test !hasextra(model[node], InitMsgExtraKey)
-    @test !hasextra(model[node], InitMarExtraKey)
+    node = GraphPPL.get_variable(context, :κ)
+    @test get_extra(GraphPPL.get_variable_data(model, node), InitMsgExtraKey) == Normal(0, 1)
+    @test !has_extra(GraphPPL.get_variable_data(model, node), InitMarExtraKey)
+    node = GraphPPL.get_variable(context, :ω)
+    @test !has_extra(GraphPPL.get_variable_data(model, node), InitMsgExtraKey)
+    @test !has_extra(GraphPPL.get_variable_data(model, node), InitMarExtraKey)
 
     # Test apply init marginal for a vector of variables
-    model = create_model(gcv_collection())
-    context = getcontext(model)
+    model = create_gcv_model()
+    context = get_context(model)
     init = InitSpecification(
         [
             InitObject(
@@ -266,18 +276,18 @@ end
         [],
     )
     apply_init!(model, context, init)
-    node_c = context[:x]
+    node_c = GraphPPL.get_variable(context, :x)
     for node in node_c
-        @test getextra(model[node], InitMsgExtraKey) == Normal(0, 1)
-        @test !hasextra(model[node], InitMarExtraKey)
+        @test get_extra(GraphPPL.get_variable_data(model, node), InitMsgExtraKey) == Normal(0, 1)
+        @test !has_extra(GraphPPL.get_variable_data(model, node), InitMarExtraKey)
     end
-    node = context[:ω]
-    @test !hasextra(model[node], InitMsgExtraKey)
-    @test !hasextra(model[node], InitMarExtraKey)
+    node = GraphPPL.get_variable(context, :ω)
+    @test !has_extra(GraphPPL.get_variable_data(model, node), InitMsgExtraKey)
+    @test !has_extra(GraphPPL.get_variable_data(model, node), InitMarExtraKey)
 
     # Test apply init message for a vector of variables
-    model = create_model(gcv_collection())
-    context = getcontext(model)
+    model = create_gcv_model()
+    context = get_context(model)
     init = InitSpecification(
         [
             InitObject(
@@ -290,18 +300,18 @@ end
         [],
     )
     apply_init!(model, context, init)
-    node_c = context[:x]
+    node_c = GraphPPL.get_variable(context, :x)
     for node in node_c
-        @test !hasextra(model[node], InitMsgExtraKey)
-        @test getextra(model[node], InitMarExtraKey) == Normal(0, 1)
+        @test !has_extra(GraphPPL.get_variable_data(model, node), InitMsgExtraKey)
+        @test get_extra(GraphPPL.get_variable_data(model, node), InitMarExtraKey) == Normal(0, 1)
     end
-    node = context[:ω]
-    @test !hasextra(model[node], InitMsgExtraKey)
-    @test !hasextra(model[node], InitMarExtraKey)
+    node = GraphPPL.get_variable(context, :ω)
+    @test !has_extra(GraphPPL.get_variable_data(model, node), InitMsgExtraKey)
+    @test !has_extra(GraphPPL.get_variable_data(model, node), InitMarExtraKey)
 
     # Test apply init message for an element of a vector
-    model = create_model(gcv_collection())
-    context = getcontext(model)
+    model = create_gcv_model()
+    context = get_context(model)
     init = InitSpecification(
         [
             InitObject(
@@ -312,18 +322,18 @@ end
         [],
     )
     apply_init!(model, context, init)
-    node = context[:x][1]
-    @test !hasextra(model[node], InitMsgExtraKey)
-    @test getextra(model[node], InitMarExtraKey) == Normal(0, 1)
+    node = GraphPPL.get_variable(context, :x)[1]
+    @test !has_extra(GraphPPL.get_variable_data(model, node), InitMsgExtraKey)
+    @test get_extra(GraphPPL.get_variable_data(model, node), InitMarExtraKey) == Normal(0, 1)
     for i in 2:10
-        lnode = context[:x][i]
-        @test !hasextra(model[lnode], InitMsgExtraKey)
-        @test !hasextra(model[lnode], InitMarExtraKey)
+        lnode = GraphPPL.get_variable(context, :x)[i]
+        @test !has_extra(GraphPPL.get_variable_data(model, lnode), InitMsgExtraKey)
+        @test !has_extra(GraphPPL.get_variable_data(model, lnode), InitMarExtraKey)
     end
 
     # Test apply init message for an element of a vector
-    model = create_model(gcv_collection())
-    context = getcontext(model)
+    model = create_gcv_model()
+    context = get_context(model)
     init = InitSpecification(
         [
             InitObject(
@@ -334,18 +344,18 @@ end
         [],
     )
     apply_init!(model, context, init)
-    node = context[:x][1]
-    @test getextra(model[node], InitMsgExtraKey) == Normal(0, 1)
-    @test !hasextra(model[node], InitMarExtraKey)
+    node = GraphPPL.get_variable(context, :x)[1]
+    @test get_extra(GraphPPL.get_variable_data(model, node), InitMsgExtraKey) == Normal(0, 1)
+    @test !has_extra(GraphPPL.get_variable_data(model, node), InitMarExtraKey)
     for i in 2:10
-        lnode = context[:x][i]
-        @test !hasextra(model[lnode], InitMsgExtraKey)
-        @test !hasextra(model[lnode], InitMarExtraKey)
+        lnode = GraphPPL.get_variable(context, :x)[i]
+        @test !has_extra(GraphPPL.get_variable_data(model, lnode), InitMsgExtraKey)
+        @test !has_extra(GraphPPL.get_variable_data(model, lnode), InitMarExtraKey)
     end
 
     # Test apply init message for a specific submodel
-    model = create_model(gcv_collection())
-    context = getcontext(model)
+    model = create_gcv_model()
+    context = get_context(model)
     init = InitSpecification(
         [],
         [
@@ -367,18 +377,18 @@ end
         ],
     )
     apply_init!(model, context, init)
-    node = context[gcv, 1][:log_σ]
-    @test !hasextra(model[node], InitMsgExtraKey)
-    @test getextra(model[node], InitMarExtraKey) == Normal(0, 1)
+    node = GraphPPL.get_variable(GraphPPL.get_child(context, gcv, 1), :log_σ)
+    @test !has_extra(GraphPPL.get_variable_data(model, node), InitMsgExtraKey)
+    @test get_extra(GraphPPL.get_variable_data(model, node), InitMarExtraKey) == Normal(0, 1)
     for i in 2:10
-        lnode = context[gcv, i][:log_σ]
-        @test !hasextra(model[lnode], InitMsgExtraKey)
-        @test !hasextra(model[lnode], InitMarExtraKey)
+        lnode = GraphPPL.get_variable(GraphPPL.get_child(context, gcv, i), :log_σ)
+        @test !has_extra(GraphPPL.get_variable_data(model, lnode), InitMsgExtraKey)
+        @test !has_extra(GraphPPL.get_variable_data(model, lnode), InitMarExtraKey)
     end
 
     # Test apply init marginal for a specific submodel
-    model = create_model(gcv_collection())
-    context = getcontext(model)
+    model = create_gcv_model()
+    context = get_context(model)
     init = InitSpecification(
         [],
         [
@@ -400,18 +410,18 @@ end
         ],
     )
     apply_init!(model, context, init)
-    node = context[gcv, 1][:log_σ]
-    @test getextra(model[node], InitMsgExtraKey) == Normal(0, 1)
-    @test !hasextra(model[node], InitMarExtraKey)
+    node = GraphPPL.get_variable(GraphPPL.get_child(context, gcv, 1), :log_σ)
+    @test get_extra(GraphPPL.get_variable_data(model, node), InitMsgExtraKey) == Normal(0, 1)
+    @test !has_extra(GraphPPL.get_variable_data(model, node), InitMarExtraKey)
     for i in 2:10
-        lnode = context[gcv, i][:log_σ]
-        @test !hasextra(model[lnode], InitMsgExtraKey)
-        @test !hasextra(model[lnode], InitMarExtraKey)
+        lnode = GraphPPL.get_variable(GraphPPL.get_child(context, gcv, i), :log_σ)
+        @test !has_extra(GraphPPL.get_variable_data(model, lnode), InitMsgExtraKey)
+        @test !has_extra(GraphPPL.get_variable_data(model, lnode), InitMarExtraKey)
     end
 
     # Test apply init marginal for a general submodel
-    model = create_model(gcv_collection())
-    context = getcontext(model)
+    model = create_gcv_model()
+    context = get_context(model)
     init = InitSpecification(
         [],
         [
@@ -434,14 +444,14 @@ end
     )
     apply_init!(model, context, init)
     for i in 1:10
-        lnode = context[gcv, i][:log_σ]
-        @test !hasextra(model[lnode], InitMsgExtraKey)
-        @test getextra(model[lnode], InitMarExtraKey) == Normal(0, 1)
+        lnode = GraphPPL.get_variable(GraphPPL.get_child(context, gcv, i), :log_σ)
+        @test !has_extra(GraphPPL.get_variable_data(model, lnode), InitMsgExtraKey)
+        @test get_extra(GraphPPL.get_variable_data(model, lnode), InitMarExtraKey) == Normal(0, 1)
     end
 
     # Test apply init message for a general submodel
-    model = create_model(gcv_collection())
-    context = getcontext(model)
+    model = create_gcv_model()
+    context = get_context(model)
     init = InitSpecification(
         [],
         [
@@ -464,9 +474,9 @@ end
     )
     apply_init!(model, context, init)
     for i in 1:10
-        lnode = context[gcv, i][:log_σ]
-        @test getextra(model[lnode], InitMsgExtraKey) == Normal(0, 1)
-        @test !hasextra(model[lnode], InitMarExtraKey)
+        lnode = GraphPPL.get_variable(GraphPPL.get_child(context, gcv, i), :log_σ)
+        @test get_extra(GraphPPL.get_variable_data(model, lnode), InitMsgExtraKey) == Normal(0, 1)
+        @test !has_extra(GraphPPL.get_variable_data(model, lnode), InitMarExtraKey)
     end
 end
 
@@ -1104,14 +1114,14 @@ end
         ),
     )
 
-    for node in filter(GraphPPL.as_variable(:x), model)
-        @test GraphPPL.hasextra(model[node], RxInfer.InitMarExtraKey)
-        @test GraphPPL.getextra(model[node], RxInfer.InitMarExtraKey) ==
+    for node in GraphPPL.filter_variables(GraphPPL.as_variable(:x), model)
+        @test GraphPPL.has_extra(GraphPPL.get_variable_data(model, node), RxInfer.InitMarExtraKey)
+        @test GraphPPL.get_extra(GraphPPL.get_variable_data(model, node), RxInfer.InitMarExtraKey) ==
             vague(NormalMeanVariance)
     end
-    for node in filter(GraphPPL.as_variable(:γ), model)
-        @test GraphPPL.hasextra(model[node], RxInfer.InitMarExtraKey)
-        @test GraphPPL.getextra(model[node], RxInfer.InitMarExtraKey) ==
+    for node in GraphPPL.filter_variables(GraphPPL.as_variable(:γ), model)
+        @test GraphPPL.has_extra(GraphPPL.get_variable_data(model, node), RxInfer.InitMarExtraKey)
+        @test GraphPPL.get_extra(GraphPPL.get_variable_data(model, node), RxInfer.InitMarExtraKey) ==
             vague(GammaShapeRate)
     end
 
@@ -1143,9 +1153,9 @@ end
         ),
     )
 
-    for node in filter(GraphPPL.as_variable(:x), model)
-        @test GraphPPL.hasextra(model[node], RxInfer.InitMarExtraKey)
-        @test GraphPPL.getextra(model[node], RxInfer.InitMarExtraKey) ==
+    for node in GraphPPL.filter_variables(GraphPPL.as_variable(:x), model)
+        @test GraphPPL.has_extra(GraphPPL.get_variable_data(model, node), RxInfer.InitMarExtraKey)
+        @test GraphPPL.get_extra(GraphPPL.get_variable_data(model, node), RxInfer.InitMarExtraKey) ==
             vague(NormalMeanVariance)
     end
 
@@ -1160,9 +1170,9 @@ end
         ),
     )
 
-    for node in filter(GraphPPL.as_variable(:x), model)
-        @test GraphPPL.hasextra(model[node], RxInfer.InitMarExtraKey)
-        @test GraphPPL.getextra(model[node], RxInfer.InitMarExtraKey) ==
+    for node in GraphPPL.filter_variables(GraphPPL.as_variable(:x), model)
+        @test GraphPPL.has_extra(GraphPPL.get_variable_data(model, node), RxInfer.InitMarExtraKey)
+        @test GraphPPL.get_extra(GraphPPL.get_variable_data(model, node), RxInfer.InitMarExtraKey) ==
             vague(NormalMeanVariance)
     end
 end
@@ -1190,7 +1200,7 @@ end
             GraphPPL.PluginsCollection(RxInfer.InitializationPlugin()),
         ),
     )
-    @test GraphPPL.getextra(model[model[][:x]], RxInfer.InitMarExtraKey) ==
+    @test GraphPPL.get_extra(GraphPPL.get_variable_data(model, GraphPPL.get_variable(GraphPPL.get_context(model), :x)), RxInfer.InitMarExtraKey) ==
         NormalMeanVariance(0, 1.0e12)
 end
 
@@ -1240,11 +1250,11 @@ end
             ),
         ),
     )
-    node = GraphPPL.getcontext(model)[:s]
-    @test GraphPPL.hasextra(model[node], RxInfer.InitMarExtraKey)
-    @test GraphPPL.getextra(model[node], RxInfer.InitMarExtraKey) ==
+    node = GraphPPL.get_variable(GraphPPL.get_context(model), :s)
+    @test GraphPPL.has_extra(GraphPPL.get_variable_data(model, node), RxInfer.InitMarExtraKey)
+    @test GraphPPL.get_extra(GraphPPL.get_variable_data(model, node), RxInfer.InitMarExtraKey) ==
         Distributions.Gamma(1.0, 1.0)
-    @test GraphPPL.getextra(model[node], RxInfer.InitMarExtraKey) isa
+    @test GraphPPL.get_extra(GraphPPL.get_variable_data(model, node), RxInfer.InitMarExtraKey) isa
         Distributions.Gamma{Float64}
 
     # GammaShapeScale without kwargs
@@ -1258,11 +1268,11 @@ end
             GraphPPL.PluginsCollection(RxInfer.InitializationPlugin(init_gss)),
         ),
     )
-    node = GraphPPL.getcontext(model)[:s]
-    @test GraphPPL.hasextra(model[node], RxInfer.InitMarExtraKey)
-    @test GraphPPL.getextra(model[node], RxInfer.InitMarExtraKey) ==
+    node = GraphPPL.get_variable(GraphPPL.get_context(model), :s)
+    @test GraphPPL.has_extra(GraphPPL.get_variable_data(model, node), RxInfer.InitMarExtraKey)
+    @test GraphPPL.get_extra(GraphPPL.get_variable_data(model, node), RxInfer.InitMarExtraKey) ==
         Distributions.Gamma(1.0, 1.0)
-    @test GraphPPL.getextra(model[node], RxInfer.InitMarExtraKey) isa
+    @test GraphPPL.get_extra(GraphPPL.get_variable_data(model, node), RxInfer.InitMarExtraKey) isa
         Distributions.Gamma{Float64}
 end
 
@@ -1283,10 +1293,10 @@ end
     import GraphPPL:
         create_model,
         with_plugins,
-        getcontext,
-        getextra,
-        hasextra,
-        context_options
+        get_context,
+        get_extra,
+        has_extra,
+        get_options
     import RxInfer: InitMarExtraKey, InitSpecification
 
     @model function inline_init_inner(x, m, v)
@@ -1335,12 +1345,12 @@ end
             GraphPPL.PluginsCollection(RxInfer.InitializationPlugin()),
         ),
     )
-    context = getcontext(model)
-    inner_context = context[inline_init_inner, 1]
-    @test get(context_options(inner_context), :initialization, nothing) isa
+    context = get_context(model)
+    inner_context = GraphPPL.get_child(context, inline_init_inner, 1)
+    @test get(get_options(inner_context), :initialization, nothing) isa
         InitSpecification
-    @test getextra(
-        model[GraphPPL.unroll(inner_context[:x])], InitMarExtraKey
+    @test get_extra(
+        GraphPPL.get_variable_data(model, GraphPPL.unroll(GraphPPL.get_variable(inner_context, :x))), InitMarExtraKey
     ) == NormalMeanVariance(2.0, 3.0)
 
     model = create_model(
@@ -1349,12 +1359,12 @@ end
             GraphPPL.PluginsCollection(RxInfer.InitializationPlugin()),
         ),
     )
-    context = getcontext(model)
-    inner_context = context[inline_init_inner, 1]
-    @test get(context_options(inner_context), :initialization, nothing) isa
+    context = get_context(model)
+    inner_context = GraphPPL.get_child(context, inline_init_inner, 1)
+    @test get(get_options(inner_context), :initialization, nothing) isa
         InitSpecification
-    @test getextra(
-        model[GraphPPL.unroll(inner_context[:x])], InitMarExtraKey
+    @test get_extra(
+        GraphPPL.get_variable_data(model, GraphPPL.unroll(GraphPPL.get_variable(inner_context, :x))), InitMarExtraKey
     ) == NormalMeanVariance(4.0, 5.0)
 
     model = create_model(
@@ -1363,10 +1373,10 @@ end
             GraphPPL.PluginsCollection(RxInfer.InitializationPlugin()),
         ),
     )
-    context = getcontext(model)
-    inner_context = context[inline_init_middle, 1][inline_init_inner, 1]
-    @test getextra(
-        model[GraphPPL.unroll(inner_context[:x])], InitMarExtraKey
+    context = get_context(model)
+    inner_context = GraphPPL.get_child(GraphPPL.get_child(context, inline_init_middle, 1), inline_init_inner, 1)
+    @test get_extra(
+        GraphPPL.get_variable_data(model, GraphPPL.unroll(GraphPPL.get_variable(inner_context, :x))), InitMarExtraKey
     ) == NormalMeanVariance(2.0, 3.0)
 
     external_init = @initialization begin
@@ -1382,10 +1392,10 @@ end
             ),
         ),
     )
-    context = getcontext(model)
-    inner_context = context[inline_init_inner, 1]
-    @test getextra(
-        model[GraphPPL.unroll(inner_context[:x])], InitMarExtraKey
+    context = get_context(model)
+    inner_context = GraphPPL.get_child(context, inline_init_inner, 1)
+    @test get_extra(
+        GraphPPL.get_variable_data(model, GraphPPL.unroll(GraphPPL.get_variable(inner_context, :x))), InitMarExtraKey
     ) == NormalMeanVariance(5.0, 6.0)
 end
 
@@ -1394,10 +1404,10 @@ end
     import GraphPPL:
         create_model,
         with_plugins,
-        getcontext,
-        getextra,
-        hasextra,
-        context_options,
+        get_context,
+        get_extra,
+        has_extra,
+        get_options,
         VariationalConstraintsPlugin,
         PluginsCollection
     import RxInfer: InitMarExtraKey
@@ -1433,23 +1443,23 @@ end
             ),
         ),
     )
-    context = getcontext(model)
-    inner_context = context[inline_options_inner, 1]
-    node = inner_context[NormalMeanVariance, 2]
+    context = get_context(model)
+    inner_context = GraphPPL.get_child(context, inline_options_inner, 1)
+    node = GraphPPL.get_factor_node(inner_context, NormalMeanVariance, 2)
 
-    @test haskey(context_options(inner_context), :constraints)
-    @test haskey(context_options(inner_context), :initialization)
-    @test hasextra(model[node], :factorization_constraint_indices)
-    @test Tuple.(getextra(model[node], :factorization_constraint_indices)) ==
+    @test haskey(get_options(inner_context), :constraints)
+    @test haskey(get_options(inner_context), :initialization)
+    @test has_extra(GraphPPL.get_factor_data(model, node), :factorization_constraint_indices)
+    @test Tuple.(get_extra(GraphPPL.get_factor_data(model, node), :factorization_constraint_indices)) ==
         ((1,), (2,), (3,))
-    @test getextra(
-        model[GraphPPL.unroll(inner_context[:theta])], InitMarExtraKey
+    @test get_extra(
+        GraphPPL.get_variable_data(model, GraphPPL.unroll(GraphPPL.get_variable(inner_context, :theta))), InitMarExtraKey
     ) == NormalMeanVariance(2.0, 3.0)
 end
 
 @testitem "@initialization macro creates working InitSpecification in all forms" begin
     using RxInfer
-    import GraphPPL: create_model, with_plugins, getcontext, getextra, hasextra
+    import GraphPPL: create_model, with_plugins, get_context, get_extra, has_extra
     import RxInfer: InitMarExtraKey, InitMsgExtraKey
 
     @model function test_submodel(x, m, v)
@@ -1486,9 +1496,9 @@ end
             ),
         ),
     )
-    context = getcontext(model)
-    @test !hasextra(model[context[:x]], InitMarExtraKey)
-    @test !hasextra(model[context[:x]], InitMsgExtraKey)
+    context = get_context(model)
+    @test !has_extra(GraphPPL.get_variable_data(model, GraphPPL.get_variable(context, :x)), InitMarExtraKey)
+    @test !has_extra(GraphPPL.get_variable_data(model, GraphPPL.get_variable(context, :x)), InitMsgExtraKey)
 
     # Test 2: Block with single marginal init works
     single_marginal = @initialization begin
@@ -1502,11 +1512,11 @@ end
             ),
         ),
     )
-    context = getcontext(model)
-    @test hasextra(model[context[:x]], InitMarExtraKey)
-    @test getextra(model[context[:x]], InitMarExtraKey) ==
+    context = get_context(model)
+    @test has_extra(GraphPPL.get_variable_data(model, GraphPPL.get_variable(context, :x)), InitMarExtraKey)
+    @test get_extra(GraphPPL.get_variable_data(model, GraphPPL.get_variable(context, :x)), InitMarExtraKey) ==
         NormalMeanVariance(0, 1)
-    @test !hasextra(model[context[:y]], InitMarExtraKey)
+    @test !has_extra(GraphPPL.get_variable_data(model, GraphPPL.get_variable(context, :y)), InitMarExtraKey)
 
     # Test 3: Block with single message init works
     single_message = @initialization begin
@@ -1520,11 +1530,11 @@ end
             ),
         ),
     )
-    context = getcontext(model)
-    @test hasextra(model[context[:z]], InitMsgExtraKey)
-    @test getextra(model[context[:z]], InitMsgExtraKey) ==
+    context = get_context(model)
+    @test has_extra(GraphPPL.get_variable_data(model, GraphPPL.get_variable(context, :z)), InitMsgExtraKey)
+    @test get_extra(GraphPPL.get_variable_data(model, GraphPPL.get_variable(context, :z)), InitMsgExtraKey) ==
         NormalMeanVariance(0, 1)
-    @test !hasextra(model[context[:x]], InitMsgExtraKey)
+    @test !has_extra(GraphPPL.get_variable_data(model, GraphPPL.get_variable(context, :x)), InitMsgExtraKey)
 
     # Test 4: Block with multiple inits (marginal and message) works
     multiple_inits = @initialization begin
@@ -1540,12 +1550,12 @@ end
             ),
         ),
     )
-    context = getcontext(model)
-    @test getextra(model[context[:x]], InitMarExtraKey) ==
+    context = get_context(model)
+    @test get_extra(GraphPPL.get_variable_data(model, GraphPPL.get_variable(context, :x)), InitMarExtraKey) ==
         NormalMeanVariance(0, 1)
-    @test getextra(model[context[:y]], InitMsgExtraKey) ==
+    @test get_extra(GraphPPL.get_variable_data(model, GraphPPL.get_variable(context, :y)), InitMsgExtraKey) ==
         NormalMeanPrecision(0, 1)
-    @test getextra(model[context[:z]], InitMarExtraKey) ==
+    @test get_extra(GraphPPL.get_variable_data(model, GraphPPL.get_variable(context, :z)), InitMarExtraKey) ==
         vague(NormalMeanVariance)
 
     # Test 5: Block with indexed variables works
@@ -1562,15 +1572,15 @@ end
             ),
         ),
     )
-    context = getcontext(model)
-    @test getextra(model[context[:x][1]], InitMarExtraKey) ==
+    context = get_context(model)
+    @test get_extra(GraphPPL.get_variable_data(model, GraphPPL.get_variable(context, :x)[1]), InitMarExtraKey) ==
         NormalMeanVariance(0, 1)
-    @test getextra(model[context[:x][2]], InitMarExtraKey) ==
+    @test get_extra(GraphPPL.get_variable_data(model, GraphPPL.get_variable(context, :x)[2]), InitMarExtraKey) ==
         NormalMeanVariance(1, 1)
-    @test getextra(model[context[:y][1]], InitMsgExtraKey) ==
+    @test get_extra(GraphPPL.get_variable_data(model, GraphPPL.get_variable(context, :y)[1]), InitMsgExtraKey) ==
         NormalMeanVariance(0, 1)
-    @test !hasextra(model[context[:x][3]], InitMarExtraKey)
-    @test !hasextra(model[context[:y][2]], InitMsgExtraKey)
+    @test !has_extra(GraphPPL.get_variable_data(model, GraphPPL.get_variable(context, :x)[3]), InitMarExtraKey)
+    @test !has_extra(GraphPPL.get_variable_data(model, GraphPPL.get_variable(context, :y)[2]), InitMsgExtraKey)
 
     # Test 6: Block with general submodel init works
     general_submodel = @initialization begin
@@ -1587,12 +1597,12 @@ end
             ),
         ),
     )
-    context = getcontext(model)
-    @test getextra(model[context[:x]], InitMarExtraKey) ==
+    context = get_context(model)
+    @test get_extra(GraphPPL.get_variable_data(model, GraphPPL.get_variable(context, :x)), InitMarExtraKey) ==
         NormalMeanVariance(0, 1)
     for i in 1:3
-        @test getextra(
-            model[GraphPPL.unroll(context[test_submodel, i][:x])],
+        @test get_extra(
+            GraphPPL.get_variable_data(model, GraphPPL.unroll(GraphPPL.get_variable(GraphPPL.get_child(context, test_submodel, i), :x))),
             InitMarExtraKey,
         ) == NormalMeanVariance(0, 1)
     end
@@ -1612,15 +1622,15 @@ end
             ),
         ),
     )
-    context = getcontext(model)
-    @test getextra(model[context[:x]], InitMarExtraKey) ==
+    context = get_context(model)
+    @test get_extra(GraphPPL.get_variable_data(model, GraphPPL.get_variable(context, :x)), InitMarExtraKey) ==
         NormalMeanVariance(0, 1)
-    @test getextra(
-        model[GraphPPL.unroll(context[test_submodel, 1][:x])], InitMarExtraKey
+    @test get_extra(
+        GraphPPL.get_variable_data(model, GraphPPL.unroll(GraphPPL.get_variable(GraphPPL.get_child(context, test_submodel, 1), :x))), InitMarExtraKey
     ) == NormalMeanVariance(1, 1)
     for i in 2:3
-        @test !hasextra(
-            model[GraphPPL.unroll(context[test_submodel, i][:x])],
+        @test !has_extra(
+            GraphPPL.get_variable_data(model, GraphPPL.unroll(GraphPPL.get_variable(GraphPPL.get_child(context, test_submodel, i), :x))),
             InitMarExtraKey,
         )
     end
@@ -1643,15 +1653,15 @@ end
             ),
         ),
     )
-    context = getcontext(model)
-    @test getextra(model[context[:x]], InitMarExtraKey) ==
+    context = get_context(model)
+    @test get_extra(GraphPPL.get_variable_data(model, GraphPPL.get_variable(context, :x)), InitMarExtraKey) ==
         NormalMeanVariance(0, 1)
-    @test getextra(
-        model[GraphPPL.unroll(context[test_submodel, 1][:x])], InitMarExtraKey
+    @test get_extra(
+        GraphPPL.get_variable_data(model, GraphPPL.unroll(GraphPPL.get_variable(GraphPPL.get_child(context, test_submodel, 1), :x))), InitMarExtraKey
     ) == NormalMeanVariance(2, 1)
     for i in 2:3
-        @test getextra(
-            model[GraphPPL.unroll(context[test_submodel, i][:x])],
+        @test get_extra(
+            GraphPPL.get_variable_data(model, GraphPPL.unroll(GraphPPL.get_variable(GraphPPL.get_child(context, test_submodel, i), :x))),
             InitMarExtraKey,
         ) == NormalMeanVariance(0, 1)
     end
@@ -1675,19 +1685,19 @@ end
             ),
         ),
     )
-    context = getcontext(model)
-    @test getextra(model[context[:x]], InitMarExtraKey) ==
+    context = get_context(model)
+    @test get_extra(GraphPPL.get_variable_data(model, GraphPPL.get_variable(context, :x)), InitMarExtraKey) ==
         NormalMeanVariance(0, 1.0e12)
-    @test getextra(model[context[:y][1]], InitMsgExtraKey) ==
+    @test get_extra(GraphPPL.get_variable_data(model, GraphPPL.get_variable(context, :y)[1]), InitMsgExtraKey) ==
         NormalMeanVariance(0, 1)
-    @test getextra(
-        model[GraphPPL.unroll(context[test_submodel, 1][:x])], InitMarExtraKey
+    @test get_extra(
+        GraphPPL.get_variable_data(model, GraphPPL.unroll(GraphPPL.get_variable(GraphPPL.get_child(context, test_submodel, 1), :x))), InitMarExtraKey
     ) == NormalMeanVariance(0, 1)
-    @test getextra(
-        model[GraphPPL.unroll(context[test_submodel, 2][:x])], InitMarExtraKey
+    @test get_extra(
+        GraphPPL.get_variable_data(model, GraphPPL.unroll(GraphPPL.get_variable(GraphPPL.get_child(context, test_submodel, 2), :x))), InitMarExtraKey
     ) == Dirichlet([1, 1, 1])
-    @test getextra(
-        model[GraphPPL.unroll(context[test_submodel, 3][:x])], InitMarExtraKey
+    @test get_extra(
+        GraphPPL.get_variable_data(model, GraphPPL.unroll(GraphPPL.get_variable(GraphPPL.get_child(context, test_submodel, 3), :x))), InitMarExtraKey
     ) == NormalMeanVariance(0, 1)
 
     # Test 10: Function with no arguments works
@@ -1702,8 +1712,8 @@ end
             ),
         ),
     )
-    context = getcontext(model)
-    @test getextra(model[context[:x]], InitMarExtraKey) ==
+    context = get_context(model)
+    @test get_extra(GraphPPL.get_variable_data(model, GraphPPL.get_variable(context, :x)), InitMarExtraKey) ==
         NormalMeanVariance(0, 1)
 
     # Test 11: Function with positional arguments works
@@ -1721,10 +1731,10 @@ end
             ),
         ),
     )
-    context = getcontext(model)
-    @test getextra(model[context[:x]], InitMarExtraKey) ==
+    context = get_context(model)
+    @test get_extra(GraphPPL.get_variable_data(model, GraphPPL.get_variable(context, :x)), InitMarExtraKey) ==
         NormalMeanVariance(0, 1)
-    @test getextra(model[context[:y]], InitMarExtraKey) ==
+    @test get_extra(GraphPPL.get_variable_data(model, GraphPPL.get_variable(context, :y)), InitMarExtraKey) ==
         NormalMeanVariance(2.0, 1)
 
     # Test 12: Function with keyword arguments works
@@ -1746,10 +1756,10 @@ end
             ),
         ),
     )
-    context = getcontext(model)
-    @test getextra(model[context[:x]], InitMarExtraKey) ==
+    context = get_context(model)
+    @test get_extra(GraphPPL.get_variable_data(model, GraphPPL.get_variable(context, :x)), InitMarExtraKey) ==
         NormalMeanPrecision(0, 1)
-    @test getextra(model[context[:y]], InitMarExtraKey) ==
+    @test get_extra(GraphPPL.get_variable_data(model, GraphPPL.get_variable(context, :y)), InitMarExtraKey) ==
         NormalMeanVariance(3.0, 1)
 
     # Test 13: Function with both positional and keyword arguments works
@@ -1767,10 +1777,10 @@ end
             ),
         ),
     )
-    context = getcontext(model)
-    @test getextra(model[context[:x]], InitMarExtraKey) ==
+    context = get_context(model)
+    @test get_extra(GraphPPL.get_variable_data(model, GraphPPL.get_variable(context, :x)), InitMarExtraKey) ==
         NormalMeanVariance(0, 1)
-    @test getextra(model[context[:y]], InitMarExtraKey) ==
+    @test get_extra(GraphPPL.get_variable_data(model, GraphPPL.get_variable(context, :y)), InitMarExtraKey) ==
         NormalMeanVariance(4.0, 1)
 
     # Test 14: Function with empty body works
@@ -1783,8 +1793,8 @@ end
             ),
         ),
     )
-    context = getcontext(model)
-    @test !hasextra(model[context[:x]], InitMarExtraKey)
+    context = get_context(model)
+    @test !has_extra(GraphPPL.get_variable_data(model, GraphPPL.get_variable(context, :x)), InitMarExtraKey)
 
     # Test 15: Function with submodel init works
     @initialization function init_func_with_submodel(distribution)
@@ -1803,12 +1813,12 @@ end
             ),
         ),
     )
-    context = getcontext(model)
-    @test getextra(model[context[:x]], InitMarExtraKey) ==
+    context = get_context(model)
+    @test get_extra(GraphPPL.get_variable_data(model, GraphPPL.get_variable(context, :x)), InitMarExtraKey) ==
         NormalMeanVariance(0, 1)
     for i in 1:3
-        @test getextra(
-            model[GraphPPL.unroll(context[test_submodel, i][:x])],
+        @test get_extra(
+            GraphPPL.get_variable_data(model, GraphPPL.unroll(GraphPPL.get_variable(GraphPPL.get_child(context, test_submodel, i), :x))),
             InitMarExtraKey,
         ) == NormalMeanVariance(0, 1)
     end
@@ -1830,16 +1840,16 @@ end
             ),
         ),
     )
-    context1 = getcontext(model1)
-    context2 = getcontext(model2)
-    @test !hasextra(model1[context1[:x]], InitMarExtraKey)
-    @test !hasextra(model2[context2[:x]], InitMarExtraKey)
+    context1 = get_context(model1)
+    context2 = get_context(model2)
+    @test !has_extra(GraphPPL.get_variable_data(model1, GraphPPL.get_variable(context1, :x)), InitMarExtraKey)
+    @test !has_extra(GraphPPL.get_variable_data(model2, GraphPPL.get_variable(context2, :x)), InitMarExtraKey)
 end
 
 
 @testitem "Initialize assigned indices of sparse arrays" begin
-    import RxInfer: apply_init!, InitMarExtraKey
-    import GraphPPL: create_model, getcontext, getextra
+    import RxInfer: InitMarExtraKey
+    import GraphPPL: create_model, get_context, get_extra
 
     @model function sparse_latents()
         μ[1, 2] ~ NormalMeanVariance(0.0, 1.0)
@@ -1849,13 +1859,27 @@ end
     # A value per node, as a matrix or a flat vector in column-major order, pairs by position.
     values = NormalMeanVariance.(1.0:6.0, 1.0)
     for init in (NormalMeanVariance(4.0, 1.0), reshape(values, 3, 2), values)
-        model = create_model(sparse_latents())
-        context = getcontext(model)
-        apply_init!(model, @initialization(q(μ) = init))
-        nodes = context[:μ]
+        plugin = RxInfer.InitializationPlugin(@initialization(q(μ) = init))
+        model = create_model(
+            GraphPPL.with_plugins(sparse_latents(), GraphPPL.PluginsCollection(plugin))
+        )
+        context = get_context(model)
+        nodes = GraphPPL.get_variable(context, :μ)
         for index in (CartesianIndex(1, 2), CartesianIndex(3, 1))
             expected = init isa AbstractArray ? init[LinearIndices((3, 2))[index]] : init
-            @test getextra(model[nodes[index]], InitMarExtraKey) == expected
+            @test get_extra(GraphPPL.get_variable_data(model, nodes[index]), InitMarExtraKey) == expected
         end
     end
+end
+
+@testitem "@initialization with an unknown name gives the nearest name" begin
+    @model function coin(y)
+        theta ~ Beta(1.0, 1.0)
+        y .~ Bernoulli(theta)
+    end
+
+    run(initialization) = infer(model = coin(), data = (y = [1.0, 0.0],), initialization = initialization)
+    @test_throws "Did you mean `theta`?" run(@initialization(q(thta) = Beta(1.0, 1.0)))
+    @test_throws "The model has the variables `theta`, `y`." run(@initialization(q(nope) = Beta(1.0, 1.0)))
+    @test_throws ArgumentError run(@initialization(μ(nope) = Beta(1.0, 1.0)))
 end

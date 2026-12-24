@@ -99,21 +99,18 @@ end
         is_data,
         is_random,
         is_constant,
-        is_variable,
-        is_factor,
-        getproperties,
-        getcontext
+        get_context,
+        get_variable,
+        get_variable_data
 
     @testset let model = __infer_create_factor_graph_model(
             simple_model_for_infer_create_model(; a = 1, b = 2), (y = 3,)
         )
         @test model isa ProbabilisticModel
         graphicalmodel = getmodel(model)
-        ctx = getcontext(getmodel(model))
-        @test is_variable(graphicalmodel[ctx[:y]])
-        @test is_variable(graphicalmodel[ctx[:x]])
-        @test is_data(getproperties(graphicalmodel[ctx[:y]]))
-        @test is_random(getproperties(graphicalmodel[ctx[:x]]))
+        ctx = get_context(graphicalmodel)
+        @test is_data(get_variable_data(graphicalmodel, get_variable(ctx, :y)))
+        @test is_random(get_variable_data(graphicalmodel, get_variable(ctx, :x)))
     end
 end
 
@@ -2082,6 +2079,36 @@ end
     @test last_invoke.context[:error] === "ErrorException(\"Oops\")"
 end
 
+@testitem "Session should save the explained errors without the model and without paths" begin
+    @model function secret_model_name(y)
+        μ ~ Normal(mean = 0.0, variance = 100.0)
+        τ ~ Gamma(shape = 1.0, rate = 1.0)
+        for i in eachindex(y)
+            y[i] ~ Normal(mean = μ, precision = τ)
+        end
+    end
+    @model function wrong_prior(y)
+        p ~ Normal(mean = 0.0, variance = 1.0)
+        y ~ Bernoulli(p)
+    end
+
+    saved(; arguments...) = begin
+        session = RxInfer.create_session()
+        @test_throws Exception infer(; arguments..., session = session)
+        last(RxInfer.get_session_stats(session, :inference).invokes).context[:error]
+    end
+    data = (y = [123.456, 2.0],)
+    cases = (
+        "MissingFactorizationError" => saved(model = secret_model_name(), data = data),
+        "MissingInitializationError" => saved(model = secret_model_name(), data = data, constraints = MeanField()),
+        "NonConjugatePriorError" => saved(model = wrong_prior(), data = (y = 1.0,)),
+    )
+    for (name, text) in cases
+        @test startswith(text, name)
+        @test !occursin("123.456", text) && !occursin("secret_model_name", text) && !occursin(@__DIR__, text)
+    end
+end
+
 @testitem "Session statistics should be able to handle reactive infer call" begin
     @model function state_space_model_one_time_step(y, x_prev_mean, x_prev_var)
         x_prev ~ Normal(; mean = x_prev_mean, var = x_prev_var)
@@ -2438,4 +2465,101 @@ end
             end
         ),
     )
+end
+
+@testitem "`options` can be an options object in batch and in streaming inference" begin
+    import RxInfer: ReactiveMPInferenceOptions
+
+    @model function coin(y, a, b)
+        θ ~ Beta(a, b)
+        y ~ Bernoulli(θ)
+    end
+    @model function coins(y)
+        θ ~ Beta(1.0, 1.0)
+        y .~ Bernoulli(θ)
+    end
+    y = [1.0, 0.0, 1.0]
+    updates = @autoupdates begin
+        a, b = params(q(θ))
+    end
+    start = @initialization(q(θ) = Beta(1.0, 1.0))
+    named = (limit_stack_depth = 100,)
+    object = convert(ReactiveMPInferenceOptions, named)
+
+    batch(options) = infer(model = coins(), data = (y = y,), options = options).posteriors[:θ]
+    stream(options) = infer(
+        model = coin(), data = (y = y,), autoupdates = updates, initialization = start,
+        options = options, keephistory = 3, autostart = true,
+    ).history[:θ]
+
+    @test batch(object) == batch(named) == Beta(3.0, 2.0)
+    @test stream(object) == stream(named)
+    @test last(stream(object)) == Beta(3.0, 2.0)
+end
+
+@testitem "Streaming inference and check take data in a `Dict`" begin
+    @model function filtering(y, m, v)
+        x_prev ~ Normal(mean = m, variance = v)
+        x ~ Normal(mean = x_prev, variance = 1.0)
+        y ~ Normal(mean = x, variance = 1.0)
+    end
+    updates = @autoupdates begin
+        m, v = mean_var(q(x))
+    end
+    arguments(data) = (
+        model = filtering(), data = data, autoupdates = updates,
+        initialization = @initialization(q(x) = NormalMeanVariance(0.0, 1.0)),
+    )
+    run(data) = infer(; arguments(data)..., keephistory = 2, autostart = true).history[:x]
+    y = [1.0, 2.0]
+    @test run(Dict(:y => y)) == run((y = y,))
+    @test length(run(Dict(:y => y))) == 2
+    @test isempty(check_model(; arguments(Dict(:y => y))...))
+end
+
+@testitem "The error of a datastream reaches the user" begin
+    @model function coin(y, a, b)
+        p ~ Beta(a, b)
+        y ~ Bernoulli(p)
+    end
+    autoupdates = @autoupdates begin
+        a, b = params(q(p))
+    end
+
+    for hint in (true, false)
+        datastream = Subject(@NamedTuple{y::Float64})
+        engine = infer(
+            model = coin(), datastream = datastream, autoupdates = autoupdates, initialization = @initialization(q(p) = Beta(1.0, 1.0)),
+            autostart = true, disable_inference_error_hint = !hint
+        )
+        next!(datastream, (y = 1.0,))
+        # Rocket sends this error outside of any `catch`
+        # The hint stays on, so the CI setting that makes an error of each hint is off here
+        withenv("THROW_ON_INFERENCE_ERROR_HINT" => nothing) do
+            @test_throws ErrorException("the sensor is not connected") error!(datastream, ErrorException("the sensor is not connected"))
+        end
+        @test engine.is_errored
+        @test engine.error == ErrorException("the sensor is not connected")
+    end
+end
+
+@testitem "`local x .~ ...` in a loop gives each step its own variables" begin
+    @model function steps(y)
+        for i in eachindex(y)
+            local x .~ Normal(mean = zeros(1), variance = 1.0)
+            y[i] ~ Normal(mean = x[1], variance = 1.0)
+        end
+    end
+    @model function named_steps(y)
+        for i in eachindex(y)
+            x[i] ~ Normal(mean = 0.0, variance = 1.0)
+            y[i] ~ Normal(mean = x[i], variance = 1.0)
+        end
+    end
+    data = (y = [1.0, 3.0],)
+    result = infer(model = steps(), data = data, free_energy = true)
+    named = infer(model = named_steps(), data = data, free_energy = true)
+    @test mean.(named.posteriors[:x]) ≈ [0.5, 1.5]
+    # Before, both steps used the same `x`, with the free energy of another model
+    @test result.free_energy ≈ named.free_energy
 end

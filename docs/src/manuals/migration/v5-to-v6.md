@@ -74,6 +74,12 @@ result = infer(
 mean(result.posteriors[:θ][end])
 ```
 
+The structure of this model:
+
+```@example migration-packages
+result.model.structure
+```
+
 A node from a package that is not loaded is undefined: without `using PolyaMessagePassingRules`,
 the name `BinomialPolya` is an `UndefVarError`, and the error says which package to load (see
 [Hints for removed names](@ref migration-5-to-6-hints)).
@@ -131,6 +137,12 @@ result = infer(
 result.posteriors[:x]
 ```
 
+The structure of this model:
+
+```@example migration-algorithm
+result.model.structure
+```
+
 A single node takes its algorithm in the model, with the same `where` clause that held its meta:
 
 ```@example migration-algorithm
@@ -143,6 +155,12 @@ end
 result = infer(model = square_model_unscented(), data = (y = 2.0,))
 
 result.posteriors[:x]
+```
+
+The structure of this model:
+
+```@example migration-algorithm
+result.model.structure
 ```
 
 A Delta node also accepts its approximation method alone, `f() -> Linearization()`, as in 5.x.
@@ -196,6 +214,12 @@ result = infer(
 mean(result.posteriors[:β][end])
 ```
 
+The structure of this model:
+
+```@example migration-dependencies
+result.model.structure
+```
+
 `BinomialPolya` declares that its rule towards `β` reads the message on `β`'s own edge, so the
 model only initializes that message. `@initialization` sets it on every edge of `β`. To set it on
 one node's edge only, the counterpart of the removed clause, give that node
@@ -214,6 +238,12 @@ end
 per_node = infer(model = binomial_model_per_node(), data = (X = X, n = n, y = y), iterations = 5)
 
 mean(per_node.posteriors[:β][end])
+```
+
+The structure of this model:
+
+```@example migration-dependencies
+per_node.model.structure
 ```
 
 A node's `initial_messages` takes precedence over the message its package declares for that edge
@@ -242,6 +272,12 @@ end
 result = infer(model = coin_model(), data = (y = [1.0, 0.0, 1.0],), logscales = true)
 
 getlogscale(result.posteriors[:θ])
+```
+
+The structure of this model:
+
+```@example migration-logscales
+result.model.structure
 ```
 
 In a model that belief propagation solves exactly, a posterior's log scale is the log evidence
@@ -350,6 +386,12 @@ end
 result = infer(model = my_coin_model(), data = (y = [1.0, 0.0, 1.0],), free_energy = true)
 
 result.posteriors[:p], result.free_energy
+```
+
+The structure of this model:
+
+```@example migration-custom
+result.model.structure
 ```
 
 A rule reads the services the engine provides, such as the random number generator, from its

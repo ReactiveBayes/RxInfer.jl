@@ -233,6 +233,12 @@ end
 result = infer(model = tracking_step(a = a), data = (y = y,), free_energy = true)
 ```
 
+The structure of this model:
+
+```@example messages-by-hand
+result.model.structure
+```
+
 `infer` runs the rules you ran, in the order their inputs arrive, and multiplies the messages at
 each variable:
 

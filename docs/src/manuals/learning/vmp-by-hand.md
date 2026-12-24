@@ -226,6 +226,12 @@ result = infer(
 )
 ```
 
+The structure of this model:
+
+```@example vmp-by-hand
+result.model.structure
+```
+
 RxInfer runs the same rules in the same order, so the free energies and the posteriors agree
 with yours:
 

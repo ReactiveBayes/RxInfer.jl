@@ -1,22 +1,20 @@
 import GraphPPL:
-    plugin_type,
-    FactorAndVariableNodesPlugin,
-    preprocess_plugin,
-    postprocess_plugin
-import GraphPPL:
     Model,
-    Context,
-    NodeLabel,
-    NodeData,
-    FactorNodeProperties,
-    VariableNodeProperties,
-    NodeCreationOptions,
-    hasextra,
-    getextra,
-    setextra!,
-    getproperties
-import GraphPPL: as_variable, is_data, is_random, is_constant, degree
-import GraphPPL: variable_nodes, factor_nodes
+    VariableNodeLabel,
+    FactorNodeLabel,
+    VariableNodeData,
+    FactorNodeData,
+    has_extra,
+    get_extra,
+    set_extra!,
+    get_variables,
+    get_factors,
+    get_variable_data,
+    get_factor_data,
+    get_edge_data,
+    variable_neighbors,
+    factor_neighbors
+import GraphPPL: is_data, is_random, is_constant
 
 """
     ReactiveMPInferenceOptions(; kwargs...)
@@ -113,6 +111,11 @@ setsite_policy(options::ReactiveMPInferenceOptions, policy) =
     with_option(options, :site_policy, policy)
 
 import Base: convert
+
+# An `options` object always has a value for `warn`, a `NamedTuple` only if the user gave one
+has_warn_option(::Nothing) = false
+has_warn_option(::ReactiveMPInferenceOptions) = true
+has_warn_option(options) = haskey(options, :warn)
 
 function Base.convert(::Type{ReactiveMPInferenceOptions}, options::Nothing)
     return convert(ReactiveMPInferenceOptions, (;))
@@ -253,6 +256,13 @@ end
 
 getoptions(plugin::ReactiveMPInferencePlugin) = plugin.options
 
+# The options of the inference backend of a model, or `nothing` for a model without it
+inference_options(model::GraphPPL.Model) = inference_options(GraphPPL.get_plugins(model))
+function inference_options(plugins::GraphPPL.PluginsCollection)
+    at = findfirst(plugin -> plugin isa ReactiveMPInferencePlugin, collect(plugins))
+    return isnothing(at) ? nothing : getoptions(collect(plugins)[at])
+end
+
 const ReactiveMPExtraFactorNodeKey = GraphPPL.NodeDataExtraKey{
     :rmp_factornode, ReactiveMP.AbstractFactorNode,
 }()
@@ -273,36 +283,21 @@ const ReactiveMPExtraInitialMessagesKey = GraphPPL.NodeDataExtraKey{
     :initial_messages, Any,
 }()
 
-GraphPPL.plugin_type(::ReactiveMPInferencePlugin) =
-    FactorAndVariableNodesPlugin()
+GraphPPL.variable_fields(::Type{<:ReactiveMPInferencePlugin}) = @NamedTuple{
+    rmp_variable::ReactiveMP.AbstractVariable,
+}
+GraphPPL.factor_fields(::Type{<:ReactiveMPInferencePlugin}) = @NamedTuple{
+    rmp_factornode::ReactiveMP.AbstractFactorNode,
+    algorithm::Any,
+    hidden_constants::Int,
+    stream_postprocessors::Any,
+    initial_messages::Any,
+}
 
-function GraphPPL.preprocess_plugin(
-        plugin::ReactiveMPInferencePlugin,
-        model::Model,
-        context::Context,
-        label::NodeLabel,
-        nodedata::NodeData,
-        options::NodeCreationOptions,
+function GraphPPL.on_factor!(
+        ::ReactiveMPInferencePlugin, model::Model, label::FactorNodeLabel, options
     )
-    preprocess_plugin(plugin, nodedata, getproperties(nodedata), options)
-    return label, nodedata
-end
-
-function GraphPPL.preprocess_plugin(
-        plugin::ReactiveMPInferencePlugin,
-        nodedata::NodeData,
-        nodeproperties::VariableNodeProperties,
-        options::NodeCreationOptions,
-    )
-    return nothing
-end
-
-function GraphPPL.preprocess_plugin(
-        plugin::ReactiveMPInferencePlugin,
-        nodedata::NodeData,
-        nodeproperties::FactorNodeProperties,
-        options::NodeCreationOptions,
-    )
+    nodedata = get_factor_data(model, label)
     haskey(options, :dependencies) && error(
         "`where { dependencies = … }` is gone in ReactiveMP v7: a node declares what its rules read (`@define_factor_node`'s `dependencies`, or `@define_dependencies` for an algorithm). An initial message on this node's own edge, as `RequireMessageFunctionalDependencies(in = d)` gave, is `where { initial_messages = (in = d,) }`; one for every edge of a variable is set with `@initialization`. See the ReactiveMP v6 → v7 migration guide.",
     )
@@ -315,232 +310,158 @@ function GraphPPL.preprocess_plugin(
             force = true,
         )
     end
-    if haskey(options, GraphPPL.getkey(ReactiveMPExtraAlgorithmKey))
-        setextra!(
+    if haskey(options, GraphPPL.get_key(ReactiveMPExtraAlgorithmKey))
+        set_extra!(
             nodedata,
             ReactiveMPExtraAlgorithmKey,
-            options[GraphPPL.getkey(ReactiveMPExtraAlgorithmKey)],
+            options[GraphPPL.get_key(ReactiveMPExtraAlgorithmKey)],
         )
     end
-    if haskey(options, GraphPPL.getkey(ReactiveMPExtraStreamPostprocessorsKey))
-        setextra!(
+    if haskey(options, GraphPPL.get_key(ReactiveMPExtraStreamPostprocessorsKey))
+        set_extra!(
             nodedata,
             ReactiveMPExtraStreamPostprocessorsKey,
-            options[GraphPPL.getkey(ReactiveMPExtraStreamPostprocessorsKey)],
+            options[GraphPPL.get_key(ReactiveMPExtraStreamPostprocessorsKey)],
         )
     end
-    if haskey(options, GraphPPL.getkey(ReactiveMPExtraInitialMessagesKey))
-        setextra!(
+    if haskey(options, GraphPPL.get_key(ReactiveMPExtraInitialMessagesKey))
+        set_extra!(
             nodedata,
             ReactiveMPExtraInitialMessagesKey,
-            options[GraphPPL.getkey(ReactiveMPExtraInitialMessagesKey)],
+            options[GraphPPL.get_key(ReactiveMPExtraInitialMessagesKey)],
         )
     end
     return nothing
 end
 
-function GraphPPL.postprocess_plugin(
-        plugin::ReactiveMPInferencePlugin, model::Model
-    )
+# The plugins of `infer`. The type of a model holds the types of its plugins, and nearly all of the code that
+# creates, reads and shows a model is compiled for that type. Thus the types of the plugins leave out the
+# types of the constraints, the initialization and the options: all inferences share the compiled
+# code, which the precompile workload caches, and only the `on_model!` hooks compile for these types.
+inference_plugins(constraints, meta, initialization, options::ReactiveMPInferenceOptions) = GraphPPL.PluginsCollection(
+    GraphPPL.VariationalConstraintsPlugin{Any}(something(constraints, GraphPPL.NoConstraints())),
+    GraphPPL.MetaPlugin{Any}(something(meta, GraphPPL.EmptyMeta)),
+    GraphPPL.NodeStatementPlugin(),
+    InitializationPlugin{Any}(something(initialization, NoInit())),
+    ReactiveMPInferencePlugin{ReactiveMPInferenceOptions}(options),
+)
+
+GraphPPL.on_model!(plugin::ReactiveMPInferencePlugin{ReactiveMPInferenceOptions}, model::Model) =
+    GraphPPL.on_model!(ReactiveMPInferencePlugin(getoptions(plugin)), model)
+
+function GraphPPL.on_model!(plugin::ReactiveMPInferencePlugin, model::Model)
     # The variable nodes must be instantiated before the factor nodes
-    variable_nodes(model) do label, variable
-        properties = getproperties(variable)::VariableNodeProperties
+    for label in get_variables(model)
+        variable = get_variable_data(model, label)
 
         # Additional check for the model, since `ReactiveMP` does not allow half-edges
-        if is_random(properties)
-            degree(model, label) !== 0 ||
-                error(lazy"Unused random variable has been found $(label).")
-            degree(model, label) !== 1 || error(
-                lazy"Half-edge has been found: $(label). To terminate half-edges 'Uninformative' node can be used.",
+        if is_random(variable)
+            degree = length(factor_neighbors(model, label))
+            degree !== 0 ||
+                error(lazy"Unused random variable has been found $(variable_display(variable)).")
+            degree !== 1 || error(
+                lazy"Half-edge has been found: $(variable_display(variable)). To terminate half-edges 'Uninformative' node can be used.",
             )
         end
 
-        set_rmp_variable!(plugin, model, variable, properties)
+        set_rmp_variable!(variable)
     end
 
     # The nodes must be postprocessed after all variables have been instantiated
-    factor_nodes(model) do label, factor
-        set_rmp_factornode!(
-            plugin, model, factor, getproperties(factor)::FactorNodeProperties
-        )
+    for label in get_factors(model)
+        set_rmp_factornode!(model, label, get_factor_data(model, label))
     end
 
     # The variable nodes must be activated before the factor nodes
-    variable_nodes(model) do _, variable
-        activate_rmp_variable!(
-            plugin,
-            model,
-            variable,
-            getproperties(variable)::VariableNodeProperties,
-        )
-        if hasextra(variable, InitMarExtraKey)
+    for label in get_variables(model)
+        variable = get_variable_data(model, label)
+        activate_rmp_variable!(plugin, model, variable)
+        if has_extra(variable, InitMarExtraKey)
             ReactiveMP.set_initial_marginal!(
-                getextra(variable, ReactiveMPExtraVariableKey),
-                getextra(variable, InitMarExtraKey),
+                get_extra(variable, ReactiveMPExtraVariableKey),
+                get_extra(variable, InitMarExtraKey),
             )
         end
-        if hasextra(variable, InitMsgExtraKey)
+        if has_extra(variable, InitMsgExtraKey)
             ReactiveMP.set_initial_message!(
-                getextra(variable, ReactiveMPExtraVariableKey),
-                getextra(variable, InitMsgExtraKey),
+                get_extra(variable, ReactiveMPExtraVariableKey),
+                get_extra(variable, InitMsgExtraKey),
             )
         end
     end
 
     # The factor nodes must be activated after the variable nodes
-    return factor_nodes(model) do label, factor
-        activate_rmp_factornode!(
-            plugin, model, factor, getproperties(factor)::FactorNodeProperties
-        )
+    for label in get_factors(model)
+        activate_rmp_factornode!(plugin, model, label, get_factor_data(model, label))
     end
+    return nothing
 end
 
-function set_rmp_variable!(
-        plugin::ReactiveMPInferencePlugin,
-        model::Model,
-        nodedata::NodeData,
-        nodeproperties::VariableNodeProperties,
-    )
-    varlabel = nodeproperties # TODO: should we make VariableNodeProperties mutable?
-    if is_random(nodeproperties)
-        return setextra!(
-            nodedata, ReactiveMPExtraVariableKey, randomvar(; label = varlabel)
-        )
-    elseif is_data(nodeproperties)
-        return setextra!(
-            nodedata, ReactiveMPExtraVariableKey, datavar(; label = varlabel)
-        )
-    elseif is_constant(nodeproperties)
-        return setextra!(
-            nodedata,
-            ReactiveMPExtraVariableKey,
-            constvar(GraphPPL.value(nodeproperties); label = varlabel),
-        )
+# A variable as an error message shows it: `x`, `x[1]`, `x[1, 2]`
+function variable_display(data::VariableNodeData)
+    index = GraphPPL.get_index(data)
+    isnothing(index) && return string(GraphPPL.get_name(data))
+    return string(GraphPPL.get_name(data), "[", join(index, ", "), "]")
+end
+
+function set_rmp_variable!(nodedata::VariableNodeData)
+    variable = if is_random(nodedata)
+        randomvar(; label = nodedata)
+    elseif is_data(nodedata)
+        datavar(; label = nodedata)
+    elseif is_constant(nodedata)
+        constvar(GraphPPL.get_value(nodedata); label = nodedata)
     else
         error(
-            "Unknown `kind` in the node properties `$(nodeproperties)` for variable node `$(nodedata)`. Expected `random`, `constant` or `data`.",
+            "Unknown `kind` of the variable node `$(nodedata)`. Expected `random`, `constant` or `data`.",
         )
     end
+    return set_extra!(nodedata, ReactiveMPExtraVariableKey, variable)
 end
 
 function activate_rmp_variable!(
         plugin::ReactiveMPInferencePlugin,
         model::Model,
-        nodedata::NodeData,
-        nodeproperties::VariableNodeProperties,
+        nodedata::VariableNodeData,
     )
-    if is_random(nodeproperties)
-        # Fetch "fold-strategy" for messages and marginals. The fold-strategy usually defines the order of messages multiplication (left-to-right)
-        # But can use some custom logic for product, e.g. parallel products
-        messages_fold_strategy = getextra(
-            nodedata,
-            :messages_fold_strategy,
-            ReactiveMP.MessagesProductFromLeftToRight(),
-        )
-        marginal_fold_strategy = getextra(
-            nodedata,
-            :marginal_fold_strategy,
-            ReactiveMP.MessagesProductFromLeftToRight(),
-        )
-        # Fetch "form-constraint" for messages and marginals. The form-constraint usually defines the form of the resulting distribution
-        # By default it is `UnspecifiedFormConstraint` which means that the form of the resulting distribution is not specified in advance
-        # and follows from the computation, but users may override it with other form constraints, e.g. `PointMassFormConstraint`, which
-        # constrains the resulting distribution to be of a point mass form. The option
-        # `default_form_constraint` stands in for a variable that has none of its own.
+    if is_random(nodedata)
+        # The form constraints have the type `Any` in the node data, so the function that uses them takes them as arguments.
+        # The option `default_form_constraint` stands in for a variable that has none of its own.
         default_messages_form_constraint, default_marginal_form_constraint =
             default_form_constraints(getdefault_form_constraint(getoptions(plugin)))
-        messages_form = ReactiveMP.preprocess_form_constraints(
+        return activate_random_variable!(
             plugin,
-            model,
-            getextra(
-                nodedata,
-                GraphPPL.VariationalConstraintsMessagesFormConstraintKey,
-                default_messages_form_constraint,
-            ),
-        )
-        messages_form_constraint = messages_form + EnsureSupportedFunctionalForm(
-            :μ,
-            GraphPPL.getname(nodeproperties),
-            GraphPPL.index(nodeproperties),
-            leaves_products(messages_form),
-        )
-        marginal_form_constraint =
+            nodedata,
             ReactiveMP.preprocess_form_constraints(
-            plugin,
-            model,
-            getextra(
-                nodedata,
-                GraphPPL.VariationalConstraintsMarginalFormConstraintKey,
-                default_marginal_form_constraint,
+                plugin,
+                model,
+                get_extra(
+                    nodedata,
+                    GraphPPL.VariationalConstraintsMessagesFormConstraintKey,
+                    default_messages_form_constraint,
+                ),
             ),
-        ) + EnsureSupportedFunctionalForm(
-            :q,
-            GraphPPL.getname(nodeproperties),
-            GraphPPL.index(nodeproperties),
+            ReactiveMP.preprocess_form_constraints(
+                plugin,
+                model,
+                get_extra(
+                    nodedata,
+                    GraphPPL.VariationalConstraintsMarginalFormConstraintKey,
+                    default_marginal_form_constraint,
+                ),
+            ),
         )
-        # Fetch "prod-constraint" for messages and marginals. The prod-constraint usually defines the constraints for a single product of messages
-        # It can for example preserve a specific parametrization of distribution, see BayesBase.prod documentation for more details on that
-        messages_prod_constraint = getextra(
-            nodedata,
-            :messages_prod_constraint,
-            ReactiveMP.default_prod_constraint(messages_form_constraint),
-        )
-        marginal_prod_constraint = getextra(
-            nodedata,
-            :marginal_prod_constraint,
-            ReactiveMP.default_prod_constraint(marginal_form_constraint),
-        )
-        # Fetch "form-check-strategy" for messages and marginals. The form-check-strategy usually defines the strategy for checking the form of the resulting distribution
-        # The functional form constraint can be applied either after all products are computed or after each product
-        messages_form_constraint_check_strategy = getextra(
-            nodedata,
-            :messages_form_constraint_check_strategy,
-            ReactiveMP.default_form_check_strategy(messages_form_constraint),
-        )
-        marginal_form_constraint_check_strategy = getextra(
-            nodedata,
-            :marginal_form_constraint_check_strategy,
-            ReactiveMP.default_form_check_strategy(marginal_form_constraint),
-        )
-        # Create the activation options for the random variable which consists of the messages and marginal product functions and stream postprocessor
-        prod_context_for_messages_computation = ReactiveMP.MessageProductContext(;
-            fold_strategy = messages_fold_strategy,
-            prod_constraint = messages_prod_constraint,
-            form_constraint = messages_form_constraint,
-            form_constraint_check_strategy = messages_form_constraint_check_strategy,
-            callbacks = getcallbacks(getoptions(plugin)),
-            annotations = getannotations(getoptions(plugin)),
-        )
-        prod_context_for_marginal_computation = ReactiveMP.MessageProductContext(;
-            fold_strategy = marginal_fold_strategy,
-            prod_constraint = marginal_prod_constraint,
-            form_constraint = marginal_form_constraint,
-            form_constraint_check_strategy = marginal_form_constraint_check_strategy,
-            callbacks = getcallbacks(getoptions(plugin)),
-            annotations = getannotations(getoptions(plugin)),
-        )
-        options = ReactiveMP.RandomVariableActivationOptions(
-            getpostprocessor(getoptions(plugin)),
-            prod_context_for_messages_computation,
-            prod_context_for_marginal_computation,
-            getsite_policy(getoptions(plugin)),
-        )
-        return ReactiveMP.activate!(
-            getextra(nodedata, ReactiveMPExtraVariableKey)::RandomVariable,
-            options,
-        )
-    elseif is_data(nodeproperties)
-        properties = getproperties(nodedata)::GraphPPL.VariableNodeProperties
+    elseif is_data(nodedata)
         # The datavar can be linked to another variable via a `transform` function, which should be stored in the `value`
-        # field of the properties. In this case the `datavar` gets its values from the linked variable and does not create an explicit factor node
+        # field of the node data. In this case the `datavar` gets its values from the linked variable and does not create an explicit factor node
         transform = nothing
         args = nothing
-        value = GraphPPL.value(properties)
+        value = GraphPPL.get_value(nodedata)
         if !isnothing(value)
             _transform, _args = value
             transform = _transform
             args = map(
-                arg -> if GraphPPL.is_nodelabel(arg)
+                arg -> if GraphPPL.is_node_label(arg)
                     getvariable(getvarref(model, arg))
                 else
                     arg
@@ -551,33 +472,121 @@ function activate_rmp_variable!(
             true, !isnothing(value), transform, args
         )
         return ReactiveMP.activate!(
-            getextra(nodedata, ReactiveMPExtraVariableKey)::DataVariable,
+            get_extra(nodedata, ReactiveMPExtraVariableKey)::DataVariable,
             options,
         )
-    elseif is_constant(nodeproperties)
+    elseif is_constant(nodedata)
         # The constant does not require extra activation
         return nothing
     else
         error(
-            "Unknown `kind` in the node properties `$(nodeproperties)` for variable node `$(nodedata)`. Expected `random`, `constant` or `data`.",
+            "Unknown `kind` of the variable node `$(nodedata)`. Expected `random`, `constant` or `data`.",
         )
     end
+end
+
+# Activates the random variable of `nodedata` with its preprocessed form constraints. A function of the two,
+# so that the activation options are built where the types of the constraints are known.
+function activate_random_variable!(
+        plugin::ReactiveMPInferencePlugin,
+        nodedata::VariableNodeData,
+        messages_form,
+        marginal_form,
+    )
+    # Fetch "fold-strategy" for messages and marginals. The fold-strategy usually defines the order of messages multiplication (left-to-right)
+    # But can use some custom logic for product, e.g. parallel products
+    messages_fold_strategy = get_extra(
+        nodedata,
+        :messages_fold_strategy,
+        ReactiveMP.MessagesProductFromLeftToRight(),
+    )
+    marginal_fold_strategy = get_extra(
+        nodedata,
+        :marginal_fold_strategy,
+        ReactiveMP.MessagesProductFromLeftToRight(),
+    )
+    # Fetch "form-constraint" for messages and marginals. The form-constraint usually defines the form of the resulting distribution
+    # By default it is `UnspecifiedFormConstraint` which means that the form of the resulting distribution is not specified in advance
+    # and follows from the computation, but users may override it with other form constraints, e.g. `PointMassFormConstraint`, which
+    # constrains the resulting distribution to be of a point mass form.
+    messages_form_constraint = messages_form + EnsureSupportedFunctionalForm(
+        :μ,
+        GraphPPL.get_name(nodedata),
+        GraphPPL.get_index(nodedata),
+        leaves_products(messages_form),
+    )
+    marginal_form_constraint = marginal_form + EnsureSupportedFunctionalForm(
+        :q,
+        GraphPPL.get_name(nodedata),
+        GraphPPL.get_index(nodedata),
+    )
+    # Fetch "prod-constraint" for messages and marginals. The prod-constraint usually defines the constraints for a single product of messages
+    # It can for example preserve a specific parametrization of distribution, see BayesBase.prod documentation for more details on that
+    messages_prod_constraint = get_extra(
+        nodedata,
+        :messages_prod_constraint,
+        ReactiveMP.default_prod_constraint(messages_form_constraint),
+    )
+    marginal_prod_constraint = get_extra(
+        nodedata,
+        :marginal_prod_constraint,
+        ReactiveMP.default_prod_constraint(marginal_form_constraint),
+    )
+    # Fetch "form-check-strategy" for messages and marginals. The form-check-strategy usually defines the strategy for checking the form of the resulting distribution
+    # The functional form constraint can be applied either after all products are computed or after each product
+    messages_form_constraint_check_strategy = get_extra(
+        nodedata,
+        :messages_form_constraint_check_strategy,
+        ReactiveMP.default_form_check_strategy(messages_form_constraint),
+    )
+    marginal_form_constraint_check_strategy = get_extra(
+        nodedata,
+        :marginal_form_constraint_check_strategy,
+        ReactiveMP.default_form_check_strategy(marginal_form_constraint),
+    )
+    # Create the activation options for the random variable which consists of the messages and marginal product functions and stream postprocessor
+    prod_context_for_messages_computation = ReactiveMP.MessageProductContext(;
+        fold_strategy = messages_fold_strategy,
+        prod_constraint = messages_prod_constraint,
+        form_constraint = messages_form_constraint,
+        form_constraint_check_strategy = messages_form_constraint_check_strategy,
+        callbacks = getcallbacks(getoptions(plugin)),
+        annotations = getannotations(getoptions(plugin)),
+    )
+    prod_context_for_marginal_computation = ReactiveMP.MessageProductContext(;
+        fold_strategy = marginal_fold_strategy,
+        prod_constraint = marginal_prod_constraint,
+        form_constraint = marginal_form_constraint,
+        form_constraint_check_strategy = marginal_form_constraint_check_strategy,
+        callbacks = getcallbacks(getoptions(plugin)),
+        annotations = getannotations(getoptions(plugin)),
+    )
+    options = ReactiveMP.RandomVariableActivationOptions(
+        getpostprocessor(getoptions(plugin)),
+        prod_context_for_messages_computation,
+        prod_context_for_marginal_computation,
+        getsite_policy(getoptions(plugin)),
+    )
+    return ReactiveMP.activate!(
+        get_extra(nodedata, ReactiveMPExtraVariableKey)::RandomVariable,
+        options,
+    )
 end
 
 # A node's algorithm: `where { algorithm = … }`, else what `@algorithm` or v6's `meta`, its
 # deprecated spelling, gave it; `nothing` is the node's own default. The variables it names are
 # resolved to the node's interfaces.
-function node_algorithm(nodedata::NodeData)
-    algorithm = getextra(nodedata, ReactiveMPExtraAlgorithmKey, nothing)
+function node_algorithm(model::Model, label::FactorNodeLabel)
+    nodedata = get_factor_data(model, label)
+    algorithm = get_extra(nodedata, ReactiveMPExtraAlgorithmKey, nothing)
     algorithm = if isnothing(algorithm)
-        getextra(nodedata, GraphPPL.MetaExtraKey, nothing)
+        get_extra(nodedata, GraphPPL.MetaExtraKey, nothing)
     else
         algorithm
     end
-    nodeproperties = getproperties(nodedata)::FactorNodeProperties
     return resolve_variables(
-        model_algorithm(GraphPPL.fform(nodeproperties), algorithm),
-        variable -> node_interface_key(nodeproperties, variable),
+        model_algorithm(GraphPPL.get_functional_form(nodedata), algorithm),
+        variable -> node_interface_key(model, label, variable),
     )
 end
 
@@ -604,40 +613,41 @@ variable the node is not connected to.
 """
 resolve_variables(algorithm, _) = algorithm
 
-# The key of the interface of the node with `nodeproperties` that `variable` connects to, as the
-# engine names it (see `set_rmp_factornode!`). Inside a model, a variable that exists is a
-# `NodeLabel`, and one referred to before it is created a `VariableRef`. Any other value is not a
-# variable of the model, and is the algorithm's own.
-node_interface_key(::FactorNodeProperties, value) = value
+# The key of the interface of the node `factor` that `variable` connects to, as the engine names it
+# (see `set_rmp_factornode!`). Inside a model, a variable that exists is a `VariableNodeLabel`, and
+# one referred to before it is created a `VariableRef`. Any other value is not a variable of the
+# model, and is the algorithm's own.
+node_interface_key(::Model, ::FactorNodeLabel, value) = value
 
 function node_interface_key(
-        nodeproperties::FactorNodeProperties, variable::NodeLabel
+        model::Model, factor::FactorNodeLabel, variable::VariableNodeLabel
     )
-    fform = GraphPPL.fform(nodeproperties)
-    for (label, edge, _) in GraphPPL.neighbors(nodeproperties)
-        label == variable || continue
+    fform = GraphPPL.get_functional_form(get_factor_data(model, factor))
+    if variable in variable_neighbors(model, factor)
+        edge = get_edge_data(model, variable, factor)
         isdeclarednode(fform) && return interface_key(
             edge, MessagePassingRulesBase.interface_groups(fform)
         )
         fform isa Function && return delta_interface_key(interface_key(edge))
         return interface_key(edge)
     end
+    name = GraphPPL.get_name(get_variable_data(model, variable))
     throw(
         ArgumentError(
-            "The algorithm of the node `$(fform)` names the variable `$(GraphPPL.getname(variable))`, which the node is not connected to",
+            "The algorithm of the node `$(fform)` names the variable `$(name)`, which the node is not connected to",
         ),
     )
 end
 
 function node_interface_key(
-        nodeproperties::FactorNodeProperties, variable::GraphPPL.VariableRef
+        model::Model, factor::FactorNodeLabel, variable::GraphPPL.VariableRef
     )
     # A variable that is not a member of a collection is referred to with the index `(nothing,)`
     index = all(isnothing, variable.index) ? nothing : variable.index
     label = GraphPPL.checked_getindex(
-        GraphPPL.getifcreated(variable.model, variable.context, variable), index
+        GraphPPL.get_if_created(variable.model, variable.context, variable), index
     )
-    return node_interface_key(nodeproperties, label)
+    return node_interface_key(model, factor, label)
 end
 
 # A Delta node, a function no package declares, may be given its approximation method alone,
@@ -658,40 +668,47 @@ const NodeInterfaceEntry = Tuple{
 }
 
 # The engine names a node's interfaces, never positions: an interface by its name, a member of
-# one of the node's groups as `(name, k)`, `k` being GraphPPL's `EdgeLabel.index`. GraphPPL may
+# one of the node's groups as `(name, k)`, `k` being the index of GraphPPL's `EdgeData`. GraphPPL may
 # index an edge that is no group's, such as `out` from a slice of a data array, and gives a group
 # of one member no index: that member is `(name, 1)`.
-interface_key(edge::GraphPPL.EdgeLabel, groups) =
-if GraphPPL.getname(edge) in groups
-    (GraphPPL.getname(edge), something(edge.index, 1))
+interface_key(edge::GraphPPL.EdgeData, groups) =
+if GraphPPL.get_name(edge) in groups
+    (GraphPPL.get_name(edge), something(GraphPPL.get_index(edge), 1))
 else
-    GraphPPL.getname(edge)
+    GraphPPL.get_name(edge)
 end
-interface_key(edge::GraphPPL.EdgeLabel) =
-if isnothing(edge.index)
-    GraphPPL.getname(edge)
+interface_key(edge::GraphPPL.EdgeData) =
+if isnothing(GraphPPL.get_index(edge))
+    GraphPPL.get_name(edge)
 else
-    (GraphPPL.getname(edge), edge.index)
+    (GraphPPL.get_name(edge), GraphPPL.get_index(edge))
+end
+
+# The entries of a node's interfaces. A function of `groups`, whose type is known only at run time.
+function node_interfaces(
+        model::Model, label::FactorNodeLabel, declared::Bool, groups::G
+    ) where {G}
+    interfaces = NodeInterfaceEntry[]
+    neighbors = variable_neighbors(model, label)
+    sizehint!(interfaces, length(neighbors))
+    for variable in neighbors
+        edge = get_edge_data(model, variable, label)
+        key = declared ? interface_key(edge, groups) : interface_key(edge)
+        push!(interfaces, (key, getvariable(get_variable_data(model, variable))))
+    end
+    return interfaces
 end
 
 function set_rmp_factornode!(
-        plugin::ReactiveMPInferencePlugin,
-        model::Model,
-        nodedata::NodeData,
-        nodeproperties::FactorNodeProperties,
+        model::Model, label::FactorNodeLabel, nodedata::FactorNodeData
     )
-    fform = GraphPPL.fform(nodeproperties)
+    fform = GraphPPL.get_functional_form(nodedata)
     # Whether the node is declared, and its groups, are the node's, not each edge's.
     declared = isdeclarednode(fform)
     groups = declared ? MessagePassingRulesBase.interface_groups(fform) : ()
-    interfaces = NodeInterfaceEntry[
-        (
-            declared ? interface_key(edge, groups) : interface_key(edge),
-            getextra(data, ReactiveMPExtraVariableKey),
-        ) for (_, edge, data) in GraphPPL.neighbors(nodeproperties)
-    ]
+    interfaces = node_interfaces(model, label, declared, groups)
     # GraphPPL gives the factorisation as positions in the node's neighbours.
-    positions = getextra(
+    positions = get_extra(
         nodedata, GraphPPL.VariationalConstraintsFactorizationIndicesKey
     )
     node = if declared
@@ -706,7 +723,7 @@ function set_rmp_factornode!(
             "A factor node with a distribution object can only have one output interface.",
         )
         (_, variable) = only(interfaces)
-        setextra!(nodedata, ReactiveMPExtraHiddenConstantsKey, 1)
+        set_extra!(nodedata, ReactiveMPExtraHiddenConstantsKey, 1)
         factornode(
             StandaloneDistribution,
             [(:out, variable), (:distribution, ReactiveMP.constvar(fform))],
@@ -719,7 +736,7 @@ function set_rmp_factornode!(
             "`$(fform)` is not a factor node: no loaded package declares it with `@define_factor_node`",
         )
     end
-    return setextra!(nodedata, ReactiveMPExtraFactorNodeKey, node)
+    return set_extra!(nodedata, ReactiveMPExtraFactorNodeKey, node)
 end
 
 # A function no package declares is a Delta node, `out = f(in...)`, whose inputs are the group
@@ -767,18 +784,18 @@ node_activation_options(
 function activate_rmp_factornode!(
         plugin::ReactiveMPInferencePlugin,
         model::Model,
-        nodedata::NodeData,
-        nodeproperties::FactorNodeProperties,
+        label::FactorNodeLabel,
+        nodedata::FactorNodeData,
     )
-    algorithm = node_algorithm(nodedata)
-    stream_postprocessors = getextra(
+    algorithm = node_algorithm(model, label)
+    stream_postprocessors = get_extra(
         nodedata, ReactiveMPExtraStreamPostprocessorsKey, nothing
     )
     # if per-node setting is `nothing`, set the global one from the options
     if isnothing(stream_postprocessors)
         stream_postprocessors = getpostprocessor(getoptions(plugin))
     end
-    initial_messages = getextra(
+    initial_messages = get_extra(
         nodedata, ReactiveMPExtraInitialMessagesKey, nothing
     )
     options = node_activation_options(
@@ -786,19 +803,19 @@ function activate_rmp_factornode!(
     )
 
     return ReactiveMP.activate!(
-        getextra(nodedata, ReactiveMPExtraFactorNodeKey), options
+        get_extra(nodedata, ReactiveMPExtraFactorNodeKey), options
     )
 end
 
 struct GraphVariableRef
-    label::GraphPPL.NodeLabel
-    properties::GraphPPL.VariableNodeProperties
+    label::VariableNodeLabel
+    properties::VariableNodeData
     variable::ReactiveMP.AbstractVariable
 end
 
 getlabel(ref::GraphVariableRef) = ref.label
 getvariable(ref::GraphVariableRef) = ref.variable
-getname(ref::GraphVariableRef) = GraphPPL.getname(getlabel(ref))
+getname(ref::GraphVariableRef) = GraphPPL.get_name(ref.properties)
 
 # `vec` (GraphPPL's `ResizableArray` method) yields only the *assigned* entries, so these
 # predicates are well-defined for sparse containers (a sparse data tensor is still "all data").
@@ -810,21 +827,19 @@ GraphPPL.is_random(ref::GraphVariableRef) = GraphPPL.is_random(ref.properties)
 GraphPPL.is_constant(ref::GraphVariableRef) =
     GraphPPL.is_constant(ref.properties)
 
-function GraphVariableRef(model::GraphPPL.Model, label::GraphPPL.NodeLabel)
-    nodedata = model[label]::GraphPPL.NodeData
-    properties = getproperties(nodedata)::GraphPPL.VariableNodeProperties
-    variable = getvariable(nodedata)
-    return GraphVariableRef(label, properties, variable)
+function GraphVariableRef(model::Model, label::VariableNodeLabel)
+    nodedata = get_variable_data(model, label)
+    return GraphVariableRef(label, nodedata, getvariable(nodedata))
 end
 
 function getreturnval(model::GraphPPL.Model)
-    return GraphPPL.returnval(GraphPPL.getcontext(model))
+    return GraphPPL.get_return_value(GraphPPL.get_context(model))
 end
 
 # The references to the variables of the model's top-level context only, what `infer` reads:
 # `getvardict` builds them for every submodel as well.
 function gettoplevelvardict(model::GraphPPL.Model)
-    context = GraphPPL.getcontext(model)
+    context = GraphPPL.get_context(model)
     variables = merge(
         GraphPPL.individual_variables(context),
         GraphPPL.vector_variables(context),
@@ -843,11 +858,11 @@ end
 
 function getvardict(model::GraphPPL.Model)
     return map(
-        v -> getvarref(model, v), GraphPPL.VarDict(GraphPPL.getcontext(model))
+        v -> getvarref(model, v), GraphPPL.VarDict(GraphPPL.get_context(model))
     )
 end
 
-getvarref(model::GraphPPL.Model, label::GraphPPL.NodeLabel) =
+getvarref(model::GraphPPL.Model, label::VariableNodeLabel) =
     GraphVariableRef(model, label)
 getvarref(model::GraphPPL.Model, container::AbstractArray) =
     map(element -> getvarref(model, element), container)
@@ -886,8 +901,8 @@ function _map_sparse(f::F, container::GraphPPL.ResizableArray) where {F}
     return result
 end
 
-getvariable(nodedata::GraphPPL.NodeData) =
-    getextra(nodedata, ReactiveMPExtraVariableKey)
+getvariable(nodedata::VariableNodeData) =
+    get_extra(nodedata, ReactiveMPExtraVariableKey)
 getvariable(container::AbstractArray) = map(getvariable, container)
 getvariable(container::GraphPPL.ResizableArray) =
     _map_sparse(getvariable, container)
@@ -918,11 +933,11 @@ function new_observation_indexed!(datavars::GraphPPL.ResizableArray, data::Missi
 end
 
 # The node data of the model's variables of one kind, in one pass over the graph.
-function variables_of_kind(predicate::P, model::GraphPPL.Model) where {P}
-    result = GraphPPL.NodeData[]
-    variable_nodes(model) do _, nodedata
-        predicate(getproperties(nodedata)::GraphPPL.VariableNodeProperties) &&
-            push!(result, nodedata)
+function variables_of_kind(predicate::P, model::Model) where {P}
+    result = VariableNodeData[]
+    for label in get_variables(model)
+        nodedata = get_variable_data(model, label)
+        predicate(nodedata) && push!(result, nodedata)
     end
     return result
 end
@@ -931,26 +946,19 @@ getrandomvars(model::GraphPPL.Model) = variables_of_kind(is_random, model)
 getdatavars(model::GraphPPL.Model) = variables_of_kind(is_data, model)
 getconstantvars(model::GraphPPL.Model) = variables_of_kind(is_constant, model)
 
-function getfactornodes(model::GraphPPL.Model)
-    result = GraphPPL.NodeData[]
-    factor_nodes(model) do _, nodedata
-        push!(result, nodedata)
-    end
-    return result
-end
+getfactornodes(model::GraphPPL.Model) =
+    FactorNodeData[get_factor_data(model, label) for label in get_factors(model)]
 
 # The node data of the factor nodes and of the random, data and constant variables, in two passes.
 function nodes_by_kind(model::GraphPPL.Model)
-    randoms, datas, constants = GraphPPL.NodeData[],
-        GraphPPL.NodeData[],
-        GraphPPL.NodeData[]
-    variable_nodes(model) do _, nodedata
-        properties = getproperties(nodedata)::GraphPPL.VariableNodeProperties
-        if is_random(properties)
+    randoms, datas, constants = VariableNodeData[], VariableNodeData[], VariableNodeData[]
+    for label in get_variables(model)
+        nodedata = get_variable_data(model, label)
+        if is_random(nodedata)
             push!(randoms, nodedata)
-        elseif is_data(properties)
+        elseif is_data(nodedata)
             push!(datas, nodedata)
-        elseif is_constant(properties)
+        elseif is_constant(nodedata)
             push!(constants, nodedata)
         end
     end

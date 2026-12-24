@@ -63,6 +63,12 @@ infer(
 )
 ```
 
+The structure of this model:
+
+```@example migration-guide
+visualize_model(coin_toss(prior = Beta(1, 1)) | (y = [1, 0, 1],))
+```
+
 ### Multiple dispatch is no longer supported
 
 Due to the previous change, it is not possible to use multiple dispatch for model function definitions. In other words, type constraints for model arguments are ignored because Julia does not support multiple dispatch for keyword arguments.
@@ -104,6 +110,12 @@ result = infer(
 RxInfer.getreturnval(result.model)
 ```
 
+The structure of this model:
+
+```@example migration-guide
+result.model.structure
+```
+
 ### Returning variables from the model
 
 Similar to the previous version, you can still return latent variables from the model definition:
@@ -134,6 +146,12 @@ subscribe!(RxInfer.ReactiveMP.get_stream_of_marginals(θvar) |> take(1), (qθ) -
 # `|> take(1)` ensures automatic unsubscription 
 θmarginals_subscription = subscribe!(RxInfer.ReactiveMP.get_stream_of_marginals(θvar) |> take(1), (qθ) -> println(qθ))
 nothing #hide
+```
+
+The structure of this model:
+
+```@example migration-guide
+result.model.structure
 ```
 
 !!! note

@@ -10,7 +10,7 @@ export getmodel,
 
 import Base: push!, show, getindex, haskey, firstindex, lastindex
 import ReactiveMP: getannotations, AbstractFactorNode
-import GraphPPL: ModelGenerator, getmodel, getkwargs, create_model
+import GraphPPL: ModelGenerator, create_model
 
 """
     UnfactorizedData{D}
@@ -45,6 +45,14 @@ end
 function Base.show(io::IO, ::ProbabilisticModel)
     return print(io, "ProbabilisticModel()")
 end
+
+# In a notebook and in the documentation, a model is displayed as the picture of GraphPPL, and in the terminal as a table
+Base.showable(mime::Union{MIME"image/svg+xml", MIME"text/html"}, model::ProbabilisticModel) =
+    model.model isa GraphPPL.Model && showable(mime, model.model)
+Base.show(io::IO, mime::MIME"image/svg+xml", model::ProbabilisticModel) = show(io, mime, model.model)
+Base.show(io::IO, mime::MIME"text/html", model::ProbabilisticModel) = show(io, mime, model.model)
+Base.show(io::IO, mime::MIME"text/plain", model::ProbabilisticModel) =
+    model.model isa GraphPPL.Model ? show(io, mime, model.model) : show(io, model)
 
 ProbabilisticModel(model) = ProbabilisticModel(model, Dict{Any, Any}())
 
@@ -129,13 +137,13 @@ function Base.:(|)(generator::ModelGenerator, data)
 end
 
 function Base.show(io::IO, generator::ConditionedModelGenerator)
-    print(io, getmodel(getgenerator(generator)), "(")
+    print(io, GraphPPL.get_model(getgenerator(generator)), "(")
     print(
         io,
         join(
             Iterators.map(
                 kv -> string(kv[1], " = ", kv[2]),
-                getkwargs(getgenerator(generator)),
+                GraphPPL.get_kwargs(getgenerator(generator)),
             ),
             ", ",
         ),
@@ -155,7 +163,7 @@ end
 Materializes the model specification conditioned on some data into a corresponding factor graph representation.
 Returns [`ProbabilisticModel`](@ref).
 """
-function create_model(generator::ConditionedModelGenerator)
+Base.@nospecializeinfer function create_model(@nospecialize(generator::ConditionedModelGenerator))
     return __infer_create_factor_graph_model(
         getgenerator(generator), getconditioned_on(generator)
     )
@@ -168,13 +176,13 @@ function __infer_create_factor_graph_model(::ModelGenerator, conditioned_on)
 end
 
 # This function works for static data, such as `NamedTuple` or a `Dict`
-function __infer_create_factor_graph_model(
-        generator::ModelGenerator, conditioned_on::Union{NamedTuple, Dict}
+Base.@nospecializeinfer function __infer_create_factor_graph_model(
+        @nospecialize(generator::ModelGenerator), @nospecialize(conditioned_on::Union{NamedTuple, Dict})
     )
     # If the data is already a `NamedTuple` this should not really matter
     # But it makes it easier to deal with the `Dict` type, which is unordered by default
     ntdata = NamedTuple(conditioned_on)::NamedTuple
-    model = create_model(generator) do model, ctx
+    model = create_model(GraphPPL.with_statements(generator)) do model, ctx
         ikeys = keys(ntdata)
         interfaces = map(ikeys) do key
             return __infer_create_data_interface(model, ctx, key, ntdata[key])
@@ -237,39 +245,39 @@ function __offset_data_copy_warning(name)
     )
 end
 
-# We use the `datalabel` to instantiate the data interface for the model, in case of `DeferredDataHandler`
+# We use the `data_label` to instantiate the data interface for the model, in case of `DeferredDataHandler`
 # the data is not known at the time of the model creation
 function __infer_create_data_interface(
         model, context, key::Symbol, ::DeferredDataHandler
     )
-    return GraphPPL.datalabel(
+    return GraphPPL.data_label(
         model,
         context,
-        GraphPPL.NodeCreationOptions(; kind = :data, factorized = true),
+        GraphPPL.VariableNodeCreationOptions(; kind = :data, factorized = true),
         key,
         GraphPPL.MissingCollection(),
     )
 end
 
-# For `UnfactorizedData` we use the `datalabel` to instantiate the data interface for the model with factorization disabled; the data is known at the time of the model creation
+# For `UnfactorizedData` we use the `data_label` to instantiate the data interface for the model with factorization disabled; the data is known at the time of the model creation
 function __infer_create_data_interface(
         model, context, key::Symbol, data::UnfactorizedData{D}
     ) where {D}
-    return GraphPPL.datalabel(
+    return GraphPPL.data_label(
         model,
         context,
-        GraphPPL.NodeCreationOptions(; kind = :data, factorized = false),
+        GraphPPL.VariableNodeCreationOptions(; kind = :data, factorized = false),
         key,
         __normalize_data_indexing(get_data(data)),
     )
 end
 
-# In all other cases we use the `datalabel` to instantiate the data interface for the model and the data is known at the time of the model creation
+# In all other cases we use the `data_label` to instantiate the data interface for the model and the data is known at the time of the model creation
 function __infer_create_data_interface(model, context, key::Symbol, data)
-    return GraphPPL.datalabel(
+    return GraphPPL.data_label(
         model,
         context,
-        GraphPPL.NodeCreationOptions(; kind = :data, factorized = true),
+        GraphPPL.VariableNodeCreationOptions(; kind = :data, factorized = true),
         key,
         __normalize_data_indexing(data),
     )
@@ -277,9 +285,9 @@ end
 
 merge_data_handlers(data::Dict, newdata::Dict) = merge(data, newdata)
 merge_data_handlers(data::Dict, newdata::NamedTuple) =
-    merge(data, convert(Dict, newdata))
+    merge(data, Dict(pairs(newdata)))
 merge_data_handlers(data::NamedTuple, newdata::Dict) =
-    merge(convert(Dict, data), newdata)
+    merge(Dict(pairs(data)), newdata)
 merge_data_handlers(data::NamedTuple, newdata::NamedTuple) =
     merge(data, newdata)
 

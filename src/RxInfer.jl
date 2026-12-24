@@ -29,6 +29,9 @@ using Compat: @compat
 # Not exported, part of the API: the fallback schemes' parts, the inference report's queries and
 # the initialization strategies' interface
 @compat public FallbackScheme, SitePolicy, NaturalGradientSitePolicy, fallback_site, cavity_free_energy
+export check_model, check_loops, visualize_model
+export NonConjugatePriorError, MissingFactorizationError, MissingInitializationError
+@compat public ModelCheck, ModelIssue, ModelLoops, ModelLoop
 @compat public diagnostics, depends_on_approximation, InitializationStrategy, initial_marginal, with_specification
 
 include("helpers.jl")
@@ -70,8 +73,19 @@ include("report/timings.jl")
 
 include("inference/postprocess.jl")
 include("inference/inference.jl")
+include("model/visualization.jl")
 
-include("error_hints.jl")
+include("check/text.jl")
+include("check/model.jl")
+include("check/conjugacy.jl")
+include("check/factorization.jl")
+include("check/dependencies.jl")
+include("check/loops.jl")
+include("check/check.jl")
+
+include("errors/hints.jl")
+include("errors/explain.jl")
+include("errors/removed_names.jl")
 include("precompile.jl")
 
 _isprecompiling() = ccall(:jl_generating_output, Cint, ()) == 1

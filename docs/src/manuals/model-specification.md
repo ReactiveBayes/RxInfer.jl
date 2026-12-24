@@ -23,8 +23,14 @@ The `@model` macro returns a regular Julia function (in this example `model_name
 ```@example model-specification-model-macro
 using RxInfer #hide
 @model function my_model(observation, hyperparameter)
-    observations ~ Normal(mean = 0.0, var = hyperparameter)
+    observation ~ Normal(mean = 0.0, var = hyperparameter)
 end
+```
+
+The structure of this model:
+
+```@example model-specification-model-macro
+visualize_model(my_model(hyperparameter = 3) | (observation = 1.0,))
 ```
 
 ```@example model-specification-model-macro
@@ -55,6 +61,12 @@ using RxInfer #hide
        y[i] ~ Normal(mean = x[i], variance = variance)
     end
 end
+```
+
+The picture shows one step of the loop. The dashed arrows show that `x[i - 1]` is the state of the step before:
+
+```@example model-specification-ssm
+visualize_model(state_space_model(trend = 3.0, variance = 1.0) | (y = rand(100),))
 ```
 
 In this model we assign a prior distribution over latent state `x[1]`. All subsequent states `x[i]` depend on `x[i - 1]` and `trend` and are modelled 
@@ -134,6 +146,14 @@ state_space_model_with_n(trend = 3.0, variance = 1.0, n = 10) | (
 )
 ```
 
+A model with deferred data has the same picture:
+
+```@example model-specification-ssm
+RxInfer.create_model(
+    state_space_model_with_n(trend = 3.0, variance = 1.0, n = 10) | (y = RxInfer.DeferredDataHandler(),)
+)
+```
+
 After the model has been conditioned it can be materialized with the [`RxInfer.create_model`](@ref) function.
 This function takes the [`RxInfer.ConditionedModelGenerator`](@ref) object and materializes it into a [`RxInfer.ProbabilisticModel`](@ref).
 
@@ -197,7 +217,7 @@ x := exp(t) # x is linked deterministically to t
 y ~ Normal(mean = x, variance = 1.0)
 ```
 
-Using `x = exp(t)` directly would be incorrect and most likely would result in an `MethodError` because `t` does not have a definitive value at the model creation time 
+Using `x = exp(t)` directly is an error because `t` does not have a definitive value at the model creation time 
 (remember that our models create a factor graph under the hood and latent states do not have a value until the inference is performed).
 
 See [Using `=` instead of `:=` for deterministic nodes](@ref usage-colon-equality) for a detailed explanation of this design choice.
@@ -278,7 +298,7 @@ use broadcasting with [deferred data](@ref user-guide-model-specification-condit
 For some factor nodes we rely on the syntax from `Distributions.jl` to make it easy to adopt `RxInfer.jl` for these users. These nodes include for example the [`Beta`](https://en.wikipedia.org/wiki/Beta_distribution) and [`Wishart`](https://en.wikipedia.org/wiki/Wishart_distribution) distributions. These nodes can be created using the `~` syntax with the arguments as specified in `Distributions.jl`. Unfortunately, `RxInfer.jl` is not yet compatible with all possible distributions that can be used as factor nodes. If you feel that you would like to see another node implemented, please file an issue.
 
 !!! note
-    To quickly check the list of all available factor nodes that can be used in the model specification language call `?ReactiveMP.is_predefined_node` or `Base.doc(ReactiveMP.is_predefined_node)`.
+    `MessagePassingRulesBase.registered_nodes()` returns all available factor nodes that can be used in the model specification language.
 
 
 Specifically for the Gaussian/Normal case we have custom implementations that yield a higher computational efficiency and improved stability in comparison to `Distributions.jl` as these are optimized for sampling operations. Our aliases for these distributions therefore do not correspond to the implementations from `Distributions.jl`. However, our model specification language is compatible with syntax from `Distributions.jl` for normal distributions, which will be automatically converted. `RxInfer` has its own implementation because of the following 3 reasons:
@@ -286,9 +306,9 @@ Specifically for the Gaussian/Normal case we have custom implementations that yi
 2. Depending on the update rules, we might favor different parameterizations of the normal distributions. `ReactiveMP.jl` has quite a variety of parameterizations that allow us to perform efficient computations where we convert between parameterizations as little as possible.
 3. In certain situations we value stability a lot, especially when inverting matrices. `PDMats.jl`, and hence `Distributions.jl`, is not capable of fulfilling all the needs that we have here. Therefore we use `PositiveFactorizations.jl` to cope with the corner-cases.
 
-## [Model structure visualisation](@id user-guide-model-specification-visualization)
+## [Model structure visualization](@id user-guide-model-specification-visualization)
 
-Models specified using GraphPPL.jl in RxInfer.jl can be visualized in several ways to help understand their structure and relationships between variables. Let's create a simple model and visualize it.
+The function [`visualize_model`](@ref) shows the structure of a model. It takes the model and the data as [`infer`](@ref) does, but it does not run inference. The result is an interactive picture in Pluto, in Jupyter, and on the pages of this documentation, and text in the terminal. No extra package is necessary:
 
 ```@example model-specification-visualization
 using RxInfer
@@ -300,34 +320,104 @@ using RxInfer
     end
 end
 
-model_generator = coin_toss() | (y = [ true, false, true ], )
-model_to_plot   = RxInfer.getmodel(RxInfer.create_model(model_generator))
-nothing #hide
+visualize_model(coin_toss() | (y = [ true, false, true ], ))
 ```
 
-### [GraphViz.jl](@id user-guide-model-specification-visualization-graphviz)
+- A blue box is a factor node, with its constants. A large array shows only its size, for example `1000×1000 matrix`. A white node is a random variable, and a gray node is data.
+- A purple box is a loop. It shows one step, so the picture of a model with 100 000 observations is as large as the picture of a model with 3.
+- Drag the picture to move it. Zoom with the buttons, with a double click, or with Ctrl (⌘ on a Mac) and the scroll wheel. Point at a node to see only its connections.
+- The button "↓ SVG" downloads the complete picture. The picture follows the light or dark mode of the page, and the file has the colors of the light mode.
 
-It is possible to visualize the model structure after conditioning on data with the `GraphViz.jl` package.
-Note that this package is not included in the `RxInfer` package and must be installed separately.
+`@model` itself shows nothing, because the structure depends on the data: here, the number of observations is the number of `Bernoulli` nodes.
+
+After inference, the same picture is in `result.model.structure`:
 
 ```@example model-specification-visualization
-using GraphViz
-
-# Call `load` function from `GraphViz` to visualise the structure of the graph
-GraphViz.load(model_to_plot, strategy = :simple)
+result = infer(model = coin_toss(), data = (y = [ true, false, true ], ))
+result.model.structure
 ```
 
-### [Cairo](@id user-guide-model-specification-visualization-cairo)
-
-There is an alternative way to visualize the model structure with `Cairo` and `GraphPlot`
-Note, that those packages are also not included in the `RxInfer` package and must be installed separately.
+A time series goes from the left to the right. A dashed node is a variable of an earlier step:
 
 ```@example model-specification-visualization
-using Cairo, GraphPlot
+@model function random_walk(y)
+    τ ~ Gamma(shape = 1.0, rate = 1.0)
+    x[1] ~ Normal(mean = 0.0, variance = 100.0)
+    y[1] ~ Normal(mean = x[1], precision = τ)
+    for t in 2:length(y)
+        x[t] ~ Normal(mean = x[t - 1], variance = 1.0)
+        y[t] ~ Normal(mean = x[t], precision = τ)
+    end
+end
 
-# Call `gplot` function from `GraphPlot` to visualise the structure of the graph
-GraphPlot.gplot(model_to_plot)
+visualize_model(random_walk() | (y = rand(100),))
 ```
+
+### [Constraints in the picture](@id user-guide-model-specification-visualization-constraints)
+
+With the keyword `constraints`, the picture also shows which variables stay joint in the posterior:
+
+```@example model-specification-visualization
+constraints = @constraints begin
+    q(x, τ) = q(x)q(τ)
+end
+
+visualize_model(random_walk() | (y = rand(100),); constraints = constraints)
+```
+
+- A colored area holds the variables that stay joint. A dashed arrow with a cut goes to a variable that is alone in its cluster.
+- The button "Clusters" cuts each factor into its clusters, and "Areas" goes back.
+- The text in the terminal lists the clusters under each statement, for example `{x[t], x[t - 1]} {τ}`.
+- After inference with constraints, `result.model.structure` shows them too. The picture is the plain structure if the constraints separate nothing.
+
+One box stands for all steps of a loop. If the constraints split a statement in some steps and not in others, for example with `q(x) = q(x[1:50])q(x[51:100])`, the picture has no areas for these variables and marks the statement. The text still lists each case with its steps.
+
+[How to read the picture of a variational family](@ref concepts-variational-inference-pictures) explains the pictures of different constraints for the same model.
+
+### [Algorithms and form constraints in the picture](@id user-guide-model-specification-visualization-tags)
+
+A tag next to a node shows how inference treats it:
+
+- An orange tag next to a factor is its **algorithm**, from the keyword `algorithm` or from `where { algorithm = ... }` in the model. A node with its default algorithm has no tag.
+- A pink tag next to a variable is its **form constraint**, `q(x) :: ...` for the posterior or `μ(x) :: ...` for the messages.
+
+```@example model-specification-visualization
+@model function nonlinear_walk(y)
+    x[1] ~ Normal(mean = 0.0, variance = 1.0)
+    for t in 2:length(y)
+        x[t] ~ Normal(mean = x[t - 1], variance = 1.0)
+        z[t] := tanh(x[t])
+        y[t] ~ Normal(mean = z[t], variance = 0.1)
+    end
+end
+
+visualize_model(
+    nonlinear_walk() | (y = rand(100),);
+    algorithm = @algorithm(begin
+        tanh() -> Linearization()
+    end),
+    constraints = @constraints(begin
+        q(x) :: PointMassFormConstraint()
+    end),
+)
+```
+
+If only some steps of a loop have the algorithm or the form constraint, the tag says how many, for example `(1 of 99)`. Point at a tag to read the complete text. See [Algorithm specification](@ref user-guide-algorithm-specification) and [Built-in Functional Forms](@ref lib-forms).
+
+### Other information in the picture
+
+For streaming inference, `visualize_model(model | data; autoupdates = autoupdates)` also draws the automatic updates, see [Autoupdates](@ref autoupdates-visualization). [`check_model`](@ref) marks problems in the same picture, see [Check a model before inference](@ref check).
+
+To save a picture from code:
+
+```julia
+view = visualize_model(coin_toss() | (y = [ true, false, true ], ))
+write("model.svg", repr(MIME"image/svg+xml"(), view))
+write("model.html", repr(MIME"text/html"(), view))
+write("model.mmd", RxInfer.GraphPPL.mermaid(view)) # a Mermaid flowchart
+```
+
+Set the environment variable `GRAPHPPL_DISPLAY_MODEL` to `false` to show only text. The [documentation of `GraphPPL`](https://reactivebayes.github.io/GraphPPL.jl/stable/) has all options.
 
 ## Node Contraction
 
@@ -363,12 +453,10 @@ plot!(0:0.1:20.0, (x) -> pdf(result.posteriors[:mean], x), label = "posterior", 
 vline!([ 10.0 ], label = "data point")
 ```
 
-As we can see, we can run inference on this model. We can also visualize the model's structure, as shown in the [Model structure visualisation](@ref user-guide-model-specification-visualization) section.
+As we can see, we can run inference on this model. We can also visualize the model's structure, as shown in the [Model structure visualization](@ref user-guide-model-specification-visualization) section.
 
 ```@example node-contraction
-using Cairo, GraphPlot
-
-GraphPlot.gplot(getmodel(result.model))
+result.model.structure
 ```
 
 Now, let's create an optimized version of the `ShiftedNormal` submodel as a standalone node with its own message passing update rules.
@@ -403,7 +491,7 @@ vline!([ 10.0 ], label = "data point")
 As you can see, the inference result is identical to the previous case. However, the structure of the model is different:
 
 ```@example node-contraction
-GraphPlot.gplot(getmodel(result_with_contraction.model))
+result_with_contraction.model.structure
 ```
 
 With node contraction, we no longer have access to the variables defined inside the `ShiftedNormal` submodel, as it has been contracted to a single factor node. It's worth noting that this feature heavily relies on existing message passing update rules for the submodel. However, it can also be combined with another useful inference technique [where no explicit message passing update rules are required](@ref inference-undefinedrules).
@@ -482,7 +570,13 @@ result = infer(model = nonlinear_model(), data = (z = 3.0,))
 result.posteriors[:x]
 ```
 
-The two deterministic nodes approximate their messages with different methods. The [`@algorithm`](@ref) macro gives algorithms to many nodes at once, from outside the model; read more in the [Algorithm specification](@ref user-guide-algorithm-specification) section. The `meta` option is the old name of `algorithm`, and it still works with a deprecation warning.
+The structure of this model:
+
+```@example node-creation-options
+result.model.structure
+```
+
+The two deterministic nodes approximate their messages with different methods, and [`visualize_model`](@ref) shows them as [tags](@ref user-guide-model-specification-visualization-tags). The [`@algorithm`](@ref) macro gives algorithms to many nodes at once, from outside the model; read more in the [Algorithm specification](@ref user-guide-algorithm-specification) section. The `meta` option is the old name of `algorithm`, and it still works with a deprecation warning.
 
 #### Initial messages
 
@@ -512,6 +606,12 @@ result = infer(
 mean.(result.posteriors[:x][end])
 ```
 
+The structure of this model:
+
+```@example node-creation-options
+result.model.structure
+```
+
 `@initialization` sets the message on every edge of `x`. The `initial_messages` option of a node
 sets it on that node's own edges only, keyed by the node's interface, and takes precedence over
 both the node's declared message and `@initialization`:
@@ -531,18 +631,24 @@ result = infer(model = probit_model_per_node(), data = (y = [1.0, 1.0, 0.0, 1.0,
 mean.(result.posteriors[:x][end])
 ```
 
+The structure of this model:
+
+```@example node-creation-options
+result.model.structure
+```
+
 Read more about initial messages in the [Initialization](@ref initialization) section.
 
 ## [Relation to GraphPPL](@id user-guide-model-specification-relation-to-graphppl)
 
 Model creation in `RxInfer` largely depends on [`GraphPPL`](https://github.com/ReactiveBayes/GraphPPL.jl) package.
-`RxInfer` re-exports the `@model` macro from `GraphPPL` and defines extra plugins and data structures on top of the default functionality.
+`RxInfer` exports its own `@model` macro. It uses the macro functions of `GraphPPL` with the strategy, the plugins, and the data structures of `RxInfer`.
 
 !!! note
-    The model creation and construction were largely refactored in `GraphPPL` v4. 
-    Read [_Migration Guide_](https://reactivebayes.github.io/GraphPPL.jl/stable/migration_3_to_4/) for more details.
+    The internal functions of `GraphPPL` changed in version 5. The model specification language did not change.
+    Read the [_Migration Guide_](https://reactivebayes.github.io/GraphPPL.jl/stable/migration_4_to_5/) if your code uses these functions.
 
-Note, that `GraphPPL` also implements `@model` macro, but does **not** export it by default. This was a deliberate choice to allow inference backends (such as `RxInfer`) to implement [custom functionality](@ref user-guide-model-specification-pipelines) on top of the default `GraphPPL.@model` macro. This is done with a custom _backend_ for the `GraphPPL.@model` macro. Read more about backends in the corresponding section of `GraphPPL` [documentation](https://github.com/ReactiveBayes/GraphPPL.jl).
+Note, that `GraphPPL` also implements `@model` macro, but does **not** export it by default. This was a deliberate choice to allow inference backends (such as `RxInfer`) to implement [custom functionality](@ref user-guide-model-specification-pipelines) on top of the default `GraphPPL.@model` macro. This is done with a custom _strategy_ (a _backend_ in `GraphPPL` 4). Read more about strategies in the corresponding section of `GraphPPL` [documentation](https://github.com/ReactiveBayes/GraphPPL.jl).
 
 ```@docs
 RxInfer.ReactiveMPGraphPPLBackend
@@ -581,6 +687,12 @@ result = infer(
     model = beta_bernoulli(),
     data  = (y = 0.0, )
 )
+```
+
+The structure of this model:
+
+```@example internal-access
+result.model.structure
 ```
 
 ```@example internal-access

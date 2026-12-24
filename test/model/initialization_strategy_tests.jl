@@ -10,10 +10,10 @@
         plugins = GraphPPL.PluginsCollection(GraphPPL.VariationalConstraintsPlugin(), RxInfer.InitializationPlugin(initialization))
         model = RxInfer.getmodel(RxInfer.create_model(GraphPPL.with_plugins(generator, plugins) | data))
         marginals = Dict{Tuple{Symbol, Any}, Any}()
-        GraphPPL.variable_nodes(model) do label, nodedata
-            properties = GraphPPL.getproperties(nodedata)
-            if GraphPPL.hasextra(nodedata, InitMarExtraKey)
-                marginals[(GraphPPL.getname(properties), GraphPPL.index(properties))] = GraphPPL.getextra(nodedata, InitMarExtraKey)
+        for label in GraphPPL.get_variables(model)
+            nodedata = GraphPPL.get_variable_data(model, label)
+            if GraphPPL.has_extra(nodedata, InitMarExtraKey)
+                marginals[(GraphPPL.get_name(nodedata), GraphPPL.get_index(nodedata))] = GraphPPL.get_extra(nodedata, InitMarExtraKey)
             end
         end
         return marginals

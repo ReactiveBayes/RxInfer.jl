@@ -2,13 +2,16 @@
 
 `RxInfer.jl` uses a macro called `@constraints` from `GraphPPL` to add extra constraints during the inference process. For details on using the `@constraints` macro, you can check out the [official documentation](https://reactivebayes.github.io/GraphPPL.jl/stable/) of GraphPPL.
 
+!!! tip
+    `visualize_model(model | data; constraints = constraints)` draws the constraints before inference, see [Constraints in the picture](@ref user-guide-model-specification-visualization-constraints).
+
 ## [Background and example](@id user-guide-constraints-specification-background)
 
 Here we briefly cover the mathematical aspects of constraints specification. For additional information and relevant links, please refer to the [Bethe Free Energy](@ref lib-bethe-free-energy) section. In essence, `RxInfer` performs Variational Inference (via message passing) given specific constraints $\mathcal{Q}$:
 
 $$q^* = \arg\min_{q(s) \in \mathcal{Q}}F[q](\hat{y}) = \mathbb{E}_{q(s)}\left[\log \frac{q(s)}{p(s, y=\hat{y})} \right]\,.$$
 
-The [`@model`](@ref) macro specifies generative model `p(s, y)` where `s` is a set of random variables and `y` is a set of observations. In a nutshell the goal of probabilistic programming is to find `p(s|y)`. `RxInfer` approximates `p(s|y)` with a proxy distribution `q(s)` using the KL divergence and the Bethe Free Energy optimisation procedure. By default there are no extra factorization constraints on `q(s)` and the optimal solution is `q(s) = p(s|y)`.
+The [`@model`](@ref) macro specifies generative model `p(s, y)` where `s` is a set of random variables and `y` is a set of observations. The goal of inference is to find `p(s|y)`. `RxInfer` approximates `p(s|y)` with a proxy distribution `q(s)` using the KL divergence and the Bethe Free Energy optimisation procedure. By default there are no extra factorization constraints on `q(s)`, and if the factor graph is a tree, the optimal solution is `q(s) = p(s|y)`.
 
 For certain problems, it may be necessary to adjust the set of constraints $\mathcal{Q}$ (also known as the variational family of distributions) to either improve accuracy at the expense of computational resources or reduce accuracy to conserve computational resources. Sometimes, we are compelled to impose certain constraints because otherwise, the problem becomes too challenging to solve within a reasonable timeframe.
 
@@ -24,7 +27,7 @@ using RxInfer
 end
 ```
 
-In this model, we characterize all observations in a dataset y as a `Normal` distribution with mean `μ` and precision `τ`. It's reasonable to assume that the latent variables `μ` and `τ` are jointly independent, thereby rendering their joint posterior distribution as:
+In this model, we characterize all observations in a dataset y as a `Normal` distribution with mean `μ` and precision `τ`. In the exact posterior `μ` and `τ` depend on each other, and their joint posterior has no closed form. We approximate it with a distribution in which they are independent:
 
 $$q(μ, τ) = q(μ)q(τ)\,.$$
 
@@ -57,6 +60,12 @@ result = infer(
     initialization = init,
     iterations     = 25
 )
+```
+
+The structure of this model:
+
+```@example constraints-specification
+result.model.structure
 ```
 
 ```@example constraints-specification
@@ -149,6 +158,8 @@ indicates that the `q(x)` first must be approximated with a `SampleList` and in 
 
 You can find more information about built-in functional form constraints in the [Built-in Functional Forms](@ref lib-forms) section. In addition, the [ReactiveMP library documentation](https://reactivebayes.github.io/ReactiveMP.jl/stable/) explains the functional form interfaces and shows how to build a custom functional form constraint that is compatible with `RxInfer.jl` and `ReactiveMP.jl` inference engine.
 
+[`visualize_model`](@ref) shows the form constraints as tags next to the variables, see [Functional forms in the picture](@ref lib-forms-visualization).
+
 ## Factorization constraints on posterior distribution `q`
 
 As has been mentioned [above](@ref user-guide-constraints-specification-background), inference may be not tractable for every model without extra factorization constraints. To circumvent this, `RxInfer.jl` allows for extra factorization constraints, for example:
@@ -193,10 +204,16 @@ end
 @model function outer()
     local w
     for i = 1:5
-        w[i] ~ inner(θ = Gamma(shape = 1.0, rate = 1.0))
+        w[i] ~ Gamma(shape = 1.0, rate = 1.0)
     end
     y ~ inner(θ = w[2:3])
 end
+```
+
+The structure of this model:
+
+```@example manual_constraints
+visualize_model(outer() | (;))
 ```
 
 To access the variables in the submodels, we use the `for q in __submodel__` syntax, which will allow us to specify constraints over variables in the context of an inner submodel:

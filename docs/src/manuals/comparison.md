@@ -10,7 +10,7 @@ Nowadays there's plenty of probabilistic programming languages and packages avai
 
 | Toolbox                                                              | Universality | Efficiency | Expressiveness | Debugging & Visualization | Modularity | Inference Engine | Language | Community & Ecosystem |
 | -------------------------------------------------------------------- | ------------ | ---------- | -------------- | ------------------------- | ---------- | ---------------- | -------- | --------------------- |
-| [**RxInfer.jl**](https://rxinfer.com/)                                | ~            | ✓          | ✓              | ~                         | ✓          | Message-passing  | Julia    | ✗                     |
+| [**RxInfer.jl**](https://rxinfer.com/)                                | ~            | ✓          | ✓              | ✓                         | ✓          | Message-passing  | Julia    | ✗                     |
 | [**ForneyLab.jl**](https://github.com/biaslab/ForneyLab.jl)          | ✗            | ~          | ✗              | ~                         | ✗          | Message-passing  | Julia    | ✗                     |
 | [**Infer.net**](https://dotnet.github.io/infer/)                     | ~            | ✓          | ✗              | ✓                         | ✗          | Message-passing  | C#       | ✗                     |
 | [**PGMax**](https://github.com/google-deepmind/PGMax)                | ✗            | ✓          | ✗              | ✓                         | ✗          | Message-passing  | Python   | ✗                     |
@@ -19,7 +19,7 @@ Nowadays there's plenty of probabilistic programming languages and packages avai
 | [**NumPyro**](https://num.pyro.ai/en/stable/)                        | ✓            | ✓          | ~              | ✓                         | ✗          | Sampling         | Python   | ✓                     |
 | [**TensorFlow Probability**](https://www.tensorflow.org/probability) | ✓            | ✗          | ~              | ✓                         | ✗          | Sampling         | Python   | ✓                     |
 | [**Stan**](https://mc-stan.org/)                                     | ✓            | ✗          | ✓              | ✓                         | ✗          | Sampling         | Stan     | ✓                     |
-(Date of creation: 20/10/2023)
+(Date of creation: 20/10/2023. The column "Debugging & Visualization" of `RxInfer.jl` was updated on 23/12/2026.)
 
 **Legend**
 - `✓` : Full capability or feature is present.
@@ -61,10 +61,16 @@ end
 @model function outer()
     local w
     for i = 1:5
-        w[i] ~ inner(θ = Gamma(shape = 1.0, rate = 1.0))
+        w[i] ~ Gamma(shape = 1.0, rate = 1.0)
     end
     y ~ inner(θ = w[2:3])
 end
+```
+
+This model only shows the syntax. Inference in it needs an approximation, because `β` is the shape of a `Gamma` and can be negative under its prior. The structure of this model:
+
+```@example comparison-hierarchical-models
+visualize_model(outer() | (;))
 ```
 
 - **Expressiveness**: `RxInfer.jl` empowers users to elegantly and concisely craft models, closely mirroring probabilistic notation, thanks to Julia's macro capabilities.
@@ -91,4 +97,28 @@ using RxInfer #hide
 end
 ```
 
-- **Debugging & Visualization**: `RxInfer.jl` does provide a mechanism to debug the inference [procedure](@ref user-guide-debugging) and [visualise](https://reactivebayes.github.io/GraphPPL.jl/stable/) the graph structure, even though not as seamlessly as some other packages.
+The structure of this model:
+
+```@example comparison-expresiveness
+visualize_model(example_model() | (;))
+```
+
+- **Debugging & Visualization**: `RxInfer.jl` draws the structure of each model as an interactive picture in Pluto, in Jupyter, and in documentation, as on this page. No extra package is necessary. The tools for a model that does not work yet are:
+  - [`visualize_model`](@ref) shows the structure of a model, also with its [automatic updates](@ref autoupdates-visualization) for streaming data, see [Model structure visualization](@ref user-guide-model-specification-visualization).
+  - [`check_model`](@ref) finds known problems before inference and marks them in the picture, and [`check_loops`](@ref) shows which variables need an initial value, see [Check a model before inference](@ref check).
+  - The errors of [`infer`](@ref) name the statement and suggest a solution, for example for [a prior that does not fit its likelihood](@ref non-conjugate-prior).
+  - Callbacks, traces, and benchmarks show what happens during inference, see [Debugging](@ref user-guide-debugging).
+
+For example, the precision and the mean below are unknown together, which needs a factorization. Point at the badge `!` in the picture to read the advice:
+
+```@example comparison-check
+using RxInfer #hide
+
+@model function measurements(y)
+    μ ~ Normal(mean = 0.0, variance = 100.0)
+    τ ~ Gamma(shape = 1.0, rate = 1.0)
+    y .~ Normal(mean = μ, precision = τ)
+end
+
+check_model(model = measurements(), data = (y = [1.0, 2.0, 0.5],))
+```

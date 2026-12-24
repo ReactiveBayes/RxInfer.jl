@@ -8,7 +8,7 @@ import MacroTools: @capture
 """
 A backend for GraphPPL that uses ReactiveMP for inference.
 """
-struct ReactiveMPGraphPPLBackend{T}
+struct ReactiveMPGraphPPLBackend{T} <: GraphPPL.AbstractStrategy
     should_contract_node::T
     warn::Bool
 end
@@ -22,7 +22,7 @@ GraphPPL.warnings_enabled(backend::ReactiveMPGraphPPLBackend) = backend.warn
 
 function GraphPPL.model_macro_interior_pipelines(::ReactiveMPGraphPPLBackend)
     default_pipelines = GraphPPL.model_macro_interior_pipelines(
-        GraphPPL.DefaultBackend()
+        GraphPPL.DefaultStrategy()
     )
     return (
         RxInfer.error_datavar_constvar_randomvar,
@@ -199,6 +199,23 @@ macro model(model_specification)
     )
 end
 
+export @algorithm
+
+"""
+    @algorithm begin
+        f(x, y) -> DeltaApproximation(method = Unscented())
+        NormalMixture() -> NormalMixtureVMP()
+    end
+
+The algorithm each node of a model runs under, selected by the node's function and its
+variables: the value that picks a node's rules and carries their parameters, such as a Delta
+node's approximation method. Pass it to `infer` as `algorithm`. A single node takes one in the
+model, `x ~ Node(…) where { algorithm = … }`. See the manual's *Algorithm specification*.
+"""
+macro algorithm(body)
+    return esc(GraphPPL.meta_macro_interior(body))
+end
+
 # Backend specific methods
 
 # A node is what a rule package declares with `@define_factor_node`: its declaration answers
@@ -206,7 +223,7 @@ end
 isdeclarednode(something) =
     applicable(MessagePassingRulesBase.nodespec, something)
 
-function GraphPPL.NodeBehaviour(
+function GraphPPL.get_node_behaviour(
         backend::ReactiveMPGraphPPLBackend, something::F
     ) where {F}
     isdeclarednode(something) || return undeclared_node_behaviour(something)
@@ -225,36 +242,36 @@ undeclared_node_behaviour(something) = error(
 )
 
 # If node contraction is enabled, a declared node is atomic; anything else falls back to the
-# `DefaultBackend`.
-function GraphPPL.NodeType(
+# `DefaultStrategy`.
+function GraphPPL.get_node_type(
         backend::ReactiveMPGraphPPLBackend{Static.True}, something::F
     ) where {F}
     isdeclarednode(something) && return GraphPPL.Atomic()
-    return GraphPPL.NodeType(
+    return GraphPPL.get_node_type(
         ReactiveMPGraphPPLBackend(Static.False(), backend.warn), something
     )
 end
 
 # Fallback to the default behaviour
-function GraphPPL.NodeType(
+function GraphPPL.get_node_type(
         ::ReactiveMPGraphPPLBackend{Static.False}, something::F
     ) where {F}
-    return GraphPPL.NodeType(GraphPPL.DefaultBackend(), something)
+    return GraphPPL.get_node_type(GraphPPL.DefaultStrategy(), something)
 end
-function GraphPPL.aliases(
+function GraphPPL.get_aliases(
         ::ReactiveMPGraphPPLBackend{Static.False}, something::F
     ) where {F}
     # Fallback to the default behaviour
-    return GraphPPL.aliases(GraphPPL.DefaultBackend(), something)
+    return GraphPPL.get_aliases(GraphPPL.DefaultStrategy(), something)
 end
 
 # A declared node's interfaces, a group once by its name; a node with a group may be given any
 # number of its members, which `factornode` checks.
-function GraphPPL.interfaces(
+function GraphPPL.get_interfaces(
         backend::ReactiveMPGraphPPLBackend, something::F, ninputs
     ) where {F}
-    isdeclarednode(something) || return GraphPPL.interfaces(
-        GraphPPL.DefaultBackend(), something, ninputs
+    isdeclarednode(something) || return GraphPPL.get_interfaces(
+        GraphPPL.DefaultStrategy(), something, ninputs
     )
     names = MessagePassingRulesBase.interfaces(something)
     groups = MessagePassingRulesBase.interface_groups(something)
@@ -270,24 +287,24 @@ function GraphPPL.interfaces(
     )
 end
 
-function GraphPPL.factor_alias(
+function GraphPPL.get_factor_alias(
         ::ReactiveMPGraphPPLBackend, something::F, interfaces
     ) where {F}
     # Fallback to the default behaviour
-    return GraphPPL.factor_alias(
-        GraphPPL.DefaultBackend(), something, interfaces
+    return GraphPPL.get_factor_alias(
+        GraphPPL.DefaultStrategy(), something, interfaces
     )
 end
-function GraphPPL.interface_aliases(
+function GraphPPL.get_interface_aliases(
         ::ReactiveMPGraphPPLBackend, something::F
     ) where {F}
     # Fallback to the default behaviour
-    return GraphPPL.interface_aliases(GraphPPL.DefaultBackend(), something)
+    return GraphPPL.get_interface_aliases(GraphPPL.DefaultStrategy(), something)
 end
 
 # The positional arguments of a declared atomic node are its interfaces after `out`, in order;
 # a trailing group takes the arguments left, as DiscreteTransition's `T` does.
-function GraphPPL.default_parametrization(
+function GraphPPL.get_default_parametrization(
         backend::ReactiveMPGraphPPLBackend, nodetype, something::F, rhs
     ) where {F}
     if nodetype isa GraphPPL.Atomic && isdeclarednode(something)
@@ -309,8 +326,8 @@ function GraphPPL.default_parametrization(
             "`$(something)` has `$(length(inputs))` input interfaces `$(inputs)`, but `$(length(rhs))` arguments provided.",
         )
     end
-    return GraphPPL.default_parametrization(
-        GraphPPL.DefaultBackend(), nodetype, something, rhs
+    return GraphPPL.get_default_parametrization(
+        GraphPPL.DefaultStrategy(), nodetype, something, rhs
     )
 end
 
@@ -327,26 +344,26 @@ end
 
 # Node specific aliases
 
-GraphPPL.factor_alias(
+GraphPPL.get_factor_alias(
     ::ReactiveMPGraphPPLBackend,
     ::Type{Normal},
     ::GraphPPL.StaticInterfaces{(:μ, :v)},
 ) = ExponentialFamily.NormalMeanVariance
-GraphPPL.factor_alias(
+GraphPPL.get_factor_alias(
     ::ReactiveMPGraphPPLBackend,
     ::Type{Normal},
     ::GraphPPL.StaticInterfaces{(:μ, :τ)},
 ) = ExponentialFamily.NormalMeanPrecision
-GraphPPL.default_parametrization(
+GraphPPL.get_default_parametrization(
     ::ReactiveMPGraphPPLBackend, ::GraphPPL.Atomic, ::Type{Normal}, rhs
 ) = error(
     "`Normal` cannot be constructed without keyword arguments. Use `Normal(mean = ..., var = ...)` or `Normal(mean = ..., precision = ...)`.",
 )
 
-# GraphPPL.interfaces(::ReactiveMPGraphPPLBackend, ::Type{<:ExponentialFamily.NormalMeanVariance}, _) = GraphPPL.StaticInterfaces((:out, :μ, :v))
-# GraphPPL.interfaces(::ReactiveMPGraphPPLBackend, ::Type{<:ExponentialFamily.NormalMeanPrecision}, _) = GraphPPL.StaticInterfaces((:out, :μ, :τ))
+# GraphPPL.get_interfaces(::ReactiveMPGraphPPLBackend, ::Type{<:ExponentialFamily.NormalMeanVariance}, _) = GraphPPL.StaticInterfaces((:out, :μ, :v))
+# GraphPPL.get_interfaces(::ReactiveMPGraphPPLBackend, ::Type{<:ExponentialFamily.NormalMeanPrecision}, _) = GraphPPL.StaticInterfaces((:out, :μ, :τ))
 
-GraphPPL.interface_aliases(::ReactiveMPGraphPPLBackend, ::Type{Normal}) =
+GraphPPL.get_interface_aliases(::ReactiveMPGraphPPLBackend, ::Type{Normal}) =
     GraphPPL.StaticInterfaceAliases(
     (
         (:mean, :μ),
@@ -364,23 +381,23 @@ GraphPPL.interface_aliases(::ReactiveMPGraphPPLBackend, ::Type{Normal}) =
     )
 )
 
-GraphPPL.factor_alias(
+GraphPPL.get_factor_alias(
     ::ReactiveMPGraphPPLBackend,
     ::Type{MvNormal},
     ::GraphPPL.StaticInterfaces{(:μ, :Σ)},
 ) = ExponentialFamily.MvNormalMeanCovariance
-GraphPPL.factor_alias(
+GraphPPL.get_factor_alias(
     ::ReactiveMPGraphPPLBackend,
     ::Type{MvNormal},
     ::GraphPPL.StaticInterfaces{(:μ, :Λ)},
 ) = ExponentialFamily.MvNormalMeanPrecision
-GraphPPL.default_parametrization(
+GraphPPL.get_default_parametrization(
     ::ReactiveMPGraphPPLBackend, ::GraphPPL.Atomic, ::Type{MvNormal}, rhs
 ) = error(
     "`MvNormal` cannot be constructed without keyword arguments. Use `MvNormal(mean = ..., covariance = ...)` or `MvNormal(mean = ..., precision = ...)`.",
 )
 
-GraphPPL.interface_aliases(::ReactiveMPGraphPPLBackend, ::Type{MvNormal}) =
+GraphPPL.get_interface_aliases(::ReactiveMPGraphPPLBackend, ::Type{MvNormal}) =
     GraphPPL.StaticInterfaceAliases(
     (
         (:mean, :μ),
@@ -396,17 +413,17 @@ GraphPPL.interface_aliases(::ReactiveMPGraphPPLBackend, ::Type{MvNormal}) =
     )
 )
 
-GraphPPL.factor_alias(
+GraphPPL.get_factor_alias(
     ::ReactiveMPGraphPPLBackend,
     ::Type{Gamma},
     ::GraphPPL.StaticInterfaces{(:α, :θ)},
 ) = ExponentialFamily.GammaShapeScale
-GraphPPL.factor_alias(
+GraphPPL.get_factor_alias(
     ::ReactiveMPGraphPPLBackend,
     ::Type{Gamma},
     ::GraphPPL.StaticInterfaces{(:α, :β)},
 ) = ExponentialFamily.GammaShapeRate
-GraphPPL.default_parametrization(
+GraphPPL.get_default_parametrization(
     backend::ReactiveMPGraphPPLBackend,
     nodetype::GraphPPL.Atomic,
     factor::Type{Gamma},
@@ -422,7 +439,7 @@ GraphPPL.default_parametrization(
     return NamedTuple{inputs}(rhs)
 end
 
-GraphPPL.interface_aliases(::ReactiveMPGraphPPLBackend, ::Type{Gamma}) =
+GraphPPL.get_interface_aliases(::ReactiveMPGraphPPLBackend, ::Type{Gamma}) =
     GraphPPL.StaticInterfaceAliases(
     (
         (:a, :α),

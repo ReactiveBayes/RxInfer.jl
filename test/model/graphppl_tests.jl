@@ -124,39 +124,39 @@ end
 
     backend = ReactiveMPGraphPPLBackend(Static.False())
 
-    @test GraphPPL.NodeBehaviour(
+    @test GraphPPL.get_node_behaviour(
         backend, CustomStochasticNodeForGraphPPLTests1
     ) === GraphPPL.Stochastic()
-    @test GraphPPL.NodeType(backend, CustomStochasticNodeForGraphPPLTests1) ===
+    @test GraphPPL.get_node_type(backend, CustomStochasticNodeForGraphPPLTests1) ===
         GraphPPL.Atomic()
-    @test GraphPPL.interfaces(
+    @test GraphPPL.get_interfaces(
         backend, CustomStochasticNodeForGraphPPLTests1, 4
     ) === GraphPPL.StaticInterfaces((:out, :x, :y, :z))
-    @test_throws ErrorException GraphPPL.interfaces(
+    @test_throws ErrorException GraphPPL.get_interfaces(
         backend, CustomStochasticNodeForGraphPPLTests1, 1
     )
-    @test_throws ErrorException GraphPPL.interfaces(
+    @test_throws ErrorException GraphPPL.get_interfaces(
         backend, CustomStochasticNodeForGraphPPLTests1, 2
     )
-    @test_throws ErrorException GraphPPL.interfaces(
+    @test_throws ErrorException GraphPPL.get_interfaces(
         backend, CustomStochasticNodeForGraphPPLTests1, 3
     )
-    @test_throws ErrorException GraphPPL.interfaces(
+    @test_throws ErrorException GraphPPL.get_interfaces(
         backend, CustomStochasticNodeForGraphPPLTests1, 5
     )
-    @test GraphPPL.default_parametrization(
+    @test GraphPPL.get_default_parametrization(
         backend,
         GraphPPL.Atomic(),
         CustomStochasticNodeForGraphPPLTests1,
         (1, 2, 3),
     ) === (x = 1, y = 2, z = 3)
-    @test_throws ErrorException GraphPPL.default_parametrization(
+    @test_throws ErrorException GraphPPL.get_default_parametrization(
         backend,
         GraphPPL.Atomic(),
         CustomStochasticNodeForGraphPPLTests1,
         (1, 2),
     )
-    @test_throws ErrorException GraphPPL.default_parametrization(
+    @test_throws ErrorException GraphPPL.get_default_parametrization(
         backend,
         GraphPPL.Atomic(),
         CustomStochasticNodeForGraphPPLTests1,
@@ -171,28 +171,28 @@ end
         interfaces = [:out, :in1, :in2],
     )
 
-    @test GraphPPL.NodeBehaviour(backend, f_for_graphppl_tests1) ===
+    @test GraphPPL.get_node_behaviour(backend, f_for_graphppl_tests1) ===
         GraphPPL.Deterministic()
-    @test GraphPPL.NodeType(backend, f_for_graphppl_tests1) ===
+    @test GraphPPL.get_node_type(backend, f_for_graphppl_tests1) ===
         GraphPPL.Atomic()
-    @test GraphPPL.interfaces(backend, f_for_graphppl_tests1, 3) ===
+    @test GraphPPL.get_interfaces(backend, f_for_graphppl_tests1, 3) ===
         GraphPPL.StaticInterfaces((:out, :in1, :in2))
-    @test_throws ErrorException GraphPPL.interfaces(
+    @test_throws ErrorException GraphPPL.get_interfaces(
         backend, f_for_graphppl_tests1, 1
     )
-    @test_throws ErrorException GraphPPL.interfaces(
+    @test_throws ErrorException GraphPPL.get_interfaces(
         backend, f_for_graphppl_tests1, 2
     )
-    @test_throws ErrorException GraphPPL.interfaces(
+    @test_throws ErrorException GraphPPL.get_interfaces(
         backend, f_for_graphppl_tests1, 4
     )
-    @test GraphPPL.default_parametrization(
+    @test GraphPPL.get_default_parametrization(
         backend, GraphPPL.Atomic(), f_for_graphppl_tests1, (1, 2)
     ) === (in1 = 1, in2 = 2)
-    @test_throws ErrorException GraphPPL.default_parametrization(
+    @test_throws ErrorException GraphPPL.get_default_parametrization(
         backend, GraphPPL.Atomic(), f_for_graphppl_tests1, (1,)
     )
-    @test_throws ErrorException GraphPPL.default_parametrization(
+    @test_throws ErrorException GraphPPL.get_default_parametrization(
         backend, GraphPPL.Atomic(), f_for_graphppl_tests1, (1, 2, 3)
     )
 end
@@ -212,39 +212,39 @@ end
 
     backend = ReactiveMPGraphPPLBackend(Static.True())
 
-    @test GraphPPL.NodeBehaviour(
+    @test GraphPPL.get_node_behaviour(
         backend, CustomStochasticNodeForGraphPPLTests2
     ) === GraphPPL.Stochastic()
-    @test GraphPPL.NodeType(backend, CustomStochasticNodeForGraphPPLTests2) ===
+    @test GraphPPL.get_node_type(backend, CustomStochasticNodeForGraphPPLTests2) ===
         GraphPPL.Atomic()
-    @test GraphPPL.interfaces(
+    @test GraphPPL.get_interfaces(
         backend, CustomStochasticNodeForGraphPPLTests2, 4
     ) === GraphPPL.StaticInterfaces((:out, :x, :y, :z))
-    @test_throws ErrorException GraphPPL.interfaces(
+    @test_throws ErrorException GraphPPL.get_interfaces(
         backend, CustomStochasticNodeForGraphPPLTests2, 1
     )
-    @test_throws ErrorException GraphPPL.interfaces(
+    @test_throws ErrorException GraphPPL.get_interfaces(
         backend, CustomStochasticNodeForGraphPPLTests2, 2
     )
-    @test_throws ErrorException GraphPPL.interfaces(
+    @test_throws ErrorException GraphPPL.get_interfaces(
         backend, CustomStochasticNodeForGraphPPLTests2, 3
     )
-    @test_throws ErrorException GraphPPL.interfaces(
+    @test_throws ErrorException GraphPPL.get_interfaces(
         backend, CustomStochasticNodeForGraphPPLTests2, 5
     )
-    @test GraphPPL.default_parametrization(
+    @test GraphPPL.get_default_parametrization(
         backend,
         GraphPPL.Atomic(),
         CustomStochasticNodeForGraphPPLTests2,
         (1, 2, 3),
     ) === (x = 1, y = 2, z = 3)
-    @test_throws ErrorException GraphPPL.default_parametrization(
+    @test_throws ErrorException GraphPPL.get_default_parametrization(
         backend,
         GraphPPL.Atomic(),
         CustomStochasticNodeForGraphPPLTests2,
         (1, 2),
     )
-    @test_throws ErrorException GraphPPL.default_parametrization(
+    @test_throws ErrorException GraphPPL.get_default_parametrization(
         backend,
         GraphPPL.Atomic(),
         CustomStochasticNodeForGraphPPLTests2,
@@ -259,28 +259,28 @@ end
         interfaces = [:out, :in1, :in2],
     )
 
-    @test GraphPPL.NodeBehaviour(backend, f_for_graphppl_tests2) ===
+    @test GraphPPL.get_node_behaviour(backend, f_for_graphppl_tests2) ===
         GraphPPL.Deterministic()
-    @test GraphPPL.NodeType(backend, f_for_graphppl_tests2) ===
+    @test GraphPPL.get_node_type(backend, f_for_graphppl_tests2) ===
         GraphPPL.Atomic()
-    @test GraphPPL.interfaces(backend, f_for_graphppl_tests2, 3) ===
+    @test GraphPPL.get_interfaces(backend, f_for_graphppl_tests2, 3) ===
         GraphPPL.StaticInterfaces((:out, :in1, :in2))
-    @test_throws ErrorException GraphPPL.interfaces(
+    @test_throws ErrorException GraphPPL.get_interfaces(
         backend, f_for_graphppl_tests2, 1
     )
-    @test_throws ErrorException GraphPPL.interfaces(
+    @test_throws ErrorException GraphPPL.get_interfaces(
         backend, f_for_graphppl_tests2, 2
     )
-    @test_throws ErrorException GraphPPL.interfaces(
+    @test_throws ErrorException GraphPPL.get_interfaces(
         backend, f_for_graphppl_tests2, 4
     )
-    @test GraphPPL.default_parametrization(
+    @test GraphPPL.get_default_parametrization(
         backend, GraphPPL.Atomic(), f_for_graphppl_tests2, (1, 2)
     ) === (in1 = 1, in2 = 2)
-    @test_throws ErrorException GraphPPL.default_parametrization(
+    @test_throws ErrorException GraphPPL.get_default_parametrization(
         backend, GraphPPL.Atomic(), f_for_graphppl_tests2, (1,)
     )
-    @test_throws ErrorException GraphPPL.default_parametrization(
+    @test_throws ErrorException GraphPPL.get_default_parametrization(
         backend, GraphPPL.Atomic(), f_for_graphppl_tests2, (1, 2, 3)
     )
 end
@@ -300,11 +300,11 @@ end
     # A function no package declares is a Delta node: deterministic, and atomic through the
     # `DefaultBackend` whether node contraction is allowed or not.
     @test !RxInfer.isdeclarednode(sum)
-    @test GraphPPL.NodeBehaviour(
+    @test GraphPPL.get_node_behaviour(
         ReactiveMPGraphPPLBackend(Static.True()), sum
     ) === GraphPPL.Deterministic()
-    @test GraphPPL.NodeType(ReactiveMPGraphPPLBackend(Static.True()), sum) ==
+    @test GraphPPL.get_node_type(ReactiveMPGraphPPLBackend(Static.True()), sum) ==
         GraphPPL.Atomic()
-    @test GraphPPL.NodeType(ReactiveMPGraphPPLBackend(Static.False()), sum) ==
+    @test GraphPPL.get_node_type(ReactiveMPGraphPPLBackend(Static.False()), sum) ==
         GraphPPL.Atomic()
 end

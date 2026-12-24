@@ -151,6 +151,12 @@ iterations_per_batch = length.(engine.history[:m])
    saved_iterations = length(batches) * max_iterations - sum(iterations_per_batch))
 ```
 
+The structure of this model:
+
+```@example early-stopping
+engine.model.structure
+```
+
 The empty auto-update specification selects streaming inference without carrying
 posterior parameters into the next batch's prior. The second batch repeats the
 first, but still needs its own two-value comparison: the strategy resets its BFE

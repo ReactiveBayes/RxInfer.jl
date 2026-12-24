@@ -114,6 +114,27 @@ It is possible to create a composite functional form by stacking operators, e.g:
 end
 ```
 
+The product is first a list of samples, and then a point mass.
+
+## [Functional forms in the picture](@id lib-forms-visualization)
+
+[`visualize_model`](@ref) draws a tag next to each variable that has a form constraint, for the posterior (`q`) and for the messages (`μ`):
+
+```@example constraints-functional-forms
+@model function noisy_coin(y)
+    θ ~ Beta(1.0, 1.0)
+    y .~ Bernoulli(θ)
+end
+
+forms = @constraints begin
+    q(θ) :: SampleListFormConstraint(1000) :: PointMassFormConstraint()
+end
+
+visualize_model(noisy_coin() | (y = [1.0, 0.0, 1.0],); constraints = forms)
+```
+
+`UnspecifiedFormConstraint` is the default and has no tag. A form from the inference option `default_form_constraint` is not a part of the model and has no tag either.
+
 ## [Custom functional forms](@id lib-forms-custom-constraints)
 
 See the [ReactiveMP.jl library documentation](https://reactivebayes.github.io/ReactiveMP.jl/stable/) for more information about defining novel custom functional forms that are compatible with `ReactiveMP` inference backend.

@@ -104,8 +104,8 @@ P(y_{1:N}, θ) = P(θ) \prod_{i=1}^N P(y_i | θ).
 Now let's see how to specify this model using GraphPPL's package syntax.
 
 ```@example coin
-# GraphPPL.jl exports the `@model` macro for model specification
-# It accepts a regular Julia function and builds an FFG under the hood
+# RxInfer exports the `@model` macro for model specification
+# It accepts a regular Julia function and builds a factor graph from it
 @model function coin_model(y, a, b)
     # We endow θ parameter of our model with some prior
     θ ~ Beta(a, b)
@@ -140,17 +140,14 @@ Given the model specification we can construct an actual model graph and visuali
 conditioned = coin_model(a = 2.0, b = 7.0) | (y = [ true, false, true ], )
 ```
 
-We can use `GraphPPL.jl` visualisation capabilities to show the structure of the resulting graph. For that we need two extra packages installed: `Cairo` and `GraphPlot`. Note, that those packages are not included in the `RxInfer` package and must be installed separately.
+A notebook and this documentation display the graph as a picture:
 
 ```@example coin
-using Cairo, GraphPlot
-
 # Create the actual graph of the model conditioned on the data
 model = RxInfer.create_model(conditioned)
-
-# Call `gplot` function from `GraphPlot` to visualise the structure of the graph
-GraphPlot.gplot(RxInfer.getmodel(model))
 ```
+
+The section [Model structure visualization](@ref user-guide-model-specification-visualization) explains the picture.
 
 In addition, we can also programmatically query the structure of the graph:
 
@@ -186,9 +183,6 @@ conditioned_with_deferred_data = coin_model() | (
 
 # The graph creation API does not change
 model_with_deferred_data = RxInfer.create_model(conditioned_with_deferred_data)
-
-# We can visualise the graph with missing data handles as well
-GraphPlot.gplot(RxInfer.getmodel(model_with_deferred_data))
 ```
 
 From the model structure visualisation we can see now that both `a` and `b` are no longer indicated as constants.
@@ -238,7 +232,7 @@ plot(p1, p2, layout = @layout([ a; b ]))
 ```
 
 In our dataset we used 10 coin flips and a skewed prior to estimate the bias of a coin. 
-This resulted in a vague posterior distribution; however, `RxInfer` scales very well for large models and factor graphs. 
+This resulted in a vague posterior distribution, because the dataset is small. 
 We may use more coin flips in our dataset for better posterior distribution estimates:
 
 ```@example coin

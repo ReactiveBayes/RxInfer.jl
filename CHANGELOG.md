@@ -8,6 +8,46 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [6.4.0] - 2026-12-24
+
+### Added
+- `visualize_model(model | data)` shows the structure of a model without inference, and `result.model.structure` shows it after inference:
+  an interactive picture in Pluto, Jupyter, and Documenter, and a text in the terminal. Set the environment variable `GRAPHPPL_DISPLAY_MODEL` to `false` to show only text.
+- `visualize_model(model | data; constraints = constraints)` also shows the constraints: a colored area holds the variables that stay joint, the button "Clusters"
+  cuts each factor into its clusters, and the text in the terminal lists the clusters under each statement.
+- `visualize_model(model | data; algorithm = algorithm)` shows the algorithm of each node as a tag, also from `where { algorithm = ... }`, if it is not the default
+  of the node. A form constraint, such as `q(x) :: PointMassFormConstraint()`, is a tag next to its variable.
+- `NonConjugatePriorError`: if inference fails and a prior is not conjugate to the statement that uses it, the error names both
+  statements and gives a prior that works. It also finds `Gamma` on a variance and `Wishart` on a covariance matrix. Set the
+  environment variable `RXINFER_ADVANCED_HINTS` to `false` to hide the advice about approximations.
+- `MissingFactorizationError`: if inference fails because random variables of a statement stay joint, such as an unknown mean and an
+  unknown precision, the error names them and gives the constraints and the initialization.
+- `check_model(; model, data, ...)` finds priors that are not conjugate, missing constraints, and a missing initialization, without inference.
+- `check_loops(; model, data, ...)` shows the variables that wait for each other, and which initial values start them. It uses the inputs
+  that the constraints and the rules give to each message.
+- `MissingInitializationError` replaces the message "variables have not been updated" if a loop is the reason.
+- `visualize_model(model | data; autoupdates = autoupdates)` draws a model with its automatic updates.
+- A constraint that separates the inputs of an expression without a name, such as `A * x + B * u` with `q(x, u) = q(x)q(u)`, gets an error
+  that says how to change the model and the constraint.
+
+### Changed
+- RxInfer uses GraphPPL 5. `GraphViz.load` and `GraphPlot.gplot` do not work with a model any more: use `visualize_model`.
+- A mistake in the code of a model throws `GraphPPL.ModelError`, which names the statement and says what to try. Code that catches the
+  original type, such as `BoundsError` or `RuleNotFoundError`, must read the field `cause` of the new error.
+- A key in `@meta` that no plugin declares is an error.
+- `savegraph` and `loadgraph` need `using JLD2`.
+- Code that uses the internal functions of GraphPPL needs the
+  [migration guide](https://reactivebayes.github.io/GraphPPL.jl/stable/migration_4_to_5/).
+- The general message after an inference error is shorter, and it is not shown together with specific advice.
+- The first call of `infer` in a new session is faster for the kinds of models in the precompile workload: 0.14 s instead of 7.56 s for a
+  regression with constraints (Julia 1.13, Apple M-series).
+
+### Fixed
+- `local x .~ ...` in a model creates new variables each time the statement runs. Before, each step of a loop added one more prior to the
+  same `x` without a warning, so the posterior was wrong.
+- An error that a datastream sends reaches the user. Before, the message was "rethrow(exc) not allowed outside a catch block".
+- `infer` accepts a `ReactiveMPInferenceOptions` object in `options`, and `summarize_session()` works without a session. Both gave a `MethodError`.
+
 ## [6.3.0] - 2026-12-22
 
 ### Fixed
@@ -505,7 +545,8 @@ The last release of the 5.x series; RxInfer 6 runs on ReactiveMP 7.
 
 ---
 
-[Unreleased]: https://github.com/ReactiveBayes/RxInfer.jl/compare/v6.3.0...HEAD
+[Unreleased]: https://github.com/ReactiveBayes/RxInfer.jl/compare/v6.4.0...HEAD
+[6.4.0]: https://github.com/ReactiveBayes/RxInfer.jl/compare/v6.3.0...v6.4.0
 [6.3.0]: https://github.com/ReactiveBayes/RxInfer.jl/compare/v6.2.0...v6.3.0
 [6.2.0]: https://github.com/ReactiveBayes/RxInfer.jl/compare/v6.1.3...v6.2.0
 [6.1.3]: https://github.com/ReactiveBayes/RxInfer.jl/compare/v6.1.2...v6.1.3

@@ -482,7 +482,7 @@ end
             VariationalConstraintsPlugin,
             PluginsCollection,
             with_plugins,
-            getextra
+            get_extra
         import ReactiveMP: get_stream_of_marginals, new_observation!
 
         # Here we simply want to add some complex `autoupdates`, which are all essentially equivalent
@@ -639,7 +639,7 @@ end
         autoupdates_data_handlers,
         run_autoupdate!
     import GraphPPL:
-        VariationalConstraintsPlugin, PluginsCollection, with_plugins, getextra
+        VariationalConstraintsPlugin, PluginsCollection, with_plugins, get_extra
     import ReactiveMP: get_stream_of_marginals, new_observation!
 
     @model function beta_bernoulli_vector_based(a, b, y)
@@ -765,7 +765,7 @@ end
         autoupdates_data_handlers,
         run_autoupdate!
     import GraphPPL:
-        VariationalConstraintsPlugin, PluginsCollection, with_plugins, getextra
+        VariationalConstraintsPlugin, PluginsCollection, with_plugins, get_extra
     import ReactiveMP: get_stream_of_marginals, new_observation!
 
     @model function beta_bernoulli_vector_based_args(ins, y)

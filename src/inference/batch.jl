@@ -121,25 +121,25 @@ function inference_postprocess_or_missing(postprocess, actor)
     return inference_postprocess(postprocess, values)
 end
 
-function batch_inference(;
+Base.@nospecializeinfer function batch_inference(;
         # `model` must be a materialized graph object from GraphPPL
-        model::ModelGenerator,
+        @nospecialize(model::ModelGenerator),
         # NamedTuple or Dict with data, optional if predictvars are specified
-        data = nothing,
+        @nospecialize(data = nothing),
         # Initialization specification object
-        initialization = nothing,
+        @nospecialize(initialization = nothing),
         # How to approximate where the model has no exact rules, a `FallbackScheme`
-        fallback = nothing,
+        @nospecialize(fallback = nothing),
         # Constraints specification object
-        constraints = nothing,
+        @nospecialize(constraints = nothing),
         # Meta specification object
-        meta = nothing,
+        @nospecialize(meta = nothing),
         # Model creation options
-        options = nothing,
+        @nospecialize(options = nothing),
         # Return structure info, optional, defaults to return everything at each iteration
-        returnvars = nothing,
+        @nospecialize(returnvars = nothing),
         # Prediction structure info, optional, defaults to return everything at each iteration
-        predictvars = nothing,
+        @nospecialize(predictvars = nothing),
         # Number of iterations, defaults to 1, we do not distinguish between VMP, loopy belief propagation, or EP iterations
         iterations = nothing,
         # Do we compute FE, optional, defaults to false
@@ -168,7 +168,7 @@ function batch_inference(;
     )
     _options = convert(ReactiveMPInferenceOptions, options)
     # If the `options` does not have `warn` key inside, override it with the keyword `warn`
-    if isnothing(options) || !haskey(options, :warn)
+    if !has_warn_option(options)
         _options = setwarn(_options, warn)
     end
 
@@ -211,12 +211,7 @@ function batch_inference(;
 
     # We create a model with the `GraphPPL` package and insert a certain RxInfer related
     # plugins which include the VI plugin, meta plugin and the ReactiveMP integration plugin
-    modelplugins = GraphPPL.PluginsCollection(
-        GraphPPL.VariationalConstraintsPlugin(constraints),
-        GraphPPL.MetaPlugin(meta),
-        RxInfer.InitializationPlugin(_initialization),
-        RxInfer.ReactiveMPInferencePlugin(_options),
-    )
+    modelplugins = inference_plugins(constraints, meta, _initialization, _options)
 
     is_free_energy, S = unwrap_free_energy_option(free_energy)
 
@@ -230,7 +225,7 @@ function batch_inference(;
     end
 
     # The `_model` here still must be a `ModelGenerator`
-    _model = GraphPPL.with_backend(
+    _model = GraphPPL.with_strategy(
         GraphPPL.with_plugins(model, modelplugins),
         ReactiveMPGraphPPLBackend(Static.static(allow_node_contraction), warn),
     )
@@ -441,17 +436,13 @@ function batch_inference(;
                 break
             end
             data_update_span_id = generate_span_id(callbacks)
-            invoke_callback(
+            # The type of these events depends on the type of the data, so they are not made without a need
+            isnothing(callbacks) || invoke_callback(
                 callbacks,
                 BeforeDataUpdateEvent(fmodel, data, data_update_span_id),
             )
-            for (key, value) in fdata
-                # `new_observation_indexed!` aligns by index, so a model that references a
-                # conditioned data tensor only partially (sparse data variables) is fed
-                # correctly from the dense `data` array; dense arrays behave as before.
-                new_observation_indexed!(cacheddatavars[key], get_data(value))
-            end
-            invoke_callback(
+            update_datavars!(cacheddatavars, fdata)
+            isnothing(callbacks) || invoke_callback(
                 callbacks,
                 AfterDataUpdateEvent(fmodel, data, data_update_span_id),
             )
@@ -488,6 +479,7 @@ function batch_inference(;
             error;
             rethrow = !catch_exception,
             disable_inference_error_hint = disable_inference_error_hint,
+            model = fmodel,
         )
     end
 
@@ -498,14 +490,7 @@ function batch_inference(;
     unsubscribe!(fe_subscription)
 
     if getforce_marginal_computation(_options)
-        factor_nodes(getmodel(fmodel)) do _, node
-            marginal_stream = getextra(
-                node, ReactiveMPExtraMarginalStreamKey, nothing
-            )
-            if !isnothing(marginal_stream)
-                unsubscribe!(marginal_stream)
-            end
-        end
+        unsubscribe_marginals_streams!(getmodel(fmodel))
     end
 
     posterior_values = Dict(variable => inference_postprocess_or_missing(_postprocess, actor) for (variable, actor) in pairs(actors_rv))
@@ -515,6 +500,17 @@ function batch_inference(;
     return InferenceResult(
         posterior_values, predicted_values, fe_values, fmodel, potential_error
     )
+end
+
+# A function, because `batch_inference` does not specialize on the type of the data.
+# `new_observation_indexed!` aligns by index, so a model that references a conditioned data tensor
+# only partially (sparse data variables) is fed correctly from the dense `data` array; dense arrays
+# behave as before.
+function update_datavars!(datavars, data)
+    for (key, value) in data
+        new_observation_indexed!(datavars[key], get_data(value))
+    end
+    return nothing
 end
 
 function available_callbacks(::typeof(batch_inference))

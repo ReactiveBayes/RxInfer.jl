@@ -450,7 +450,7 @@ import GraphPPL
 function check_model_generator_compatibility(
         specification::AutoUpdateSpecification, model::GraphPPL.ModelGenerator
     )
-    kwargskeys = keys(GraphPPL.getkwargs(model))
+    kwargskeys = keys(GraphPPL.get_kwargs(model))
     varlabels = getvarlabels(specification)
     for label in varlabels
         if label ∈ kwargskeys
@@ -640,7 +640,8 @@ function run_autoupdate!(specifications::Tuple, prefetched::Tuple)
     length(specifications) === length(prefetched) || error(
         "Cannot execute autoupdate. The number of specifications and prefetched values must be equal.",
     )
-    return foreach(zip(specifications, prefetched)) do (specification, update)
+    # `map` over the tuples is unrolled, and `foreach` over their `zip` is a dynamic dispatch for each element
+    map(specifications, prefetched) do specification, update
         varlabels = getvarlabels(specification)
         varlabels_tupled = as_tuple(varlabels)
         update_tupled = as_tuple(update)
@@ -651,8 +652,8 @@ function run_autoupdate!(specifications::Tuple, prefetched::Tuple)
             )
         end
 
-        foreach(zip(varlabels_tupled, update_tupled)) do (var, val)
-            new_observation!(var, val)
-        end
+        map(new_observation!, varlabels_tupled, update_tupled)
+        return nothing
     end
+    return nothing
 end

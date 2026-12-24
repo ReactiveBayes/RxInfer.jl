@@ -61,6 +61,7 @@ mutable struct RxInferenceEngine{
     # Whether to emit non-fatal warnings during inference (mirrors `infer`'s `warn` keyword).
     warn::Bool
     callbacks::C
+    disable_inference_error_hint::Bool
 
     RxInferenceEngine(
         ::Type{T},
@@ -83,6 +84,7 @@ mutable struct RxInferenceEngine{
         ticklock::J,
         warn::Bool = true,
         callbacks::C = nothing,
+        disable_inference_error_hint::Bool = false,
     ) where {T, D, L, V, P, H, S, U, A, FA, FS, R, I, M, N, X, E, J, C} = begin
         return new{T, D, L, V, P, H, S, U, A, FA, FS, R, I, M, N, X, E, J, C}(
             datastream,
@@ -111,6 +113,7 @@ mutable struct RxInferenceEngine{
             ticklock,
             warn,
             callbacks,
+            disable_inference_error_hint,
         )
     end
 end
@@ -283,14 +286,7 @@ function stop(engine::RxInferenceEngine)
         unsubscribe!(engine.historysubscriptions)
         unsubscribe!(engine.updatesubscriptions)
         unsubscribe!(engine.mainsubscription)
-        factor_nodes(getmodel(engine.model)) do _, node
-            marginal_stream = getextra(
-                node, ReactiveMPExtraMarginalStreamKey, nothing
-            )
-            if !isnothing(marginal_stream)
-                unsubscribe!(marginal_stream)
-            end
-        end
+        unsubscribe_marginals_streams!(getmodel(engine.model))
 
         engine.is_running = false
 
@@ -318,6 +314,18 @@ rxexecutorlock(fn::F, ::Nothing) where {F} = fn()
 rxexecutorlock(fn::F, locker) where {F} = lock(fn, locker)
 
 function Rocket.on_next!(
+        executor::RxInferenceEventExecutor{T}, event::T
+    ) where {T}
+    try
+        return execute_event!(executor, event)
+    catch error
+        show_hint = preference_inference_error_hint && !executor.engine.disable_inference_error_hint
+        explained = show_hint ? explain_error(error, catch_backtrace(), executor.engine.model) : error
+        explained === error ? rethrow() : rethrow(explained)
+    end
+end
+
+function execute_event!(
         executor::RxInferenceEventExecutor{T}, event::T
     ) where {T}
     # This is the `main` executor of the inference procedure
@@ -502,7 +510,11 @@ function Rocket.on_error!(executor::RxInferenceEventExecutor, err)
         Val(:on_error), Val(_enabled_events), _events, _model, err
     )
 
-    inference_process_error(err)
+    # The error of a datastream arrives as a value outside of any `catch`, where `rethrow` is not allowed
+    explained, _ = inference_process_error(
+        err; rethrow = false, model = _model, disable_inference_error_hint = _engine.disable_inference_error_hint
+    )
+    throw(explained)
 end
 
 function Rocket.on_complete!(executor::RxInferenceEventExecutor)
@@ -586,19 +598,19 @@ function inference_fire_event(
     return nothing
 end
 
-function streaming_inference(;
-        model::ModelGenerator,
-        data = nothing,
-        datastream = nothing,
-        initialization = nothing,
+Base.@nospecializeinfer function streaming_inference(;
+        @nospecialize(model::ModelGenerator),
+        @nospecialize(data = nothing),
+        @nospecialize(datastream = nothing),
+        @nospecialize(initialization = nothing),
         # How to approximate where the model has no exact rules, a `FallbackScheme`
-        fallback = nothing,
-        autoupdates = nothing,
-        constraints = nothing,
-        meta = nothing,
-        options = nothing,
-        returnvars = nothing,
-        historyvars = nothing,
+        @nospecialize(fallback = nothing),
+        @nospecialize(autoupdates = nothing),
+        @nospecialize(constraints = nothing),
+        @nospecialize(meta = nothing),
+        @nospecialize(options = nothing),
+        @nospecialize(returnvars = nothing),
+        @nospecialize(historyvars = nothing),
         keephistory = nothing,
         iterations = nothing,
         free_energy = false,
@@ -612,6 +624,7 @@ function streaming_inference(;
         postprocess = nothing,
         uselock = false,
         warn = true,
+        disable_inference_error_hint = false,
     )
 
     # In case if `data` is used we cast to a synchronous `datastream` with zip operator
@@ -635,7 +648,7 @@ function streaming_inference(;
 
     _options = convert(ReactiveMPInferenceOptions, options)
     # If the `options` does not have `warn` key inside, override it with the keyword `warn`
-    if isnothing(options) || !haskey(options, :warn)
+    if !has_warn_option(options)
         _options = setwarn(_options, warn)
     end
 
@@ -678,12 +691,7 @@ function streaming_inference(;
 
     # We create a model with the `GraphPPL` package and insert a certain RxInfer related
     # plugins which include the VI plugin, meta plugin and the ReactiveMP integration plugin
-    modelplugins = GraphPPL.PluginsCollection(
-        GraphPPL.VariationalConstraintsPlugin(constraints),
-        GraphPPL.MetaPlugin(meta),
-        RxInfer.InitializationPlugin(_initialization),
-        RxInfer.ReactiveMPInferencePlugin(_options),
-    )
+    modelplugins = inference_plugins(constraints, meta, _initialization, _options)
 
     is_free_energy, S = unwrap_free_energy_option(free_energy)
 
@@ -697,7 +705,7 @@ function streaming_inference(;
     end
 
     # The `_model` here still must be a `ModelGenerator`
-    _model = GraphPPL.with_backend(
+    _model = GraphPPL.with_strategy(
         GraphPPL.with_plugins(model, modelplugins),
         ReactiveMPGraphPPLBackend(Static.static(allow_node_contraction), warn),
     )
@@ -898,6 +906,7 @@ function streaming_inference(;
         _ticklock,
         warn,
         getcallbacks(_options),
+        disable_inference_error_hint,
     )
 
     if autostart

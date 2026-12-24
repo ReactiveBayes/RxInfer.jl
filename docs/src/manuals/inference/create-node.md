@@ -300,6 +300,12 @@ result = infer(
 result.posteriors[:π]
 ```
 
+The structure of this model:
+
+```@example create-node
+result.model.structure
+```
+
 Each rule towards `π` took a point mass. The engine multiplied the prior with the 500 Beta
 messages that the rules sent.
 
@@ -353,6 +359,12 @@ end
 result_bernoulli = infer(model = coin_model(), data = (y = dataset,))
 
 result_bernoulli.posteriors[:π] == result.posteriors[:π]
+```
+
+The structure of this model:
+
+```@example create-node
+result_bernoulli.model.structure
 ```
 
 The plot shows the posterior and the true value:
@@ -422,6 +434,12 @@ result = infer(
 result.posteriors[:θ]
 ```
 
+The structure of this model:
+
+```@example custom-node-node-in-a-rule
+result.model.structure
+```
+
 A call by hand has no engine, so it supplies no node, and `ctx.node` reads as `nothing` inside
 the rule.
 
@@ -453,6 +471,12 @@ result = infer(
 )
 
 result.posteriors[:θ]
+```
+
+The structure of this model:
+
+```@example custom-node-node-in-a-rule
+result.model.structure
 ```
 
 The engine checks the declared services when it sets up a node, so a service that nobody

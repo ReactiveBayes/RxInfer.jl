@@ -56,6 +56,12 @@ result = infer(
 result.posteriors[:x]
 ```
 
+The structure of this model:
+
+```@example inference-overview-model-keyword
+result.model.structure
+```
+
 !!! note
     The `model` keyword argument does not accept a [`ProbabilisticModel`](@ref) instance as a value, as it needs to inject `constraints` and `algorithm` during the inference procedure.
 
@@ -86,6 +92,12 @@ result = infer(
 )
 
 result.posteriors[:x]
+```
+
+The structure of this model:
+
+```@example inference-overview-data-keyword
+result.model.structure
 ```
 
 - ### `datastream`
@@ -148,6 +160,12 @@ result = infer(
 result.posteriors[:x]
 ```
 
+The structure of this model, with the algorithm of the node `exp` as a tag. `visualize_model` takes the keyword `algorithm` too, see [Algorithms and form constraints in the picture](@ref user-guide-model-specification-visualization-tags):
+
+```@example inference-overview-algorithm-keyword
+result.model.structure
+```
+
 A single node can also take its algorithm in the model, as `z := exp(x) where { algorithm = ... }`. The `meta` argument is the old name of `algorithm`, and it still works with a deprecation warning.
 
 - ### `returnvars`
@@ -182,6 +200,12 @@ result = infer(
 )
 
 result.posteriors[:τ]
+```
+
+The structure of this model:
+
+```@example inference-overview-returnvars
+result.model.structure
 ```
 
 Shortcut for setting the same option for all variables:
@@ -226,6 +250,12 @@ engine = infer(
     returnvars     = (:x,),
     autostart      = false
 )
+```
+
+The structure of this model:
+
+```@example inference-overview-streaming
+engine.model.structure
 ```
 
 ```@docs
@@ -366,6 +396,12 @@ result = infer(
 mean(last(result.posteriors[:μ]))
 ```
 
+The structure of this model:
+
+```@example inference-overview-damping
+result.model.structure
+```
+
 - ### `catch_exception`
 
 The `catch_exception` keyword argument specifies whether exceptions during the batch inference procedure should be caught in the `error` field of the 
@@ -400,6 +436,12 @@ result = infer(
     )
 )
 nothing #hide
+```
+
+The structure of this model:
+
+```@example inference-overview-callbacks
+result.model.structure
 ```
 
 For the full list of available events, supported callback types, model metadata, and built-in callback handlers, see the [Callbacks](@ref manual-inference-callbacks) section.

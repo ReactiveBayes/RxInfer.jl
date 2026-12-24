@@ -43,6 +43,12 @@ println("Number of invokes: $(stats.total_invokes)")
 println("Success rate: $(round(stats.success_rate * 100, digits=1))%")
 ```
 
+The structure of this model:
+
+```@example basic-session
+result.model.structure
+```
+
 !!! note
     The number of logged invocations may be different from the number of invocations in the example above
     since the session is created and logged at the start of the documentation build.
@@ -93,6 +99,12 @@ println("Session ID: $(session.id)")
 println("Created at: $(session.created_at)")
 ```
 
+The structure of this model:
+
+```@example custom-session
+result.model.structure
+```
+
 or pass `nothing` to disable session logging:
 
 ```@example custom-session
@@ -125,8 +137,8 @@ For the `:inference` label, each invocation records:
   - Status (`:success` or `:error`)
   - Execution start and end timestamps
 - **Model Information**:
-  - Model source code (via `GraphPPL.getsource`)
-  - Model name (via `GraphPPL.getmodel`)
+  - Model source code (via `GraphPPL.get_source`)
+  - Model name (via `GraphPPL.get_model`)
   - Model constraints (if specified)
   - Model meta information (if specified)
   - Model autoupdates specification (if specified)
@@ -280,6 +292,12 @@ for entry in latest_invoke.context[:data]
 end
 ```
 
+The structure of this model:
+
+```@example inspect-session
+result.model.structure
+```
+
 ## [Configuration](@id session-configuration)
 
 ### Default Session
@@ -349,6 +367,12 @@ println("Mean duration (ms): $(round(stats.total_duration_ms / stats.total_invok
 println("Success rate: $(round(stats.success_rate * 100, digits=1))%")
 ```
 
+The structure of this model:
+
+```@example performance
+visualize_model(simple_model() | (y = 1.0,))
+```
+
 !!! note
     The first invocation is typically slower due to Julia's JIT compilation.
 
@@ -372,6 +396,12 @@ for entry in latest_invoke.context[:data]
     println("Variable: $(entry.name)")
     println("Type: $(entry.type)")
 end
+```
+
+The structure of this model:
+
+```@example validation
+result.model.structure
 ```
 
 ## Session Summary

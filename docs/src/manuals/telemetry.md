@@ -106,7 +106,7 @@ When automatic sharing is enabled:
 
 When you share a session, the payload for each labeled run includes the context that RxInfer
 captured for that `infer` call. **By default this includes the model source code** (obtained via
-`GraphPPL.getsource`), together with the `constraints` and `meta` source blocks. This is
+`GraphPPL.get_source`), together with the `constraints` and `meta` source blocks. This is
 intentional — the model source is usually the single most useful piece of context when we help you
 debug an issue you have shared.
 
