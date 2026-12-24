@@ -1871,3 +1871,15 @@ end
         end
     end
 end
+
+@testitem "@initialization with an unknown name gives the nearest name" begin
+    @model function coin(y)
+        theta ~ Beta(1.0, 1.0)
+        y .~ Bernoulli(theta)
+    end
+
+    run(initialization) = infer(model = coin(), data = (y = [1.0, 0.0],), initialization = initialization)
+    @test_throws "Did you mean `theta`?" run(@initialization(q(thta) = Beta(1.0, 1.0)))
+    @test_throws "The model has the variables `theta`, `y`." run(@initialization(q(nope) = Beta(1.0, 1.0)))
+    @test_throws ArgumentError run(@initialization(μ(nope) = Beta(1.0, 1.0)))
+end

@@ -199,6 +199,23 @@ macro model(model_specification)
     )
 end
 
+export @algorithm
+
+"""
+    @algorithm begin
+        f(x, y) -> DeltaApproximation(method = Unscented())
+        NormalMixture() -> NormalMixtureVMP()
+    end
+
+The algorithm each node of a model runs under, selected by the node's function and its
+variables: the value that picks a node's rules and carries their parameters, such as a Delta
+node's approximation method. Pass it to `infer` as `algorithm`. A single node takes one in the
+model, `x ~ Node(…) where { algorithm = … }`. See the manual's *Algorithm specification*.
+"""
+macro algorithm(body)
+    return esc(GraphPPL.meta_macro_interior(body))
+end
+
 # Backend specific methods
 
 # A node is what a rule package declares with `@define_factor_node`: its declaration answers

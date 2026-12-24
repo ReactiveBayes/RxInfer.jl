@@ -73,13 +73,19 @@ include("report/timings.jl")
 
 include("inference/postprocess.jl")
 include("inference/inference.jl")
-include("conjugacy.jl")
-include("check/visualize.jl")
+include("model/visualization.jl")
+
+include("check/text.jl")
+include("check/model.jl")
+include("check/conjugacy.jl")
+include("check/factorization.jl")
 include("check/dependencies.jl")
 include("check/loops.jl")
 include("check/check.jl")
 
-include("error_hints.jl")
+include("errors/hints.jl")
+include("errors/explain.jl")
+include("errors/removed_names.jl")
 include("precompile.jl")
 
 _isprecompiling() = ccall(:jl_generating_output, Cint, ()) == 1

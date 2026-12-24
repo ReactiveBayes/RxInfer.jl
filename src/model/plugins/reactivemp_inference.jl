@@ -256,6 +256,13 @@ end
 
 getoptions(plugin::ReactiveMPInferencePlugin) = plugin.options
 
+# The options of the inference backend of a model, or `nothing` for a model without it
+inference_options(model::GraphPPL.Model) = inference_options(GraphPPL.get_plugins(model))
+function inference_options(plugins::GraphPPL.PluginsCollection)
+    at = findfirst(plugin -> plugin isa ReactiveMPInferencePlugin, collect(plugins))
+    return isnothing(at) ? nothing : getoptions(collect(plugins)[at])
+end
+
 const ReactiveMPExtraFactorNodeKey = GraphPPL.NodeDataExtraKey{
     :rmp_factornode, ReactiveMP.AbstractFactorNode,
 }()

@@ -184,6 +184,8 @@ function Base.show(io::IO, ::MIME"text/plain", result::ModelLoops)
     return nothing
 end
 
+Base.show(io::IO, result::ModelLoops) = print(io, "ModelLoops(", length(result.loops), " loops)")
+
 const LOOPS_GUIDE = "https://docs.rxinfer.com/stable/manuals/inference/check/"
 
 function print_loop(io::IO, loop::ModelLoop; advice = true)
