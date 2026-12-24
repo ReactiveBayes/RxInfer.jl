@@ -107,7 +107,7 @@ approximation = infer(
 approximation.posteriors[:p][end]
 ```
 
-- a form constraint, such as `q(p) :: ProjectedTo(Beta)`, see [Non-conjugate Inference](@ref inference-nonconjugate).
+- a form constraint, such as `q(p) :: ProjectedTo(Beta)`, see [Non-conjugate Inference](@ref inference-nonconjugate). `visualize_model(model | data; constraints = constraints)` shows it next to the variable.
 
 The schemes do not support all pairs. In our tests they failed for a `Gamma` prior on a variance and for a `Wishart` prior on a covariance matrix.
 

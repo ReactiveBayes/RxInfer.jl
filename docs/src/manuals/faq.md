@@ -46,6 +46,10 @@ result.model.structure
 
 See [Model structure visualization](@ref user-guide-model-specification-visualization). To draw the automatic updates of a streaming model too, give them as the second argument, see [Autoupdates](@ref autoupdates-visualization).
 
+### Which algorithm does a node use, and which form does a posterior have?
+
+`visualize_model(my_model() | (y = data,); algorithm = algorithm, constraints = constraints)` shows them as tags: the algorithm next to its node, if it is not the default, and a form constraint such as `q(x) :: PointMassFormConstraint()` next to its variable. See [Algorithms and form constraints in the picture](@ref user-guide-model-specification-visualization-tags).
+
 ### Can I turn the pictures off?
 
 Yes: set `ENV["GRAPHPPL_DISPLAY_MODEL"] = "false"`. A model then shows only text.

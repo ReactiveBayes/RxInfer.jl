@@ -13,6 +13,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   an interactive picture in Pluto, Jupyter, and Documenter, and a text in the terminal. Set the environment variable `GRAPHPPL_DISPLAY_MODEL` to `false` to show only text.
 - `visualize_model(model | data; constraints = constraints)` also shows the constraints: a colored area holds the variables that stay joint, the button "Clusters"
   cuts each factor into its clusters, and the text in the terminal lists the clusters under each statement.
+- `visualize_model(model | data; algorithm = algorithm)` shows the algorithm of each node as a tag, also from `where { algorithm = ... }`, if it is not the default
+  of the node. A form constraint, such as `q(x) :: PointMassFormConstraint()`, is a tag next to its variable.
 - `NonConjugatePriorError`: if inference fails and a prior is not conjugate to the statement that uses it, the error names both
   statements and gives a prior that works. It also finds `Gamma` on a variance and `Wishart` on a covariance matrix. Set the
   environment variable `RXINFER_ADVANCED_HINTS` to `false` to hide the advice about approximations.

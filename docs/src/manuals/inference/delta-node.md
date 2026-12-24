@@ -89,6 +89,12 @@ end
 nothing # hide
 ```
 
+[`visualize_model`](@ref) shows which method each delta node gets, before inference. The orange tag next to the node `tanh` is its algorithm:
+
+```@example delta_node_example
+visualize_model(delta_node_example() | (z = 1.0,); algorithm = delta_algorithm)
+```
+
 Pass the specification to `infer` as `algorithm`:
 
 ```@example delta_node_example
@@ -99,11 +105,7 @@ result = infer(
 )
 ```
 
-The structure of this model:
-
-```@example delta_node_example
-result.model.structure
-```
+After inference, `result.model.structure` shows the same picture.
 
 The same holds for a delta node with several inputs. For instance:
 
@@ -161,6 +163,12 @@ end
 result = infer(model = delta_node_example(), algorithm = delta_algorithm, data = (z = 1.0,))
 ```
 
+The tag of the node says that it has inverses:
+
+```@example delta_node_example
+result.model.structure
+```
+
 ## [Exponential family case](@id delta-node-exponential-family)
 
 When the delta node is connected to nodes of the exponential family other than Gaussians,
@@ -190,7 +198,7 @@ result = infer(
 (x = last(result.posteriors[:x]), y = last(result.posteriors[:y]))
 ```
 
-The structure of this model:
+The structure of this model. The node `tanh` has no algorithm of its own, so it has no tag: the fallback scheme is an option of `infer` and not a part of the model.
 
 ```@example delta_node_example_ngmp
 result.model.structure

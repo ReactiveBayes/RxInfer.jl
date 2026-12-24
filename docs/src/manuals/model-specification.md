@@ -374,6 +374,36 @@ One box stands for all steps of a loop. If the constraints split a statement in 
 
 [How to read the picture of a variational family](@ref concepts-variational-inference-pictures) explains the pictures of different constraints for the same model.
 
+### [Algorithms and form constraints in the picture](@id user-guide-model-specification-visualization-tags)
+
+A tag next to a node shows how inference treats it:
+
+- An orange tag next to a factor is its **algorithm**, from the keyword `algorithm` or from `where { algorithm = ... }` in the model. A node with its default algorithm has no tag.
+- A pink tag next to a variable is its **form constraint**, `q(x) :: ...` for the posterior or `μ(x) :: ...` for the messages.
+
+```@example model-specification-visualization
+@model function nonlinear_walk(y)
+    x[1] ~ Normal(mean = 0.0, variance = 1.0)
+    for t in 2:length(y)
+        x[t] ~ Normal(mean = x[t - 1], variance = 1.0)
+        z[t] := tanh(x[t])
+        y[t] ~ Normal(mean = z[t], variance = 0.1)
+    end
+end
+
+visualize_model(
+    nonlinear_walk() | (y = rand(100),);
+    algorithm = @algorithm(begin
+        tanh() -> Linearization()
+    end),
+    constraints = @constraints(begin
+        q(x) :: PointMassFormConstraint()
+    end),
+)
+```
+
+If only some steps of a loop have the algorithm or the form constraint, the tag says how many, for example `(1 of 99)`. Point at a tag to read the complete text. See [Algorithm specification](@ref user-guide-algorithm-specification) and [Built-in Functional Forms](@ref lib-forms).
+
 ### Other information in the picture
 
 For streaming inference, `visualize_model(model | data; autoupdates = autoupdates)` also draws the automatic updates, see [Autoupdates](@ref autoupdates-visualization). [`check_model`](@ref) marks problems in the same picture, see [Check a model before inference](@ref check).
@@ -546,7 +576,7 @@ The structure of this model:
 result.model.structure
 ```
 
-The two deterministic nodes approximate their messages with different methods. The [`@algorithm`](@ref) macro gives algorithms to many nodes at once, from outside the model; read more in the [Algorithm specification](@ref user-guide-algorithm-specification) section. The `meta` option is the old name of `algorithm`, and it still works with a deprecation warning.
+The two deterministic nodes approximate their messages with different methods, and [`visualize_model`](@ref) shows them as [tags](@ref user-guide-model-specification-visualization-tags). The [`@algorithm`](@ref) macro gives algorithms to many nodes at once, from outside the model; read more in the [Algorithm specification](@ref user-guide-algorithm-specification) section. The `meta` option is the old name of `algorithm`, and it still works with a deprecation warning.
 
 #### Initial messages
 

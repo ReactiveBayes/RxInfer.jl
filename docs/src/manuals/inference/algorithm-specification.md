@@ -74,7 +74,7 @@ result = infer(
 mean(result.posteriors[:θ][end])
 ```
 
-The structure of this model:
+The structure of this model. The orange tag next to the node `AR` is its algorithm:
 
 ```@example algorithm-specification
 result.model.structure
@@ -203,7 +203,7 @@ result = infer(
 (x = mean(result.posteriors[:x][end]), z = mean(result.posteriors[:z][end]))
 ```
 
-The structure of this model:
+The tag in the picture shows that the selection found the node:
 
 ```@example algorithm-specification
 result.model.structure
@@ -218,6 +218,24 @@ combined_algorithm = @algorithm begin
     AR() -> ARVMP(Multivariate, 2, ARsafe())
 end
 nothing # hide
+```
+
+## [See the algorithms of a model](@id user-guide-algorithm-specification-visualization)
+
+[`visualize_model`](@ref) takes the same `algorithm` as `infer`, and does not run inference. Use it to check that an entry selects the nodes that you want:
+
+```@example algorithm-specification
+visualize_model(volatility_model(κ = 1.0, ω = 0.0) | (y = volatility_data,); algorithm = volatility_algorithm)
+```
+
+- The tag is the algorithm that inference uses, from `where { algorithm = ... }` or from `@algorithm`. Point at it to read the complete algorithm.
+- A node that runs under its default algorithm has no tag. `GCVApproximation()` with 20 points is the default of `GCV`, so it has none.
+- If only some nodes of a loop have the algorithm, the tag says how many, for example `(1 of 200)`.
+
+In the terminal, the algorithm is under the statement:
+
+```@example algorithm-specification
+show(stdout, MIME"text/plain"(), visualize_model(volatility_model(κ = 1.0, ω = 0.0) | (y = volatility_data,); algorithm = volatility_algorithm))
 ```
 
 ## Algorithms for nodes in submodels

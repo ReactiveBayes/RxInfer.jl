@@ -158,6 +158,8 @@ indicates that the `q(x)` first must be approximated with a `SampleList` and in 
 
 You can find more information about built-in functional form constraints in the [Built-in Functional Forms](@ref lib-forms) section. In addition, the [ReactiveMP library documentation](https://reactivebayes.github.io/ReactiveMP.jl/stable/) explains the functional form interfaces and shows how to build a custom functional form constraint that is compatible with `RxInfer.jl` and `ReactiveMP.jl` inference engine.
 
+[`visualize_model`](@ref) shows the form constraints as tags next to the variables, see [Functional forms in the picture](@ref lib-forms-visualization).
+
 ## Factorization constraints on posterior distribution `q`
 
 As has been mentioned [above](@ref user-guide-constraints-specification-background), inference may be not tractable for every model without extra factorization constraints. To circumvent this, `RxInfer.jl` allows for extra factorization constraints, for example:

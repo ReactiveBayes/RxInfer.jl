@@ -114,6 +114,17 @@ visualize_model(random_walk() | data; constraints = MeanField())
 
 Both pictures come from the same model. The model did not change, only the approximation of its posterior. The [Constraints Specification](@ref concepts-constraints-specification-example) page runs inference with these two families and compares the results.
 
+A variational family can also fix the *form* of a distribution. This is a pink tag next to the variable. Here ``q(\tau)`` is only its most likely value:
+
+```@example concepts-variational-inference-pictures
+point = @constraints begin
+    q(x, τ) = q(x)q(τ)
+    q(τ) :: PointMassFormConstraint()
+end
+
+visualize_model(random_walk() | data; constraints = point)
+```
+
 The button "Clusters" shows the same information in the factors: each factor is cut into the groups of variables that it keeps joint. In the terminal, the text has these clusters under each statement:
 
 ```@example concepts-variational-inference-pictures

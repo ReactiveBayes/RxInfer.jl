@@ -86,6 +86,12 @@ Read more about factorization constraints in the [Constraints Specification](@re
 !!! note
     The `ProjectedTo` structure is defined in the `ExponentialFamilyProjection` package. To fully explore its capabilities and hyper-parameters, we invite you to read the detailed [documentation](https://github.com/ReactiveBayes/ExponentialFamilyProjection.jl).
 
+[`visualize_model`](@ref) shows both kinds of constraints. The pink tag next to `m` and `p` is the form of their posterior, and the two colored areas say that they are independent:
+
+```@example non-conjugacy-prior-likelihood
+visualize_model(non_conjugate_model() | (y = data,); constraints = non_conjugate_model_constraints())
+```
+
 ### Initialization
 
 We also need to initialize the inference procedure due to the factorization constraints. Read more about initialization in the [corresponding section](@ref initialization).
@@ -110,12 +116,6 @@ result = infer(
   iterations = 25,
   free_energy = true
 )
-```
-
-The structure of this model:
-
-```@example non-conjugacy-prior-likelihood
-result.model.structure
 ```
 
 ### Analyzing the Results

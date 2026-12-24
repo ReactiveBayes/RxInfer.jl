@@ -112,7 +112,7 @@ result = infer(
 result.posteriors[:x]
 ```
 
-The structure of this model:
+The structure of this model. The tag next to the node `sin` is its algorithm:
 
 ```@example concepts-message-passing
 result.model.structure

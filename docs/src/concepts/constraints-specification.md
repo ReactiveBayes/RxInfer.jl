@@ -70,6 +70,12 @@ end
 infer(model = coin(), data = flips).posteriors[:θ], infer(model = coin(), data = flips, constraints = point).posteriors[:θ]
 ```
 
+The picture of the model shows the form constraint as a tag next to the variable:
+
+```@example concepts-constraints
+visualize_model(coin() | flips; constraints = point)
+```
+
 Together, factorisation and functional-form constraints let you shape the variational family precisely — from fully Bayesian to point-estimate and everything in between — in a single declarative block.
 
 ## [A worked intuition](@id concepts-constraints-specification-example)

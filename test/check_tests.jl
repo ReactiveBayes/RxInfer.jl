@@ -433,3 +433,118 @@ end
     @test all(isfinite, result.free_energy)
     @test visualize_model(named | data; constraints) isa RxInfer.GraphPPL.ModelView
 end
+
+@testitem "visualize_model shows the algorithms that are not the default" begin
+    import RxInfer: GraphPPL
+    double(x) = 2x
+    combine(a, b) = a * tanh(b)
+    @model function nonlinear(z)
+        x ~ Normal(mean = 1.0, var = 1.0)
+        g ~ Normal(mean = 1.0, var = 1.0)
+        y := combine(x, double(g))
+        z ~ Normal(mean = y, var = 0.1)
+    end
+    text(view) = repr(MIME"text/plain"(), view)
+    algorithms(view) = Dict(GraphPPL.title(node) => GraphPPL.note_lines(node) for node in view.nodes if !isempty(node.notes))
+    data = (z = 1.0,)
+
+    @test isempty(algorithms(visualize_model(nonlinear() | data)))
+
+    algorithm = @algorithm begin
+        combine() -> DeltaApproximation(method = Unscented())
+        double() -> DeltaApproximation(method = Linearization(), inverse = sqrt)
+    end
+    view = visualize_model(nonlinear() | data; algorithm)
+    @test algorithms(view) == Dict("combine" => ["Unscented()"], "double" => ["Linearization(), inverse = sqrt"])
+    @test occursin("combine: algorithm: Unscented()", text(view))
+    @test occursin("algorithm: DeltaApproximation(", repr(MIME"image/svg+xml"(), view)) # the tooltip
+    @test text(visualize_model(nonlinear(); algorithm, data...)) == text(view)
+
+    # The method alone is the same algorithm, and `infer` gives the same picture
+    short = @algorithm begin
+        combine() -> Unscented()
+        double() -> DeltaApproximation(method = Linearization(), inverse = sqrt)
+    end
+    @test text(visualize_model(nonlinear() | data; algorithm = short)) == text(view)
+    @test text(infer(model = nonlinear(), data = data, algorithm = algorithm).model.structure) == text(view)
+
+    # Inverses, and parameters that are not the default
+    other = @algorithm begin
+        combine() -> DeltaApproximation(method = Linearization(), inverse = (atanh, x -> x))
+        double() -> Unscented(alpha = 0.5)
+    end
+    found = algorithms(visualize_model(nonlinear() | data; algorithm = other))
+    @test found["combine"] == ["Linearization(), with inverses"]
+    @test startswith(only(found["double"]), "Unscented(0.5")
+end
+
+@testitem "visualize_model compares an algorithm with the default of the node" begin
+    import RxInfer: GraphPPL
+    @model function hgf(y, given)
+        z ~ Normal(mean = 0.0, var = 1.0)
+        κ ~ Normal(mean = 1.0, var = 1.0)
+        ω ~ Normal(mean = 0.0, var = 1.0)
+        x[1] ~ Normal(mean = 0.0, var = 1.0)
+        for t in 2:length(y)
+            x[t] ~ GCV(x[t - 1], z, κ, ω) where { algorithm = given(t) }
+            y[t] ~ Normal(mean = x[t], var = 1.0)
+        end
+    end
+    notes(given; kwargs...) = [line for node in visualize_model(hgf(given = given) | (y = rand(6),); kwargs...).nodes for line in GraphPPL.note_lines(node)]
+    points(n) = GCVApproximation(GaussHermiteCubature(n))
+    default = RxInfer.MessagePassingRulesBase.default_algorithm(GCV)
+
+    @test isempty(notes(t -> default))
+    @test isempty(notes(t -> deepcopy(default)))
+    @test notes(t -> points(9)) == ["GCVApproximation(GaussHermiteCubature(9))"]
+    # Not the same in each step
+    @test notes(t -> t == 3 ? points(9) : default) == ["GCVApproximation(GaussHermiteCubature(9)) (1 of 5)"]
+    @test length(notes(t -> points(isodd(t) ? 9 : 11))) == 2
+    # The model has precedence over `@algorithm`, as in `infer`
+    outside = @algorithm begin
+        GCV() -> GCVApproximation(GaussHermiteCubature(5))
+    end
+    @test notes(t -> points(9); algorithm = outside) == ["GCVApproximation(GaussHermiteCubature(9))"]
+end
+
+@testitem "visualize_model shows the form constraints, together with the other specifications" begin
+    import RxInfer: GraphPPL
+    @model function regression(y, a)
+        x ~ Normal(mean = a, var = 1.0)
+        w ~ Normal(mean = 0.0, var = 1.0)
+        z := tanh(x)
+        y ~ Normal(mean = z + w, var = 1.0)
+    end
+    constraints = @constraints begin
+        q(x, w, z) = q(x, z)q(w)
+        q(x) :: PointMassFormConstraint()
+        μ(x) :: SampleListFormConstraint(1000)
+        q(z) :: UnspecifiedFormConstraint()
+        q(w) :: SampleListFormConstraint(100) :: PointMassFormConstraint()
+    end
+    algorithm = @algorithm begin
+        tanh() -> Linearization()
+    end
+    autoupdates = @autoupdates begin
+        a = mean(q(x))
+    end
+    view = visualize_model(regression() | (y = 1.0,); constraints, algorithm, autoupdates)
+    notes = Dict(GraphPPL.title(node) => GraphPPL.note_lines(node) for node in view.nodes if !isempty(node.notes))
+    @test notes == Dict(
+        "x" => ["q(x) :: PointMassFormConstraint()", "μ(x) :: SampleListFormConstraint(1000)"],
+        "w" => ["q(w) :: SampleListFormConstraint(100) :: PointMassFormConstraint()"],
+        "tanh" => ["Linearization()"],
+    )
+    @test length(view.links) == 1
+
+    # `infer` keeps the form constraints on the model
+    @model function coin(y)
+        θ ~ Beta(1.0, 1.0)
+        y .~ Bernoulli(θ)
+    end
+    fixed = @constraints begin
+        q(θ) :: FixedMarginalFormConstraint(PointMass(0.5))
+    end
+    result = infer(model = coin(), data = (y = [1.0, 0.0],), constraints = fixed)
+    @test occursin("q(θ) :: FixedMarginalFormConstraint(", repr(MIME"text/plain"(), result.model.structure))
+end

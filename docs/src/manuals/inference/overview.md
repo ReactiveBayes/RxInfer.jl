@@ -160,7 +160,7 @@ result = infer(
 result.posteriors[:x]
 ```
 
-The structure of this model:
+The structure of this model, with the algorithm of the node `exp` as a tag. `visualize_model` takes the keyword `algorithm` too, see [Algorithms and form constraints in the picture](@ref user-guide-model-specification-visualization-tags):
 
 ```@example inference-overview-algorithm-keyword
 result.model.structure
