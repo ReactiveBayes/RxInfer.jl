@@ -486,7 +486,7 @@ end
         ω ~ Normal(mean = 0.0, var = 1.0)
         x[1] ~ Normal(mean = 0.0, var = 1.0)
         for t in 2:length(y)
-            x[t] ~ GCV(x[t - 1], z, κ, ω) where { algorithm = given(t) }
+            x[t] ~ GCV(x[t - 1], z, κ, ω) where {algorithm = given(t)}
             y[t] ~ Normal(mean = x[t], var = 1.0)
         end
     end
@@ -517,10 +517,10 @@ end
     end
     constraints = @constraints begin
         q(x, w, z) = q(x, z)q(w)
-        q(x) :: PointMassFormConstraint()
-        μ(x) :: SampleListFormConstraint(1000)
-        q(z) :: UnspecifiedFormConstraint()
-        q(w) :: SampleListFormConstraint(100) :: PointMassFormConstraint()
+        q(x)::PointMassFormConstraint()
+        μ(x)::SampleListFormConstraint(1000)
+        q(z)::UnspecifiedFormConstraint()
+        q(w)::SampleListFormConstraint(100)::PointMassFormConstraint()
     end
     algorithm = @algorithm begin
         tanh() -> Linearization()
@@ -543,7 +543,7 @@ end
         y .~ Bernoulli(θ)
     end
     fixed = @constraints begin
-        q(θ) :: FixedMarginalFormConstraint(PointMass(0.5))
+        q(θ)::FixedMarginalFormConstraint(PointMass(0.5))
     end
     result = infer(model = coin(), data = (y = [1.0, 0.0],), constraints = fixed)
     @test occursin("q(θ) :: FixedMarginalFormConstraint(", repr(MIME"text/plain"(), result.model.structure))
