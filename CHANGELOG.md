@@ -39,11 +39,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Code that uses the internal functions of GraphPPL needs the
   [migration guide](https://reactivebayes.github.io/GraphPPL.jl/stable/migration_4_to_5/).
 - The general message after an inference error is shorter, and it is not shown together with specific advice.
+- The first call of `infer` in a new session is faster for the kinds of models in the precompile workload: 0.14 s instead of 7.56 s for a
+  regression with constraints (Julia 1.13, Apple M-series).
 
 ### Fixed
 - `local x .~ ...` in a model creates new variables each time the statement runs. Before, each step of a loop added one more prior to the
   same `x` without a warning, so the posterior was wrong.
 - An error that a datastream sends reaches the user. Before, the message was "rethrow(exc) not allowed outside a catch block".
+- `infer` accepts a `ReactiveMPInferenceOptions` object in `options`, and `summarize_session()` works without a session. Both gave a `MethodError`.
 
 ## [6.3.0] - 2026-12-22
 
