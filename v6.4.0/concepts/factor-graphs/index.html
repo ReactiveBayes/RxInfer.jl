@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/><meta name="referrer" content="no-referrer"/><title>Factor Graphs · RxInfer.jl</title><meta name="title" content="Factor Graphs · RxInfer.jl"/><meta property="og:title" content="Factor Graphs · RxInfer.jl"/><meta property="twitter:title" content="Factor Graphs · RxInfer.jl"/><meta name="description" content="Julia package for automated Bayesian inference on a factor graph with reactive message passing"/><meta property="og:description" content="Julia package for automated Bayesian inference on a factor graph with reactive message passing"/><meta property="twitter:description" content="Julia package for automated Bayesian inference on a factor graph with reactive message passing"/><meta property="og:url" content="https://docs.rxinfer.com/stable/concepts/factor-graphs/"/><meta property="twitter:url" content="https://docs.rxinfer.com/stable/concepts/factor-graphs/"/><link rel="canonical" href="https://docs.rxinfer.com/stable/concepts/factor-graphs/"/><script async src="https://www.googletagmanager.com/gtag/js?id=G-X4PH160GMF"></script><script>  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+  gtag('config', 'G-X4PH160GMF', {'page_path': location.pathname + location.search + location.hash});
+</script><script data-outdated-warner src="../../assets/warner.js"></script><link href="https://cdnjs.cloudflare.com/ajax/libs/lato-font/3.0.0/css/lato-font.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/juliamono/0.63.2/juliamono.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/fontawesome.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/solid.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/brands.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.8/katex.min.css" rel="stylesheet" type="text/css"/><script>documenterBaseURL="../.."</script><script src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.6/require.min.js" data-main="../../assets/documenter.js"></script><script src="../../search_index.js"></script><script src="../../siteinfo.js"></script><script src="../../../versions.js"></script><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/catppuccin-mocha.css" data-theme-name="catppuccin-mocha"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/catppuccin-macchiato.css" data-theme-name="catppuccin-macchiato"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/catppuccin-frappe.css" data-theme-name="catppuccin-frappe"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/catppuccin-latte.css" data-theme-name="catppuccin-latte"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/documenter-dark.css" data-theme-name="documenter-dark" data-theme-primary-dark/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/documenter-light.css" data-theme-name="documenter-light" data-theme-primary/><script src="../../assets/themeswap.js"></script><link href="../../assets/theme.css" rel="stylesheet" type="text/css"/><link href="../../assets/header.css" rel="stylesheet" type="text/css"/><script src="../../assets/header.js"></script><script src="../../assets/chat.js"></script><link href="../../assets/favicon.ico" rel="icon" type="image/x-icon"/><meta name="keywords" content="Julia, Bayesian inference, factor graph, message passing, probabilistic programming, reactive programming, RxInfer">
+<link rel="sitemap" type="application/xml" title="Sitemap" href="https://docs.rxinfer.com/stable/sitemap.xml"></head><body><div id="documenter"><nav class="docs-sidebar"><a class="docs-logo" href="../../"><img class="docs-light-only" src="../../assets/logo.svg" alt="RxInfer.jl logo"/><img class="docs-dark-only" src="../../assets/logo-dark.svg" alt="RxInfer.jl logo"/></a><button class="docs-search-query input is-rounded is-small is-clickable my-2 mx-auto py-1 px-2" id="documenter-search-query">Search docs (Ctrl + /)</button><ul class="docs-menu"><li><a class="tocitem" href="../../">Home</a></li><li><span class="tocitem">Concepts</span><ul><li><a class="tocitem" href="../probability-distributions/">Probability Distributions</a></li><li><a class="tocitem" href="../bayesian-inference/">Bayesian Inference</a></li><li class="is-active"><a class="tocitem" href>Factor Graphs</a><ul class="internal"><li><a class="tocitem" href="#concepts-factor-graphs-why"><span>Why factorise?</span></a></li><li><a class="tocitem" href="#concepts-factor-graphs-anatomy"><span>Anatomy of a factor graph</span></a></li><li><a class="tocitem" href="#concepts-factor-graphs-spec"><span>From <code>@model</code> code to a factor graph</span></a></li><li><a class="tocitem" href="#concepts-factor-graphs-topology"><span>Trees, loops, and what they imply</span></a></li><li><a class="tocitem" href="#concepts-factor-graphs-payoff"><span>Why this representation pays off</span></a></li><li><a class="tocitem" href="#concepts-factor-graphs-deeper"><span>For deeper understanding</span></a></li></ul></li><li><a class="tocitem" href="../message-passing/">Message Passing</a></li><li><a class="tocitem" href="../variational-inference/">Variational Inference</a></li><li><a class="tocitem" href="../constraints-specification/">Constraints Specification</a></li><li><a class="tocitem" href="../reactive-programming/">Reactive Programming</a></li></ul></li><li><span class="tocitem">User guide</span><ul><li><a class="tocitem" href="../../manuals/getting-started/">Getting started</a></li><li><a class="tocitem" href="../../manuals/comparison/">RxInfer.jl vs. Others</a></li><li><a class="tocitem" href="../../manuals/model-specification/">Model specification</a></li><li><input class="collapse-toggle" id="menuitem-3-4" type="checkbox"/><label class="tocitem" for="menuitem-3-4"><span class="docs-label">Variational inference</span><i class="docs-chevron"></i></label><ul class="collapsed"><li><a class="tocitem" href="../../manuals/variational/bethe-free-energy/">Bethe Free Energy</a></li><li><a class="tocitem" href="../../manuals/variational/constraints-specification/">Constraints specification</a></li><li><a class="tocitem" href="../../manuals/variational/functional-forms/">Functional form constraints</a></li></ul></li><li><input class="collapse-toggle" id="menuitem-3-5" type="checkbox"/><label class="tocitem" for="menuitem-3-5"><span class="docs-label">Message passing by hand</span><i class="docs-chevron"></i></label><ul class="collapsed"><li><a class="tocitem" href="../../manuals/learning/messages-by-hand/">Messages by hand</a></li><li><a class="tocitem" href="../../manuals/learning/vmp-by-hand/">Variational message passing by hand</a></li></ul></li><li><a class="tocitem" href="../../manuals/rules_and_nodes/">Understanding Rules</a></li><li><input class="collapse-toggle" id="menuitem-3-7" type="checkbox"/><label class="tocitem" for="menuitem-3-7"><span class="docs-label">Inference specification</span><i class="docs-chevron"></i></label><ul class="collapsed"><li><a class="tocitem" href="../../manuals/inference/overview/">Overview</a></li><li><a class="tocitem" href="../../manuals/inference/static/">Static inference</a></li><li><a class="tocitem" href="../../manuals/inference/streamlined/">Streamline inference</a></li><li><a class="tocitem" href="../../manuals/inference/static-vs-streamlined/">Static vs. Streamlined</a></li><li><a class="tocitem" href="../../manuals/inference/initialization/">Initialization</a></li><li><a class="tocitem" href="../../manuals/inference/check/">Check a model before inference</a></li><li><a class="tocitem" href="../../manuals/inference/algorithm-specification/">Algorithm specification</a></li><li><a class="tocitem" href="../../manuals/inference/autoupdates/">Auto-updates</a></li><li><a class="tocitem" href="../../manuals/inference/partial-data/">Partially-referenced (sparse) data</a></li><li><a class="tocitem" href="../../manuals/inference/callbacks/">Callbacks</a></li><li><a class="tocitem" href="../../manuals/inference/benchmark-callbacks/">Benchmark callbacks</a></li><li><a class="tocitem" href="../../manuals/inference/trace-callbacks/">Trace callbacks</a></li><li><a class="tocitem" href="../../manuals/inference/early-stopping/">Early stopping</a></li><li><a class="tocitem" href="../../manuals/inference/delta-node/">Deterministic nodes</a></li><li><a class="tocitem" href="../../manuals/inference/nonconjugate/">Non-conjugate inference</a></li><li><a class="tocitem" href="../../manuals/inference/undefinedrules/">Undefined message update rules</a></li><li><a class="tocitem" href="../../manuals/inference/report/">The inference report</a></li><li><a class="tocitem" href="../../manuals/inference/postprocess/">Inference results postprocessing</a></li><li><a class="tocitem" href="../../manuals/inference/create-node/">Creating your own custom nodes</a></li></ul></li><li><a class="tocitem" href="../../manuals/performance-tips/">Performance Tips</a></li><li><a class="tocitem" href="../../manuals/faq/">FAQ</a></li><li><a class="tocitem" href="../../manuals/debugging/">Debugging</a></li><li><a class="tocitem" href="../../manuals/session_summary/">Session summary</a></li><li><a class="tocitem" href="../../manuals/telemetry/">Sharing sessions &amp; telemetry</a></li><li><input class="collapse-toggle" id="menuitem-3-13" type="checkbox"/><label class="tocitem" for="menuitem-3-13"><span class="docs-label">Migration guides</span><i class="docs-chevron"></i></label><ul class="collapsed"><li><a class="tocitem" href="../../manuals/migration/v5-to-v6/">Migration from v5 to v6</a></li><li><a class="tocitem" href="../../manuals/migration/v2-to-v3/">Migration from v2 to v3</a></li><li><a class="tocitem" href="../../manuals/migration/v4-to-v5/">Migration from v4 to v5</a></li></ul></li><li><input class="collapse-toggle" id="menuitem-3-14" type="checkbox"/><label class="tocitem" for="menuitem-3-14"><span class="docs-label">Sharp bits of RxInfer</span><i class="docs-chevron"></i></label><ul class="collapsed"><li><a class="tocitem" href="../../manuals/sharpbits/overview/">Overview</a></li><li><a class="tocitem" href="../../manuals/sharpbits/rule-not-found/">Rule Not Found Error</a></li><li><a class="tocitem" href="../../manuals/sharpbits/non-conjugate-prior/">A prior that does not fit its likelihood</a></li><li><a class="tocitem" href="../../manuals/sharpbits/missing-factorization/">Unknown variables that need a factorization</a></li><li><a class="tocitem" href="../../manuals/sharpbits/stack-overflow-inference/">Stack Overflow in Message Computations</a></li><li><a class="tocitem" href="../../manuals/sharpbits/usage-colon-equality/">Using <code>=</code> instead of <code>:=</code> for deterministic nodes</a></li></ul></li></ul></li><li><a class="tocitem" href="../../examples/overview/">Examples</a></li><li><span class="tocitem">Contributing</span><ul><li><a class="tocitem" href="../../contributing/guide/">Contribution guide</a></li><li><a class="tocitem" href="../../contributing/guidelines/">Contribution guidelines</a></li><li><a class="tocitem" href="../../contributing/new-documentation/">Contributing to the documentation</a></li><li><a class="tocitem" href="../../contributing/new-example/">Contributing to the examples</a></li><li><a class="tocitem" href="../../contributing/exported-methods/">Exported methods</a></li><li><a class="tocitem" href="../../contributing/new-release/">Publishing a new release</a></li></ul></li></ul><div class="docs-version-selector field has-addons"><div class="control"><span class="docs-label button is-static is-size-7">Version</span></div><div class="docs-selector control is-expanded"><div class="select is-fullwidth is-size-7"><select id="documenter-version-selector"></select></div></div></div></nav><div class="docs-main"><header class="docs-navbar"><a class="docs-sidebar-button docs-navbar-link fa-solid fa-bars is-hidden-desktop" id="documenter-sidebar-button" href="#"></a><nav class="breadcrumb"><ul class="is-hidden-mobile"><li><a class="is-disabled">Concepts</a></li><li class="is-active"><a href>Factor Graphs</a></li></ul><ul class="is-hidden-tablet"><li class="is-active"><a href>Factor Graphs</a></li></ul></nav><div class="docs-right"><a class="docs-navbar-link" href="https://github.com/ReactiveBayes/RxInfer.jl" title="View the repository on GitHub"><span class="docs-icon fa-brands"></span><span class="docs-label is-hidden-touch">GitHub</span></a><a class="docs-navbar-link" href="https://github.com/ReactiveBayes/RxInfer.jl/blob/main/docs/src/concepts/factor-graphs.md" title="Edit source on GitHub"><span class="docs-icon fa-solid"></span></a><a class="docs-settings-button docs-navbar-link fa-solid fa-gear" id="documenter-settings-button" href="#" title="Settings"></a><a class="docs-article-toggle-button fa-solid fa-chevron-up" id="documenter-article-toggle-button" href="javascript:;" title="Collapse all docstrings"></a></div></header><article class="content" id="documenter-page"><h1 id="concepts-factor-graphs"><a class="docs-heading-anchor" href="#concepts-factor-graphs">Factor Graphs</a><a id="concepts-factor-graphs-1"></a><a class="docs-heading-anchor-permalink" href="#concepts-factor-graphs" title="Permalink"></a></h1><p>A <strong>factor graph</strong> shows how a joint probability distribution factorises into smaller functions. <code>RxInfer</code> compiles every <code>@model</code> you write into such a graph and performs <a href="../bayesian-inference/#concepts-bayesian-inference">Bayesian inference</a> by exchanging messages along its edges. This page explains what a factor graph is, and how the code of a model corresponds to one.</p><h2 id="concepts-factor-graphs-why"><a class="docs-heading-anchor" href="#concepts-factor-graphs-why">Why factorise?</a><a id="concepts-factor-graphs-why-1"></a><a class="docs-heading-anchor-permalink" href="#concepts-factor-graphs-why" title="Permalink"></a></h2><p>A generative model defines a joint distribution over all variables. For any non-trivial problem this joint is huge, and manipulating it directly is intractable. Fortunately, real models have <em>structure</em>: each local relationship (a prior, a likelihood, a transition, a deterministic equation) usually involves only a handful of variables. Writing the joint as a product of these local pieces,</p><p class="math-container">\[p(x_1, x_2, \dots, x_n) = \prod_{a} f_a(\mathbf{x}_a)\,,\]</p><p>exposes that structure. Every factor <span>$f_a$</span> depends on only a small subset <span>$\mathbf{x}_a$</span> of the variables, so each step of <a href="../message-passing/#concepts-message-passing">message passing</a> is a small computation.</p><h2 id="concepts-factor-graphs-anatomy"><a class="docs-heading-anchor" href="#concepts-factor-graphs-anatomy">Anatomy of a factor graph</a><a id="concepts-factor-graphs-anatomy-1"></a><a class="docs-heading-anchor-permalink" href="#concepts-factor-graphs-anatomy" title="Permalink"></a></h2><p>A factor graph is <strong>bipartite</strong>: it has two kinds of nodes, and edges only run between the two kinds.</p><ul><li><strong>Variable nodes</strong> <span>$\bigcirc$</span>: one per random quantity in the model. They can be <em>latent</em> (to be inferred), <em>observed</em> (conditioned on data) or <em>constant</em> (fixed hyperparameters).</li><li><strong>Factor nodes</strong> <span>$\blacksquare$</span>: one per local function in the factorisation. They can be <em>stochastic</em> (a <a href="../probability-distributions/#concepts-probability-distributions">probability distribution</a> such as a <code>Normal</code> or <code>Gamma</code>) or <em>deterministic</em> (a functional relationship such as <code>z = x + y</code>).</li></ul><p>An edge connects a factor to every variable it depends on. During inference, messages go along these edges. A message is a probability distribution (up to a constant).</p><p>This is the factor graph of a small model for the tosses of a coin:</p><pre><code class="language-julia hljs">using RxInfer
+
+@model function coin(y)
+    θ ~ Beta(1, 1)
+    y ~ Bernoulli(θ)
+end
+
+visualize_model(coin() | (y = 1.0,))</code></pre><div class="gppl-view" id="gppl-view-3-52e1d61c52dd8cc8"><style>.gppl-view{position:relative;border:1px solid #d0d7de;border-radius:8px;background:#fff;overflow:hidden;max-width:100%}
+.gppl-view svg,.gppl-view img{display:block;max-width:100%;margin:0 auto}
+.gppl-view.gppl-live svg{width:100%;height:100%;cursor:grab;touch-action:pan-y;user-select:none;-webkit-user-select:none}
+.gppl-view.gppl-drag svg{cursor:grabbing}
+.gppl-view .gppl-tools{display:none;position:absolute;top:8px;right:8px;gap:4px}
+.gppl-view.gppl-live .gppl-tools{display:flex}
+.gppl-view.gppl-bar{padding-top:40px}
+.gppl-view svg:focus-visible{outline:2px solid #0969da;outline-offset:-2px}
+.gppl-view .gppl-note{display:none;position:absolute;left:8px;right:8px;bottom:8px;padding:6px 10px;font:13px/1.4 system-ui,sans-serif;white-space:pre-wrap;color:#1f2328;background:#f6f8fa;border:1px solid #d0d7de;border-radius:6px}
+.gppl-view .gppl-note.gppl-on{display:block}
+.gppl-view .gppl-tools button{all:unset;box-sizing:border-box;min-width:28px;height:28px;padding:0 7px;text-align:center;line-height:26px;font:14px/26px system-ui,sans-serif;color:#1f2328;background:#f6f8fa;border:1px solid #d0d7de;border-radius:6px;cursor:pointer}
+.gppl-view .gppl-tools button:hover{background:#eaeef2}
+.gppl-view .gppl-tools button:focus-visible{outline:2px solid #0969da}
+.gppl-view [data-node],.gppl-view [data-from]{transition:opacity .12s}
+.gppl-view.gppl-focus [data-node]:not(.gppl-on),.gppl-view.gppl-focus [data-from]:not(.gppl-on){opacity:.18}
+.gppl-view.gppl-dark{background:#0d1117;border-color:#30363d}
+.gppl-dark .gppl-note{color:#e6edf3;background:#21262d;border-color:#30363d}
+.gppl-dark .gppl-tools button{color:#e6edf3;background:#21262d;border-color:#30363d}
+.gppl-dark .gppl-tools button:hover{background:#30363d}
+.gppl-dark svg [fill="#ffffff"]:not(text){fill:#0d1117}
+.gppl-dark svg [stroke="#ffffff"]{stroke:#0d1117}
+.gppl-dark svg [fill="#ddf4ff"]{fill:#0c2d4a}
+.gppl-dark svg [stroke="#0969da"]{stroke:#4493f8}
+.gppl-dark svg [fill="#d0d7de"]{fill:#3d444d}
+.gppl-dark svg [stroke="#1f2328"]{stroke:#c9d1d9}
+.gppl-dark svg [fill="#1f2328"]{fill:#e6edf3}
+.gppl-dark svg [fill="#57606a"]{fill:#9198a1}
+.gppl-dark svg [stroke="#8d96a0"]{stroke:#656c76}
+.gppl-dark svg [stroke="#6e7781"]{stroke:#8b949e}
+.gppl-dark svg [fill="#6e7781"]{fill:#8b949e}
+.gppl-dark svg [stroke="#8250df"]{stroke:#ab7df8}
+.gppl-dark svg [fill="#8250df"]{fill:#ab7df8}
+.gppl-dark svg [fill="#fff1e5"]{fill:#4a2a10}
+.gppl-dark svg [fill="#bc4c00"]{fill:#ffa657}
+.gppl-dark svg [stroke="#bc4c00"]{stroke:#ffa657}
+.gppl-dark svg [fill="#ffeff7"]{fill:#42182f}
+.gppl-dark svg [fill="#bf3989"]{fill:#ff8bc7}
+.gppl-dark svg [stroke="#bf3989"]{stroke:#ff8bc7}
+.gppl-dark svg [stroke="#1a7f37"]{stroke:#3fb950}
+.gppl-dark svg [fill="#1a7f37"]{fill:#3fb950}
+.gppl-dark svg [fill="#0a5cff"]{fill:#5b93ff}
+.gppl-dark svg [stroke="#0a5cff"]{stroke:#5b93ff}
+.gppl-dark svg [fill="#e6261f"]{fill:#ff6a61}
+.gppl-dark svg [stroke="#e6261f"]{stroke:#ff6a61}
+.gppl-dark svg [fill="#00915a"]{fill:#35c488}
+.gppl-dark svg [stroke="#00915a"]{stroke:#35c488}
+.gppl-dark svg [fill="#c47f00"]{fill:#ffb400}
+.gppl-dark svg [stroke="#c47f00"]{stroke:#ffb400}
+.gppl-dark svg [fill="#8a3ffc"]{fill:#b58cff}
+.gppl-dark svg [stroke="#8a3ffc"]{stroke:#b58cff}
+.gppl-dark svg [fill="#00889e"]{fill:#3cc7dd}
+.gppl-dark svg [stroke="#00889e"]{stroke:#3cc7dd}
+</style><img alt="The structure of the model" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMjYuOSIgaGVpZ2h0PSIzMzguMCIgdmlld0JveD0iLTEyLjAgLTEyLjAgMTI2LjkgMzM4LjAiIGZvbnQtZmFtaWx5PSJ1aS1tb25vc3BhY2UsU0ZNb25vLVJlZ3VsYXIsTWVubG8sbW9ub3NwYWNlIj48cmVjdCB4PSItMTIuMCIgeT0iLTEyLjAiIHdpZHRoPSIxMjYuOSIgaGVpZ2h0PSIzMzguMCIgZmlsbD0iI2ZmZmZmZiIvPjxkZWZzPjxtYXJrZXIgaWQ9ImdwcGwtYXJyb3ciIHZpZXdCb3g9IjAgMCA4IDgiIHJlZlg9IjciIHJlZlk9IjQiIG1hcmtlcldpZHRoPSI3IiBtYXJrZXJIZWlnaHQ9IjciIG9yaWVudD0iYXV0byI+PHBhdGggZD0iTTAsMEw4LDRMMCw4eiIgZmlsbD0iIzZlNzc4MSIvPjwvbWFya2VyPjxtYXJrZXIgaWQ9ImdwcGwtZWFybGllciIgdmlld0JveD0iMCAwIDggOCIgcmVmWD0iNyIgcmVmWT0iNCIgbWFya2VyV2lkdGg9IjciIG1hcmtlckhlaWdodD0iNyIgb3JpZW50PSJhdXRvIj48cGF0aCBkPSJNMCwwTDgsNEwwLDh6IiBmaWxsPSIjODI1MGRmIi8+PC9tYXJrZXI+PG1hcmtlciBpZD0iZ3BwbC1saW5rIiB2aWV3Qm94PSIwIDAgOCA4IiByZWZYPSI3IiByZWZZPSI0IiBtYXJrZXJXaWR0aD0iNyIgbWFya2VySGVpZ2h0PSI3IiBvcmllbnQ9ImF1dG8iPjxwYXRoIGQ9Ik0wLDBMOCw0TDAsOHoiIGZpbGw9IiMxYTdmMzciLz48L21hcmtlcj48L2RlZnM+PHBhdGggZGF0YS1mcm9tPSIxIiBkYXRhLXRvPSIzIiBkPSJNNTAuNCw0NC4wQzUwLjQsNzQuMCA1MC40LDc0LjAgNTAuNCwxMDQuMCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjNmU3NzgxIiBtYXJrZXItZW5kPSJ1cmwoI2dwcGwtYXJyb3cpIi8+PHBhdGggZGF0YS1mcm9tPSIyIiBkYXRhLXRvPSI0IiBkPSJNNTAuNCwyMjQuMEM1MC40LDI1NC4wIDUwLjQsMjU0LjAgNTAuNCwyODQuMCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjNmU3NzgxIiBtYXJrZXItZW5kPSJ1cmwoI2dwcGwtYXJyb3cpIi8+PHBhdGggZGF0YS1mcm9tPSIzIiBkYXRhLXRvPSIyIiBkPSJNNTAuNCwxMzQuMEM1MC40LDE2NC4wIDUwLjQsMTY0LjAgNTAuNCwxOTQuMCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjNmU3NzgxIiBtYXJrZXItZW5kPSJ1cmwoI2dwcGwtYXJyb3cpIi8+PHRleHQgeD0iNTAuNCIgeT0iMTgzLjAiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTAuMCIgZmlsbD0iIzU3NjA2YSIgc3Ryb2tlPSIjZmZmZmZmIiBzdHJva2Utd2lkdGg9IjQiIHBhaW50LW9yZGVyPSJzdHJva2UiPnA8L3RleHQ+PGcgZGF0YS1ub2RlPSIxIj48dGl0bGU+zrggfiBCZXRhKDEsIDEpPC90aXRsZT48cmVjdCB4PSIwLjAiIHk9IjAuMCIgd2lkdGg9IjEwMC45IiBoZWlnaHQ9IjQ0LjAiIHJ4PSI0LjAiIGZpbGw9IiNkZGY0ZmYiIHN0cm9rZT0iIzA5NjlkYSIgb3BhY2l0eT0iMSIvPjx0ZXh0IHg9IjUwLjQiIHk9IjE5LjAiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTIuMCIgZmlsbD0iIzFmMjMyOCI+QmV0YTwvdGV4dD48dGV4dCB4PSI1MC40IiB5PSIzMy4wIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjEwLjUiIGZpbGw9IiM1NzYwNmEiPmEgPSAxLCBiID0gMTwvdGV4dD48L2c+PGcgZGF0YS1ub2RlPSIyIj48dGl0bGU+eSB+IEJlcm5vdWxsaSjOuCk8L3RpdGxlPjxyZWN0IHg9IjUuNSIgeT0iMTk0LjAiIHdpZHRoPSI4OS45IiBoZWlnaHQ9IjMwLjAiIHJ4PSI0LjAiIGZpbGw9IiNkZGY0ZmYiIHN0cm9rZT0iIzA5NjlkYSIgb3BhY2l0eT0iMSIvPjx0ZXh0IHg9IjUwLjQiIHk9IjIxMy4wIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjEyLjAiIGZpbGw9IiMxZjIzMjgiPkJlcm5vdWxsaTwvdGV4dD48L2c+PGcgZGF0YS1ub2RlPSIzIj48dGl0bGU+zrg8L3RpdGxlPjxyZWN0IHg9IjI4LjQiIHk9IjEwNC4wIiB3aWR0aD0iNDQuMCIgaGVpZ2h0PSIzMC4wIiByeD0iMTUuMCIgZmlsbD0iI2ZmZmZmZiIgc3Ryb2tlPSIjMWYyMzI4IiBvcGFjaXR5PSIxIi8+PHRleHQgeD0iNTAuNCIgeT0iMTIzLjAiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTIuMCIgZmlsbD0iIzFmMjMyOCI+zrg8L3RleHQ+PC9nPjxnIGRhdGEtbm9kZT0iNCI+PHRpdGxlPnk8L3RpdGxlPjxyZWN0IHg9IjI4LjQiIHk9IjI4NC4wIiB3aWR0aD0iNDQuMCIgaGVpZ2h0PSIzMC4wIiByeD0iMTUuMCIgZmlsbD0iI2QwZDdkZSIgc3Ryb2tlPSIjMWYyMzI4IiBvcGFjaXR5PSIxIi8+PHRleHQgeD0iNTAuNCIgeT0iMzAzLjAiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTIuMCIgZmlsbD0iIzFmMjMyOCI+eTwvdGV4dD48L2c+PC9zdmc+"><script>(function(){
+const root=document.getElementById("gppl-view-3-52e1d61c52dd8cc8");if(!root||root.classList.contains("gppl-live"))return;
+const img=root.querySelector("img");const code=new TextDecoder().decode(Uint8Array.from(atob(img.src.split(",")[1]),c=>c.charCodeAt(0)));
+const parsed=new DOMParser().parseFromString(code,"image/svg+xml");if(parsed.querySelector("parsererror"))return;
+const svg=document.importNode(parsed.documentElement,true);
+svg.querySelectorAll("marker").forEach(m=>{const id=m.id,own=id+"-gppl-view-3-52e1d61c52dd8cc8";m.id=own;svg.querySelectorAll(`[marker-end="url(#${id})"]`).forEach(e=>e.setAttribute("marker-end",`url(#${own})`))});
+svg.setAttribute("role","group");svg.setAttribute("aria-label",img.alt+". Arrow keys move the picture, + and - zoom, 0 shows the complete model.");svg.setAttribute("tabindex","0");
+img.replaceWith(svg);
+const parts=[...svg.querySelectorAll("[data-constraints]")],splitTitle="Cut each factor into the clusters of the constraints";let cutted=false;
+const split=()=>{cutted=!cutted;parts.forEach(e=>{if((e.dataset.constraints==="clusters")===cutted)e.removeAttribute("display");else e.setAttribute("display","none")});
+const e=root.querySelector("[data-act=split]");e.textContent=cutted?"Areas":"Clusters";e.title=cutted?"Show the variables that stay joint as areas":splitTitle;e.setAttribute("aria-label",e.title);bar()};
+const tools=document.createElement("div");tools.className="gppl-tools";root.appendChild(tools);
+[["in","+","Zoom in (Ctrl or ⌘ and scroll)"],["out","−","Zoom out"],["fit","Fit","Show the complete model"],["save","↓ SVG","Download the complete picture as an SVG file"],...(parts.length?[["split","Clusters",splitTitle]]:[])].forEach(([act,text,title])=>{
+const e=document.createElement("button");e.dataset.act=act;e.textContent=text;e.title=title;e.setAttribute("aria-label",title);tools.appendChild(e)});
+const b=svg.viewBox.baseVal;const home={x:b.x,y:b.y,w:b.width,h:b.height};let v={...home};
+const height=Math.min(home.h,560);root.style.height=height+"px";root.classList.add("gppl-live");
+const draw=()=>svg.setAttribute("viewBox",[v.x,v.y,v.w,v.h].join(" "));
+const paint=document.createElement("canvas").getContext("2d",{willReadFrequently:true});const page=new AbortController(),watch=[];
+const theme=()=>{if(!root.isConnected){page.abort();watch.forEach(o=>o.disconnect());return}
+paint.fillStyle=getComputedStyle(root.parentElement).color;paint.fillRect(0,0,1,1);const [r,g,b]=paint.getImageData(0,0,1,1).data;root.classList.toggle("gppl-dark",.299*r+.587*g+.114*b>140)};
+const later=()=>{theme();setTimeout(theme,300)};
+theme();addEventListener("load",later,{signal:page.signal});matchMedia("(prefers-color-scheme: dark)").addEventListener("change",later,{signal:page.signal});
+[document.documentElement,document.body].forEach(e=>{const o=new MutationObserver(later);o.observe(e,{attributes:true});watch.push(o)});
+const bar=()=>{root.classList.remove("gppl-bar");const t=root.querySelector(".gppl-tools").getBoundingClientRect();if(!t.width)return;const hit=(l,o,r,b)=>r>t.left-6&&l<t.right+6&&b>t.top-6&&o<t.bottom+6;
+const covered=e=>{if(!e.dataset.from){const r=e.getBoundingClientRect();return hit(r.left,r.top,r.right,r.bottom)}const m=e.getScreenCTM(),n=e.getTotalLength();for(let i=0;i<=60;i++){const p=e.getPointAtLength(n*i/60).matrixTransform(m);if(hit(p.x,p.y,p.x,p.y))return true}return false};
+if([...svg.querySelectorAll("g[data-node],text,path[data-from]")].some(covered))root.classList.add("gppl-bar")};
+bar();addEventListener("load",bar,{signal:page.signal});
+const width=root.clientWidth,scale=0.7;if(width&&Math.min(width/home.w,height/home.h)<0.45){v={w:width/scale,h:height/scale,x:0,y:home.y};v.x=home.w<v.w?home.x+(home.w-v.w)/2:home.x;draw()}
+const point=(x,y)=>{const m=svg.getScreenCTM().inverse();return{x:x*m.a+m.e,y:y*m.d+m.f}};
+const zoom=(k,p)=>{const w=Math.min(home.w*4,Math.max(Math.min(home.w/20,(root.clientWidth||home.w)/3),v.w*k));k=w/v.w;v={x:p.x-(p.x-v.x)*k,y:p.y-(p.y-v.y)*k,w:w,h:v.h*k};draw()};
+const center=()=>({x:v.x+v.w/2,y:v.y+v.h/2});
+const save=()=>{const s=svg.cloneNode(true);s.setAttribute("viewBox",[home.x,home.y,home.w,home.h].join(" "));s.setAttribute("width",home.w);s.setAttribute("height",home.h);
+s.style.background="#fff";s.querySelectorAll(".gppl-on").forEach(e=>e.classList.remove("gppl-on"));
+const url=URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(s)],{type:"image/svg+xml"}));
+const a=document.createElement("a");a.href=url;a.download="model.svg";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000)};
+const act={in:()=>zoom(1/1.3,center()),out:()=>zoom(1.3,center()),fit:()=>{v={...home};draw()},save:save,split:split};
+root.querySelectorAll("button").forEach(e=>e.addEventListener("click",()=>act[e.dataset.act]()));
+svg.addEventListener("wheel",e=>{if(!(e.ctrlKey||e.metaKey))return;e.preventDefault();zoom(Math.exp(Math.max(-60,Math.min(60,e.deltaY))*0.01),point(e.clientX,e.clientY))},{passive:false});
+svg.addEventListener("dblclick",e=>{e.preventDefault();zoom(e.shiftKey?1.6:1/1.6,point(e.clientX,e.clientY))});
+const fingers=new Map();let dragged=false;
+svg.addEventListener("pointerdown",e=>{if(e.button!==0)return;fingers.set(e.pointerId,{x:e.clientX,y:e.clientY});svg.setPointerCapture(e.pointerId);dragged=true;root.classList.add("gppl-drag")});
+svg.addEventListener("pointermove",e=>{const last=fingers.get(e.pointerId);if(!last)return;const now={x:e.clientX,y:e.clientY};
+if(fingers.size===1){const s=svg.getScreenCTM().a;v.x-=(now.x-last.x)/s;v.y-=(now.y-last.y)/s;draw()}
+else{const other=[...fingers].find(([id])=>id!==e.pointerId)[1],far=p=>Math.hypot(p.x-other.x,p.y-other.y);if(far(now)>0)zoom(far(last)/far(now),point((now.x+other.x)/2,(now.y+other.y)/2))}
+fingers.set(e.pointerId,now)});
+const stop=e=>{fingers.delete(e.pointerId);if(!fingers.size){dragged=false;root.classList.remove("gppl-drag")}};svg.addEventListener("pointerup",stop);svg.addEventListener("pointercancel",stop);
+const move=(x,y)=>()=>{v.x+=x*v.w/10;v.y+=y*v.h/10;draw()};
+const keys={ArrowLeft:move(-1,0),ArrowRight:move(1,0),ArrowUp:move(0,-1),ArrowDown:move(0,1),"+":act.in,"=":act.in,"-":act.out,"0":act.fit};
+svg.addEventListener("keydown",e=>{if(e.ctrlKey||e.metaKey||e.altKey||!keys[e.key])return;e.preventDefault();e.stopPropagation();keys[e.key]()});
+const note=document.createElement("div");note.className="gppl-note";note.setAttribute("role","status");root.appendChild(note);
+const tell=text=>{note.textContent=text;note.classList.toggle("gppl-on",!!text)};
+svg.querySelectorAll("[data-mark]").forEach(m=>{const text=m.querySelector("title").textContent;m.setAttribute("tabindex","0");m.setAttribute("role","note");m.setAttribute("aria-label",text);
+m.addEventListener("focus",()=>tell(text));m.addEventListener("blur",()=>tell(""));m.addEventListener("pointerup",()=>tell(text))});
+const nodes=svg.querySelectorAll("[data-node]"),edges=svg.querySelectorAll("[data-from]");
+nodes.forEach(n=>{const i=n.dataset.node;
+n.addEventListener("mouseenter",()=>{if(dragged)return;const on=new Set([i]);edges.forEach(e=>{const t=e.dataset.from===i||e.dataset.to===i;e.classList.toggle("gppl-on",t);if(t){on.add(e.dataset.from);on.add(e.dataset.to)}});nodes.forEach(m=>m.classList.toggle("gppl-on",on.has(m.dataset.node)));root.classList.add("gppl-focus")});
+n.addEventListener("mouseleave",()=>root.classList.remove("gppl-focus"))});
+})();
+</script></div><p>The rectangles are the factor nodes: the <code>Beta</code> prior and the <code>Bernoulli</code> likelihood. The rounded nodes are the variables. The two factors are connected through the shared variable <span>$\theta$</span>. The variable <span>$y$</span> is gray because it is observed: its value is fixed to the data. The constants of a factor, such as the parameters of the prior, are written inside the factor.</p><p>You can move the picture, zoom, and point at a node to see its connections. See <a href="../../manuals/model-specification/#user-guide-model-specification-visualization">Model structure visualization</a> for the other ways to show a model.</p><h2 id="concepts-factor-graphs-spec"><a class="docs-heading-anchor" href="#concepts-factor-graphs-spec">From <code>@model</code> code to a factor graph</a><a id="concepts-factor-graphs-spec-1"></a><a class="docs-heading-anchor-permalink" href="#concepts-factor-graphs-spec" title="Permalink"></a></h2><p><code>RxInfer</code> does not ask you to build this graph by hand. Instead, you describe the model in idiomatic Julia and <a href="https://github.com/ReactiveBayes/GraphPPL.jl"><code>GraphPPL.jl</code></a> converts it into a factor graph for you. The specification language is intentionally small:</p><pre><code class="language-julia hljs">@model function state_space_model(y, variance)
+    x[1] ~ Normal(mean = 0.0, variance = 100.0)   # prior factor
+    y[1] ~ Normal(mean = x[1], variance = variance)
+    for i in 2:length(y)
+        x[i] ~ Normal(mean = x[i-1], variance = 1.0) # transition factor
+        y[i] ~ Normal(mean = x[i],   variance = variance) # likelihood factor
+    end
+end
+
+visualize_model(state_space_model(variance = 1.0) | (y = rand(10),))</code></pre><div class="gppl-view" id="gppl-view-4-1c5e798779de73b8"><style>.gppl-view{position:relative;border:1px solid #d0d7de;border-radius:8px;background:#fff;overflow:hidden;max-width:100%}
+.gppl-view svg,.gppl-view img{display:block;max-width:100%;margin:0 auto}
+.gppl-view.gppl-live svg{width:100%;height:100%;cursor:grab;touch-action:pan-y;user-select:none;-webkit-user-select:none}
+.gppl-view.gppl-drag svg{cursor:grabbing}
+.gppl-view .gppl-tools{display:none;position:absolute;top:8px;right:8px;gap:4px}
+.gppl-view.gppl-live .gppl-tools{display:flex}
+.gppl-view.gppl-bar{padding-top:40px}
+.gppl-view svg:focus-visible{outline:2px solid #0969da;outline-offset:-2px}
+.gppl-view .gppl-note{display:none;position:absolute;left:8px;right:8px;bottom:8px;padding:6px 10px;font:13px/1.4 system-ui,sans-serif;white-space:pre-wrap;color:#1f2328;background:#f6f8fa;border:1px solid #d0d7de;border-radius:6px}
+.gppl-view .gppl-note.gppl-on{display:block}
+.gppl-view .gppl-tools button{all:unset;box-sizing:border-box;min-width:28px;height:28px;padding:0 7px;text-align:center;line-height:26px;font:14px/26px system-ui,sans-serif;color:#1f2328;background:#f6f8fa;border:1px solid #d0d7de;border-radius:6px;cursor:pointer}
+.gppl-view .gppl-tools button:hover{background:#eaeef2}
+.gppl-view .gppl-tools button:focus-visible{outline:2px solid #0969da}
+.gppl-view [data-node],.gppl-view [data-from]{transition:opacity .12s}
+.gppl-view.gppl-focus [data-node]:not(.gppl-on),.gppl-view.gppl-focus [data-from]:not(.gppl-on){opacity:.18}
+.gppl-view.gppl-dark{background:#0d1117;border-color:#30363d}
+.gppl-dark .gppl-note{color:#e6edf3;background:#21262d;border-color:#30363d}
+.gppl-dark .gppl-tools button{color:#e6edf3;background:#21262d;border-color:#30363d}
+.gppl-dark .gppl-tools button:hover{background:#30363d}
+.gppl-dark svg [fill="#ffffff"]:not(text){fill:#0d1117}
+.gppl-dark svg [stroke="#ffffff"]{stroke:#0d1117}
+.gppl-dark svg [fill="#ddf4ff"]{fill:#0c2d4a}
+.gppl-dark svg [stroke="#0969da"]{stroke:#4493f8}
+.gppl-dark svg [fill="#d0d7de"]{fill:#3d444d}
+.gppl-dark svg [stroke="#1f2328"]{stroke:#c9d1d9}
+.gppl-dark svg [fill="#1f2328"]{fill:#e6edf3}
+.gppl-dark svg [fill="#57606a"]{fill:#9198a1}
+.gppl-dark svg [stroke="#8d96a0"]{stroke:#656c76}
+.gppl-dark svg [stroke="#6e7781"]{stroke:#8b949e}
+.gppl-dark svg [fill="#6e7781"]{fill:#8b949e}
+.gppl-dark svg [stroke="#8250df"]{stroke:#ab7df8}
+.gppl-dark svg [fill="#8250df"]{fill:#ab7df8}
+.gppl-dark svg [fill="#fff1e5"]{fill:#4a2a10}
+.gppl-dark svg [fill="#bc4c00"]{fill:#ffa657}
+.gppl-dark svg [stroke="#bc4c00"]{stroke:#ffa657}
+.gppl-dark svg [fill="#ffeff7"]{fill:#42182f}
+.gppl-dark svg [fill="#bf3989"]{fill:#ff8bc7}
+.gppl-dark svg [stroke="#bf3989"]{stroke:#ff8bc7}
+.gppl-dark svg [stroke="#1a7f37"]{stroke:#3fb950}
+.gppl-dark svg [fill="#1a7f37"]{fill:#3fb950}
+.gppl-dark svg [fill="#0a5cff"]{fill:#5b93ff}
+.gppl-dark svg [stroke="#0a5cff"]{stroke:#5b93ff}
+.gppl-dark svg [fill="#e6261f"]{fill:#ff6a61}
+.gppl-dark svg [stroke="#e6261f"]{stroke:#ff6a61}
+.gppl-dark svg [fill="#00915a"]{fill:#35c488}
+.gppl-dark svg [stroke="#00915a"]{stroke:#35c488}
+.gppl-dark svg [fill="#c47f00"]{fill:#ffb400}
+.gppl-dark svg [stroke="#c47f00"]{stroke:#ffb400}
+.gppl-dark svg [fill="#8a3ffc"]{fill:#b58cff}
+.gppl-dark svg [stroke="#8a3ffc"]{stroke:#b58cff}
+.gppl-dark svg [fill="#00889e"]{fill:#3cc7dd}
+.gppl-dark svg [stroke="#00889e"]{stroke:#3cc7dd}
+</style><img alt="The structure of the model" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI2NTIuNCIgaGVpZ2h0PSI0MTQuMCIgdmlld0JveD0iLTM1LjIgLTEyLjAgNjUyLjQgNDE0LjAiIGZvbnQtZmFtaWx5PSJ1aS1tb25vc3BhY2UsU0ZNb25vLVJlZ3VsYXIsTWVubG8sbW9ub3NwYWNlIj48cmVjdCB4PSItMzUuMiIgeT0iLTEyLjAiIHdpZHRoPSI2NTIuNCIgaGVpZ2h0PSI0MTQuMCIgZmlsbD0iI2ZmZmZmZiIvPjxkZWZzPjxtYXJrZXIgaWQ9ImdwcGwtYXJyb3ciIHZpZXdCb3g9IjAgMCA4IDgiIHJlZlg9IjciIHJlZlk9IjQiIG1hcmtlcldpZHRoPSI3IiBtYXJrZXJIZWlnaHQ9IjciIG9yaWVudD0iYXV0byI+PHBhdGggZD0iTTAsMEw4LDRMMCw4eiIgZmlsbD0iIzZlNzc4MSIvPjwvbWFya2VyPjxtYXJrZXIgaWQ9ImdwcGwtZWFybGllciIgdmlld0JveD0iMCAwIDggOCIgcmVmWD0iNyIgcmVmWT0iNCIgbWFya2VyV2lkdGg9IjciIG1hcmtlckhlaWdodD0iNyIgb3JpZW50PSJhdXRvIj48cGF0aCBkPSJNMCwwTDgsNEwwLDh6IiBmaWxsPSIjODI1MGRmIi8+PC9tYXJrZXI+PG1hcmtlciBpZD0iZ3BwbC1saW5rIiB2aWV3Qm94PSIwIDAgOCA4IiByZWZYPSI3IiByZWZZPSI0IiBtYXJrZXJXaWR0aD0iNyIgbWFya2VySGVpZ2h0PSI3IiBvcmllbnQ9ImF1dG8iPjxwYXRoIGQ9Ik0wLDBMOCw0TDAsOHoiIGZpbGw9IiMxYTdmMzciLz48L21hcmtlcj48L2RlZnM+PHJlY3QgeD0iMTQ0LjUiIHk9IjYyLjAiIHdpZHRoPSI0NTguNiIgaGVpZ2h0PSIzMjguMCIgcng9IjgiIGZpbGw9IiM4MjUwZGYiIGZpbGwtb3BhY2l0eT0iMC4wNSIgc3Ryb2tlPSIjODI1MGRmIiBzdHJva2Utb3BhY2l0eT0iMC41Ii8+PHBhdGggZGF0YS1mcm9tPSIxIiBkYXRhLXRvPSI1IiBkPSJNNzcuOSw0NC4wQzc3LjksNzcuNSA3Ny45LDc3LjUgNzcuOSwxMTEuMCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjNmU3NzgxIiBtYXJrZXItZW5kPSJ1cmwoI2dwcGwtYXJyb3cpIi8+PHBhdGggZGF0YS1mcm9tPSIyIiBkYXRhLXRvPSI2IiBkPSJNNTQuNiwyNzIuMEM1NC42LDMwNS41IDU0LjYsMzA1LjUgNTQuNiwzMzkuMCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjNmU3NzgxIiBtYXJrZXItZW5kPSJ1cmwoI2dwcGwtYXJyb3cpIi8+PHBhdGggZGF0YS1mcm9tPSIzIiBkYXRhLXRvPSI3IiBkPSJNNDM2LjgsMTI2LjBMNDc2LjgsMTI2LjAiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzZlNzc4MSIgbWFya2VyLWVuZD0idXJsKCNncHBsLWFycm93KSIvPjxwYXRoIGRhdGEtZnJvbT0iNCIgZGF0YS10bz0iOCIgZD0iTTUxMS4zLDI3Mi4wQzUxMS4zLDMwMi4wIDUxMS4zLDMwMi4wIDUxMS4zLDMzMi4wIiBmaWxsPSJub25lIiBzdHJva2U9IiM2ZTc3ODEiIG1hcmtlci1lbmQ9InVybCgjZ3BwbC1hcnJvdykiLz48cGF0aCBkYXRhLWZyb209IjUiIGRhdGEtdG89IjIiIGQ9Ik03Ny45LDE0MS4wQzc3LjksMTg0LjUgNTQuNiwxODQuNSA1NC42LDIyOC4wIiBmaWxsPSJub25lIiBzdHJva2U9IiM2ZTc3ODEiIG1hcmtlci1lbmQ9InVybCgjZ3BwbC1hcnJvdykiLz48cGF0aCBkYXRhLWZyb209IjkiIGRhdGEtdG89IjMiIGQ9Ik0yNDEuMSwxMjYuMEwyODEuMSwxMjYuMCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjNmU3NzgxIiBtYXJrZXItZW5kPSJ1cmwoI2dwcGwtYXJyb3cpIi8+PHBhdGggZGF0YS1mcm9tPSI1IiBkYXRhLXRvPSI5IiBkPSJNMTA0LjUsMTI2LjBMMTU4LjUsMTI2LjAiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzgyNTBkZiIgc3Ryb2tlLWRhc2hhcnJheT0iNSA0IiBtYXJrZXItZW5kPSJ1cmwoI2dwcGwtZWFybGllcikiLz48cGF0aCBkYXRhLWZyb209IjciIGRhdGEtdG89IjkiIGQ9Ik00OTguMCwxNDguMEM0OTguMCwxODIuMCAxOTkuOCwxODIuMCAxOTkuOCwxNDEuMCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjODI1MGRmIiBzdHJva2UtZGFzaGFycmF5PSI1IDQiIG1hcmtlci1lbmQ9InVybCgjZ3BwbC1lYXJsaWVyKSIvPjxwYXRoIGRhdGEtZnJvbT0iNyIgZGF0YS10bz0iNCIgZD0iTTUyNC41LDE0OC4wQzUyNC41LDE4OC4wIDUxMS4zLDE4OC4wIDUxMS4zLDIyOC4wIiBmaWxsPSJub25lIiBzdHJva2U9IiM2ZTc3ODEiIG1hcmtlci1lbmQ9InVybCgjZ3BwbC1hcnJvdykiLz48dGV4dCB4PSI1NC42IiB5PSIyMTcuMCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxMC4wIiBmaWxsPSIjNTc2MDZhIiBzdHJva2U9IiNmZmZmZmYiIHN0cm9rZS13aWR0aD0iNCIgcGFpbnQtb3JkZXI9InN0cm9rZSI+zrw8L3RleHQ+PHRleHQgeD0iMjU5LjEiIHk9IjEyMS4wIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjEwLjAiIGZpbGw9IiM1NzYwNmEiIHN0cm9rZT0iI2ZmZmZmZiIgc3Ryb2tlLXdpZHRoPSI0IiBwYWludC1vcmRlcj0ic3Ryb2tlIj7OvDwvdGV4dD48dGV4dCB4PSI1MTEuMyIgeT0iMjE3LjAiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTAuMCIgZmlsbD0iIzU3NjA2YSIgc3Ryb2tlPSIjZmZmZmZmIiBzdHJva2Utd2lkdGg9IjQiIHBhaW50LW9yZGVyPSJzdHJva2UiPs68PC90ZXh0Pjx0ZXh0IHg9IjE1Mi41IiB5PSI3Ni4wIiB0ZXh0LWFuY2hvcj0ic3RhcnQiIGZvbnQtc2l6ZT0iMTAuMCIgZmlsbD0iIzgyNTBkZiIgc3Ryb2tlPSIjZmZmZmZmIiBzdHJva2Utd2lkdGg9IjQiIHBhaW50LW9yZGVyPSJzdHJva2UiPmZvciBpIGluIDI6bGVuZ3RoKHkpICDDlyA5PC90ZXh0PjxnIGRhdGEtbm9kZT0iMSI+PHRpdGxlPnhbMV0gfiBOb3JtYWwobWVhbiA9IDAuMCwgdmFyaWFuY2UgPSAxMDAuMCk8L3RpdGxlPjxyZWN0IHg9IjAuMCIgeT0iMC4wIiB3aWR0aD0iMTU1LjgiIGhlaWdodD0iNDQuMCIgcng9IjQuMCIgZmlsbD0iI2RkZjRmZiIgc3Ryb2tlPSIjMDk2OWRhIiBvcGFjaXR5PSIxIi8+PHRleHQgeD0iNzcuOSIgeT0iMTkuMCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxMi4wIiBmaWxsPSIjMWYyMzI4Ij5Ob3JtYWxNZWFuVmFyaWFuY2U8L3RleHQ+PHRleHQgeD0iNzcuOSIgeT0iMzMuMCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxMC41IiBmaWxsPSIjNTc2MDZhIj7OvCA9IDAuMCwgdiA9IDEwMC4wPC90ZXh0PjwvZz48ZyBkYXRhLW5vZGU9IjIiPjx0aXRsZT55WzFdIH4gTm9ybWFsKG1lYW4gPSB4WzFdLCB2YXJpYW5jZSA9IHZhcmlhbmNlKTwvdGl0bGU+PHJlY3QgeD0iLTIzLjIiIHk9IjIyOC4wIiB3aWR0aD0iMTU1LjgiIGhlaWdodD0iNDQuMCIgcng9IjQuMCIgZmlsbD0iI2RkZjRmZiIgc3Ryb2tlPSIjMDk2OWRhIiBvcGFjaXR5PSIxIi8+PHRleHQgeD0iNTQuNiIgeT0iMjQ3LjAiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTIuMCIgZmlsbD0iIzFmMjMyOCI+Tm9ybWFsTWVhblZhcmlhbmNlPC90ZXh0Pjx0ZXh0IHg9IjU0LjYiIHk9IjI2MS4wIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjEwLjUiIGZpbGw9IiM1NzYwNmEiPnYgPSAxLjA8L3RleHQ+PC9nPjxnIGRhdGEtbm9kZT0iMyI+PHRpdGxlPnhbaV0gfiBOb3JtYWwobWVhbiA9IHhbaSAtIDFdLCB2YXJpYW5jZSA9IDEuMCk8L3RpdGxlPjxyZWN0IHg9IjI4MS4xIiB5PSIxMDQuMCIgd2lkdGg9IjE1NS44IiBoZWlnaHQ9IjQ0LjAiIHJ4PSI0LjAiIGZpbGw9IiNkZGY0ZmYiIHN0cm9rZT0iIzA5NjlkYSIgb3BhY2l0eT0iMSIvPjx0ZXh0IHg9IjM1OS4wIiB5PSIxMjMuMCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxMi4wIiBmaWxsPSIjMWYyMzI4Ij5Ob3JtYWxNZWFuVmFyaWFuY2U8L3RleHQ+PHRleHQgeD0iMzU5LjAiIHk9IjEzNy4wIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjEwLjUiIGZpbGw9IiM1NzYwNmEiPnYgPSAxLjA8L3RleHQ+PC9nPjxnIGRhdGEtbm9kZT0iNCI+PHRpdGxlPnlbaV0gfiBOb3JtYWwobWVhbiA9IHhbaV0sIHZhcmlhbmNlID0gdmFyaWFuY2UpPC90aXRsZT48cmVjdCB4PSI0MzMuNCIgeT0iMjI4LjAiIHdpZHRoPSIxNTUuOCIgaGVpZ2h0PSI0NC4wIiByeD0iNC4wIiBmaWxsPSIjZGRmNGZmIiBzdHJva2U9IiMwOTY5ZGEiIG9wYWNpdHk9IjEiLz48dGV4dCB4PSI1MTEuMyIgeT0iMjQ3LjAiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTIuMCIgZmlsbD0iIzFmMjMyOCI+Tm9ybWFsTWVhblZhcmlhbmNlPC90ZXh0Pjx0ZXh0IHg9IjUxMS4zIiB5PSIyNjEuMCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxMC41IiBmaWxsPSIjNTc2MDZhIj52ID0gMS4wPC90ZXh0PjwvZz48ZyBkYXRhLW5vZGU9IjUiPjx0aXRsZT54WzFdPC90aXRsZT48cmVjdCB4PSI1MS4yIiB5PSIxMTEuMCIgd2lkdGg9IjUzLjMiIGhlaWdodD0iMzAuMCIgcng9IjE1LjAiIGZpbGw9IiNmZmZmZmYiIHN0cm9rZT0iIzFmMjMyOCIgb3BhY2l0eT0iMSIvPjx0ZXh0IHg9Ijc3LjkiIHk9IjEzMC4wIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjEyLjAiIGZpbGw9IiMxZjIzMjgiPnhbMV08L3RleHQ+PC9nPjxnIGRhdGEtbm9kZT0iNiI+PHRpdGxlPnlbMV08L3RpdGxlPjxyZWN0IHg9IjI4LjAiIHk9IjMzOS4wIiB3aWR0aD0iNTMuMyIgaGVpZ2h0PSIzMC4wIiByeD0iMTUuMCIgZmlsbD0iI2QwZDdkZSIgc3Ryb2tlPSIjMWYyMzI4IiBvcGFjaXR5PSIxIi8+PHRleHQgeD0iNTQuNiIgeT0iMzU4LjAiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTIuMCIgZmlsbD0iIzFmMjMyOCI+eVsxXTwvdGV4dD48L2c+PGcgZGF0YS1ub2RlPSI3Ij48dGl0bGU+eFtpXTwvdGl0bGU+PHJlY3QgeD0iNDc2LjgiIHk9IjEwNC4wIiB3aWR0aD0iNjguOCIgaGVpZ2h0PSI0NC4wIiByeD0iMjIuMCIgZmlsbD0iI2ZmZmZmZiIgc3Ryb2tlPSIjMWYyMzI4IiBvcGFjaXR5PSIxIi8+PHRleHQgeD0iNTExLjMiIHk9IjEyMy4wIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjEyLjAiIGZpbGw9IiMxZjIzMjgiPnhbaV08L3RleHQ+PHRleHQgeD0iNTExLjMiIHk9IjEzNy4wIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjEwLjUiIGZpbGw9IiM1NzYwNmEiPnhbMjoxMF08L3RleHQ+PC9nPjxnIGRhdGEtbm9kZT0iOCI+PHRpdGxlPnlbaV08L3RpdGxlPjxyZWN0IHg9IjQ3Ni44IiB5PSIzMzIuMCIgd2lkdGg9IjY4LjgiIGhlaWdodD0iNDQuMCIgcng9IjIyLjAiIGZpbGw9IiNkMGQ3ZGUiIHN0cm9rZT0iIzFmMjMyOCIgb3BhY2l0eT0iMSIvPjx0ZXh0IHg9IjUxMS4zIiB5PSIzNTEuMCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxMi4wIiBmaWxsPSIjMWYyMzI4Ij55W2ldPC90ZXh0Pjx0ZXh0IHg9IjUxMS4zIiB5PSIzNjUuMCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxMC41IiBmaWxsPSIjNTc2MDZhIj55WzI6MTBdPC90ZXh0PjwvZz48ZyBkYXRhLW5vZGU9IjkiPjx0aXRsZT54W2kgLSAxXTwvdGl0bGU+PHJlY3QgeD0iMTU4LjUiIHk9IjExMS4wIiB3aWR0aD0iODIuNiIgaGVpZ2h0PSIzMC4wIiByeD0iMTUuMCIgZmlsbD0iI2ZmZmZmZiIgc3Ryb2tlPSIjODI1MGRmIiBvcGFjaXR5PSIxIiBzdHJva2UtZGFzaGFycmF5PSI1IDQiLz48dGV4dCB4PSIxOTkuOCIgeT0iMTMwLjAiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTIuMCIgZmlsbD0iIzFmMjMyOCI+eFtpIC0gMV08L3RleHQ+PC9nPjwvc3ZnPg=="><script>(function(){
+const root=document.getElementById("gppl-view-4-1c5e798779de73b8");if(!root||root.classList.contains("gppl-live"))return;
+const img=root.querySelector("img");const code=new TextDecoder().decode(Uint8Array.from(atob(img.src.split(",")[1]),c=>c.charCodeAt(0)));
+const parsed=new DOMParser().parseFromString(code,"image/svg+xml");if(parsed.querySelector("parsererror"))return;
+const svg=document.importNode(parsed.documentElement,true);
+svg.querySelectorAll("marker").forEach(m=>{const id=m.id,own=id+"-gppl-view-4-1c5e798779de73b8";m.id=own;svg.querySelectorAll(`[marker-end="url(#${id})"]`).forEach(e=>e.setAttribute("marker-end",`url(#${own})`))});
+svg.setAttribute("role","group");svg.setAttribute("aria-label",img.alt+". Arrow keys move the picture, + and - zoom, 0 shows the complete model.");svg.setAttribute("tabindex","0");
+img.replaceWith(svg);
+const parts=[...svg.querySelectorAll("[data-constraints]")],splitTitle="Cut each factor into the clusters of the constraints";let cutted=false;
+const split=()=>{cutted=!cutted;parts.forEach(e=>{if((e.dataset.constraints==="clusters")===cutted)e.removeAttribute("display");else e.setAttribute("display","none")});
+const e=root.querySelector("[data-act=split]");e.textContent=cutted?"Areas":"Clusters";e.title=cutted?"Show the variables that stay joint as areas":splitTitle;e.setAttribute("aria-label",e.title);bar()};
+const tools=document.createElement("div");tools.className="gppl-tools";root.appendChild(tools);
+[["in","+","Zoom in (Ctrl or ⌘ and scroll)"],["out","−","Zoom out"],["fit","Fit","Show the complete model"],["save","↓ SVG","Download the complete picture as an SVG file"],...(parts.length?[["split","Clusters",splitTitle]]:[])].forEach(([act,text,title])=>{
+const e=document.createElement("button");e.dataset.act=act;e.textContent=text;e.title=title;e.setAttribute("aria-label",title);tools.appendChild(e)});
+const b=svg.viewBox.baseVal;const home={x:b.x,y:b.y,w:b.width,h:b.height};let v={...home};
+const height=Math.min(home.h,560);root.style.height=height+"px";root.classList.add("gppl-live");
+const draw=()=>svg.setAttribute("viewBox",[v.x,v.y,v.w,v.h].join(" "));
+const paint=document.createElement("canvas").getContext("2d",{willReadFrequently:true});const page=new AbortController(),watch=[];
+const theme=()=>{if(!root.isConnected){page.abort();watch.forEach(o=>o.disconnect());return}
+paint.fillStyle=getComputedStyle(root.parentElement).color;paint.fillRect(0,0,1,1);const [r,g,b]=paint.getImageData(0,0,1,1).data;root.classList.toggle("gppl-dark",.299*r+.587*g+.114*b>140)};
+const later=()=>{theme();setTimeout(theme,300)};
+theme();addEventListener("load",later,{signal:page.signal});matchMedia("(prefers-color-scheme: dark)").addEventListener("change",later,{signal:page.signal});
+[document.documentElement,document.body].forEach(e=>{const o=new MutationObserver(later);o.observe(e,{attributes:true});watch.push(o)});
+const bar=()=>{root.classList.remove("gppl-bar");const t=root.querySelector(".gppl-tools").getBoundingClientRect();if(!t.width)return;const hit=(l,o,r,b)=>r>t.left-6&&l<t.right+6&&b>t.top-6&&o<t.bottom+6;
+const covered=e=>{if(!e.dataset.from){const r=e.getBoundingClientRect();return hit(r.left,r.top,r.right,r.bottom)}const m=e.getScreenCTM(),n=e.getTotalLength();for(let i=0;i<=60;i++){const p=e.getPointAtLength(n*i/60).matrixTransform(m);if(hit(p.x,p.y,p.x,p.y))return true}return false};
+if([...svg.querySelectorAll("g[data-node],text,path[data-from]")].some(covered))root.classList.add("gppl-bar")};
+bar();addEventListener("load",bar,{signal:page.signal});
+const width=root.clientWidth,scale=0.7;if(width&&Math.min(width/home.w,height/home.h)<0.45){v={w:width/scale,h:height/scale,x:0,y:home.y};v.x=home.w<v.w?home.x+(home.w-v.w)/2:home.x;draw()}
+const point=(x,y)=>{const m=svg.getScreenCTM().inverse();return{x:x*m.a+m.e,y:y*m.d+m.f}};
+const zoom=(k,p)=>{const w=Math.min(home.w*4,Math.max(Math.min(home.w/20,(root.clientWidth||home.w)/3),v.w*k));k=w/v.w;v={x:p.x-(p.x-v.x)*k,y:p.y-(p.y-v.y)*k,w:w,h:v.h*k};draw()};
+const center=()=>({x:v.x+v.w/2,y:v.y+v.h/2});
+const save=()=>{const s=svg.cloneNode(true);s.setAttribute("viewBox",[home.x,home.y,home.w,home.h].join(" "));s.setAttribute("width",home.w);s.setAttribute("height",home.h);
+s.style.background="#fff";s.querySelectorAll(".gppl-on").forEach(e=>e.classList.remove("gppl-on"));
+const url=URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(s)],{type:"image/svg+xml"}));
+const a=document.createElement("a");a.href=url;a.download="model.svg";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000)};
+const act={in:()=>zoom(1/1.3,center()),out:()=>zoom(1.3,center()),fit:()=>{v={...home};draw()},save:save,split:split};
+root.querySelectorAll("button").forEach(e=>e.addEventListener("click",()=>act[e.dataset.act]()));
+svg.addEventListener("wheel",e=>{if(!(e.ctrlKey||e.metaKey))return;e.preventDefault();zoom(Math.exp(Math.max(-60,Math.min(60,e.deltaY))*0.01),point(e.clientX,e.clientY))},{passive:false});
+svg.addEventListener("dblclick",e=>{e.preventDefault();zoom(e.shiftKey?1.6:1/1.6,point(e.clientX,e.clientY))});
+const fingers=new Map();let dragged=false;
+svg.addEventListener("pointerdown",e=>{if(e.button!==0)return;fingers.set(e.pointerId,{x:e.clientX,y:e.clientY});svg.setPointerCapture(e.pointerId);dragged=true;root.classList.add("gppl-drag")});
+svg.addEventListener("pointermove",e=>{const last=fingers.get(e.pointerId);if(!last)return;const now={x:e.clientX,y:e.clientY};
+if(fingers.size===1){const s=svg.getScreenCTM().a;v.x-=(now.x-last.x)/s;v.y-=(now.y-last.y)/s;draw()}
+else{const other=[...fingers].find(([id])=>id!==e.pointerId)[1],far=p=>Math.hypot(p.x-other.x,p.y-other.y);if(far(now)>0)zoom(far(last)/far(now),point((now.x+other.x)/2,(now.y+other.y)/2))}
+fingers.set(e.pointerId,now)});
+const stop=e=>{fingers.delete(e.pointerId);if(!fingers.size){dragged=false;root.classList.remove("gppl-drag")}};svg.addEventListener("pointerup",stop);svg.addEventListener("pointercancel",stop);
+const move=(x,y)=>()=>{v.x+=x*v.w/10;v.y+=y*v.h/10;draw()};
+const keys={ArrowLeft:move(-1,0),ArrowRight:move(1,0),ArrowUp:move(0,-1),ArrowDown:move(0,1),"+":act.in,"=":act.in,"-":act.out,"0":act.fit};
+svg.addEventListener("keydown",e=>{if(e.ctrlKey||e.metaKey||e.altKey||!keys[e.key])return;e.preventDefault();e.stopPropagation();keys[e.key]()});
+const note=document.createElement("div");note.className="gppl-note";note.setAttribute("role","status");root.appendChild(note);
+const tell=text=>{note.textContent=text;note.classList.toggle("gppl-on",!!text)};
+svg.querySelectorAll("[data-mark]").forEach(m=>{const text=m.querySelector("title").textContent;m.setAttribute("tabindex","0");m.setAttribute("role","note");m.setAttribute("aria-label",text);
+m.addEventListener("focus",()=>tell(text));m.addEventListener("blur",()=>tell(""));m.addEventListener("pointerup",()=>tell(text))});
+const nodes=svg.querySelectorAll("[data-node]"),edges=svg.querySelectorAll("[data-from]");
+nodes.forEach(n=>{const i=n.dataset.node;
+n.addEventListener("mouseenter",()=>{if(dragged)return;const on=new Set([i]);edges.forEach(e=>{const t=e.dataset.from===i||e.dataset.to===i;e.classList.toggle("gppl-on",t);if(t){on.add(e.dataset.from);on.add(e.dataset.to)}});nodes.forEach(m=>m.classList.toggle("gppl-on",on.has(m.dataset.node)));root.classList.add("gppl-focus")});
+n.addEventListener("mouseleave",()=>root.classList.remove("gppl-focus"))});
+})();
+</script></div><p>The box is the loop. The picture shows one step of it, and the dashed arrows show that <code>x[i - 1]</code> is the state of the step before.</p><p>Each piece of syntax has a precise graph-level meaning:</p><ul><li><code>x ~ Distribution(...)</code> introduces a <strong>stochastic factor</strong> connected to <code>x</code> and to the variables appearing in its arguments.</li><li><code>z := f(x, y)</code> (or <code>z ~ f(x, y)</code> for random <code>z</code>) introduces a <strong>deterministic factor</strong> enforcing <code>z = f(x, y)</code>. See <a href="../../manuals/sharpbits/usage-colon-equality/#usage-colon-equality"><code>:=</code> vs <code>=</code></a> for why this distinction matters.</li><li><code>x .~ Distribution(...)</code> broadcasts the factor over a collection, for example for independent observations.</li><li>Regular Julia control flow (<code>for</code>, <code>if</code>, comprehensions) is evaluated at graph-construction time and unrolls into multiple factor nodes.</li><li>Model arguments can be turned into observations via the <code>|</code> conditioning operator, e.g. <code>model | (y = data,)</code>.</li></ul><p>The <a href="../../manuals/model-specification/#user-guide-model-specification">Model Specification</a> manual has the full reference, with indexing, anonymous nodes, broadcasting, and visualization. The <a href="../../manuals/getting-started/#user-guide-getting-started">Getting started</a> guide builds a complete model step by step.</p><div class="admonition is-success" id="Tip-bbb00bb73a36a7d1"><header class="admonition-header">Tip<a class="admonition-anchor" href="#Tip-bbb00bb73a36a7d1" title="Permalink"></a></header><div class="admonition-body"><p>Each execution of a <code>~</code> statement creates one factor node: a statement in a loop or with <code>.~</code> creates one node for each element. A nested call creates its own node, and a submodel creates all the nodes of its body. This explains the size of the graph, and why certain <a href="../constraints-specification/#concepts-constraints-specification">constraints</a> or <a href="../../manuals/inference/initialization/#initialization">initialisations</a> are required.</p></div></div><h2 id="concepts-factor-graphs-topology"><a class="docs-heading-anchor" href="#concepts-factor-graphs-topology">Trees, loops, and what they imply</a><a id="concepts-factor-graphs-topology-1"></a><a class="docs-heading-anchor-permalink" href="#concepts-factor-graphs-topology" title="Permalink"></a></h2><p>The <em>topology</em> of the graph determines what kind of inference is possible:</p><ul><li><strong>Tree-structured graphs</strong> (no cycles) admit <em>exact</em> inference with belief propagation: one forward-backward sweep gives the true marginal posteriors.</li><li><strong>Graphs with loops</strong> require approximate inference, typically via <strong>loopy belief propagation</strong> or <strong>variational message passing</strong>. RxInfer supports both, see <a href="../message-passing/#concepts-message-passing">Message Passing</a> and <a href="../variational-inference/#concepts-variational-inference">Variational Inference</a>.</li></ul><p><a href="../../manuals/inference/check/#RxInfer.check_loops"><code>check_loops</code></a> tells which kind you have. In a chain, there is one path between each pair of variables:</p><pre><code class="language-julia hljs">@model function chain(y)
+    a ~ Normal(mean = 0.0, variance = 1.0)
+    b ~ Normal(mean = a, variance = 1.0)
+    y ~ Normal(mean = b, variance = 1.0)
+end
+
+check_loops(model = chain(), data = (y = 1.0,))</code></pre><div class="gppl-view" id="gppl-view-5-63394de1455751fb"><style>.gppl-view{position:relative;border:1px solid #d0d7de;border-radius:8px;background:#fff;overflow:hidden;max-width:100%}
+.gppl-view svg,.gppl-view img{display:block;max-width:100%;margin:0 auto}
+.gppl-view.gppl-live svg{width:100%;height:100%;cursor:grab;touch-action:pan-y;user-select:none;-webkit-user-select:none}
+.gppl-view.gppl-drag svg{cursor:grabbing}
+.gppl-view .gppl-tools{display:none;position:absolute;top:8px;right:8px;gap:4px}
+.gppl-view.gppl-live .gppl-tools{display:flex}
+.gppl-view.gppl-bar{padding-top:40px}
+.gppl-view svg:focus-visible{outline:2px solid #0969da;outline-offset:-2px}
+.gppl-view .gppl-note{display:none;position:absolute;left:8px;right:8px;bottom:8px;padding:6px 10px;font:13px/1.4 system-ui,sans-serif;white-space:pre-wrap;color:#1f2328;background:#f6f8fa;border:1px solid #d0d7de;border-radius:6px}
+.gppl-view .gppl-note.gppl-on{display:block}
+.gppl-view .gppl-tools button{all:unset;box-sizing:border-box;min-width:28px;height:28px;padding:0 7px;text-align:center;line-height:26px;font:14px/26px system-ui,sans-serif;color:#1f2328;background:#f6f8fa;border:1px solid #d0d7de;border-radius:6px;cursor:pointer}
+.gppl-view .gppl-tools button:hover{background:#eaeef2}
+.gppl-view .gppl-tools button:focus-visible{outline:2px solid #0969da}
+.gppl-view [data-node],.gppl-view [data-from]{transition:opacity .12s}
+.gppl-view.gppl-focus [data-node]:not(.gppl-on),.gppl-view.gppl-focus [data-from]:not(.gppl-on){opacity:.18}
+.gppl-view.gppl-dark{background:#0d1117;border-color:#30363d}
+.gppl-dark .gppl-note{color:#e6edf3;background:#21262d;border-color:#30363d}
+.gppl-dark .gppl-tools button{color:#e6edf3;background:#21262d;border-color:#30363d}
+.gppl-dark .gppl-tools button:hover{background:#30363d}
+.gppl-dark svg [fill="#ffffff"]:not(text){fill:#0d1117}
+.gppl-dark svg [stroke="#ffffff"]{stroke:#0d1117}
+.gppl-dark svg [fill="#ddf4ff"]{fill:#0c2d4a}
+.gppl-dark svg [stroke="#0969da"]{stroke:#4493f8}
+.gppl-dark svg [fill="#d0d7de"]{fill:#3d444d}
+.gppl-dark svg [stroke="#1f2328"]{stroke:#c9d1d9}
+.gppl-dark svg [fill="#1f2328"]{fill:#e6edf3}
+.gppl-dark svg [fill="#57606a"]{fill:#9198a1}
+.gppl-dark svg [stroke="#8d96a0"]{stroke:#656c76}
+.gppl-dark svg [stroke="#6e7781"]{stroke:#8b949e}
+.gppl-dark svg [fill="#6e7781"]{fill:#8b949e}
+.gppl-dark svg [stroke="#8250df"]{stroke:#ab7df8}
+.gppl-dark svg [fill="#8250df"]{fill:#ab7df8}
+.gppl-dark svg [fill="#fff1e5"]{fill:#4a2a10}
+.gppl-dark svg [fill="#bc4c00"]{fill:#ffa657}
+.gppl-dark svg [stroke="#bc4c00"]{stroke:#ffa657}
+.gppl-dark svg [fill="#ffeff7"]{fill:#42182f}
+.gppl-dark svg [fill="#bf3989"]{fill:#ff8bc7}
+.gppl-dark svg [stroke="#bf3989"]{stroke:#ff8bc7}
+.gppl-dark svg [stroke="#1a7f37"]{stroke:#3fb950}
+.gppl-dark svg [fill="#1a7f37"]{fill:#3fb950}
+.gppl-dark svg [fill="#0a5cff"]{fill:#5b93ff}
+.gppl-dark svg [stroke="#0a5cff"]{stroke:#5b93ff}
+.gppl-dark svg [fill="#e6261f"]{fill:#ff6a61}
+.gppl-dark svg [stroke="#e6261f"]{stroke:#ff6a61}
+.gppl-dark svg [fill="#00915a"]{fill:#35c488}
+.gppl-dark svg [stroke="#00915a"]{stroke:#35c488}
+.gppl-dark svg [fill="#c47f00"]{fill:#ffb400}
+.gppl-dark svg [stroke="#c47f00"]{stroke:#ffb400}
+.gppl-dark svg [fill="#8a3ffc"]{fill:#b58cff}
+.gppl-dark svg [stroke="#8a3ffc"]{stroke:#b58cff}
+.gppl-dark svg [fill="#00889e"]{fill:#3cc7dd}
+.gppl-dark svg [stroke="#00889e"]{stroke:#3cc7dd}
+</style><img alt="The structure of the model" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxODEuOCIgaGVpZ2h0PSI1NDYuMCIgdmlld0JveD0iLTEyLjAgLTEyLjAgMTgxLjggNTQ2LjAiIGZvbnQtZmFtaWx5PSJ1aS1tb25vc3BhY2UsU0ZNb25vLVJlZ3VsYXIsTWVubG8sbW9ub3NwYWNlIj48cmVjdCB4PSItMTIuMCIgeT0iLTEyLjAiIHdpZHRoPSIxODEuOCIgaGVpZ2h0PSI1NDYuMCIgZmlsbD0iI2ZmZmZmZiIvPjxkZWZzPjxtYXJrZXIgaWQ9ImdwcGwtYXJyb3ciIHZpZXdCb3g9IjAgMCA4IDgiIHJlZlg9IjciIHJlZlk9IjQiIG1hcmtlcldpZHRoPSI3IiBtYXJrZXJIZWlnaHQ9IjciIG9yaWVudD0iYXV0byI+PHBhdGggZD0iTTAsMEw4LDRMMCw4eiIgZmlsbD0iIzZlNzc4MSIvPjwvbWFya2VyPjxtYXJrZXIgaWQ9ImdwcGwtZWFybGllciIgdmlld0JveD0iMCAwIDggOCIgcmVmWD0iNyIgcmVmWT0iNCIgbWFya2VyV2lkdGg9IjciIG1hcmtlckhlaWdodD0iNyIgb3JpZW50PSJhdXRvIj48cGF0aCBkPSJNMCwwTDgsNEwwLDh6IiBmaWxsPSIjODI1MGRmIi8+PC9tYXJrZXI+PG1hcmtlciBpZD0iZ3BwbC1saW5rIiB2aWV3Qm94PSIwIDAgOCA4IiByZWZYPSI3IiByZWZZPSI0IiBtYXJrZXJXaWR0aD0iNyIgbWFya2VySGVpZ2h0PSI3IiBvcmllbnQ9ImF1dG8iPjxwYXRoIGQ9Ik0wLDBMOCw0TDAsOHoiIGZpbGw9IiMxYTdmMzciLz48L21hcmtlcj48L2RlZnM+PHBhdGggZGF0YS1mcm9tPSIxIiBkYXRhLXRvPSI0IiBkPSJNNzcuOSw0NC4wQzc3LjksNzQuMCA3Ny45LDc0LjAgNzcuOSwxMDQuMCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjNmU3NzgxIiBtYXJrZXItZW5kPSJ1cmwoI2dwcGwtYXJyb3cpIi8+PHBhdGggZGF0YS1mcm9tPSIyIiBkYXRhLXRvPSI1IiBkPSJNNzcuOSwyMzguMEM3Ny45LDI2OC4wIDc3LjksMjY4LjAgNzcuOSwyOTguMCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjNmU3NzgxIiBtYXJrZXItZW5kPSJ1cmwoI2dwcGwtYXJyb3cpIi8+PHBhdGggZGF0YS1mcm9tPSIzIiBkYXRhLXRvPSI2IiBkPSJNNzcuOSw0MzIuMEM3Ny45LDQ2Mi4wIDc3LjksNDYyLjAgNzcuOSw0OTIuMCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjNmU3NzgxIiBtYXJrZXItZW5kPSJ1cmwoI2dwcGwtYXJyb3cpIi8+PHBhdGggZGF0YS1mcm9tPSI0IiBkYXRhLXRvPSIyIiBkPSJNNzcuOSwxMzQuMEM3Ny45LDE2NC4wIDc3LjksMTY0LjAgNzcuOSwxOTQuMCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjNmU3NzgxIiBtYXJrZXItZW5kPSJ1cmwoI2dwcGwtYXJyb3cpIi8+PHBhdGggZGF0YS1mcm9tPSI1IiBkYXRhLXRvPSIzIiBkPSJNNzcuOSwzMjguMEM3Ny45LDM1OC4wIDc3LjksMzU4LjAgNzcuOSwzODguMCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjNmU3NzgxIiBtYXJrZXItZW5kPSJ1cmwoI2dwcGwtYXJyb3cpIi8+PHRleHQgeD0iNzcuOSIgeT0iMTgzLjAiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTAuMCIgZmlsbD0iIzU3NjA2YSIgc3Ryb2tlPSIjZmZmZmZmIiBzdHJva2Utd2lkdGg9IjQiIHBhaW50LW9yZGVyPSJzdHJva2UiPs68PC90ZXh0Pjx0ZXh0IHg9Ijc3LjkiIHk9IjM3Ny4wIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjEwLjAiIGZpbGw9IiM1NzYwNmEiIHN0cm9rZT0iI2ZmZmZmZiIgc3Ryb2tlLXdpZHRoPSI0IiBwYWludC1vcmRlcj0ic3Ryb2tlIj7OvDwvdGV4dD48ZyBkYXRhLW5vZGU9IjEiPjx0aXRsZT5hIH4gTm9ybWFsKG1lYW4gPSAwLjAsIHZhcmlhbmNlID0gMS4wKTwvdGl0bGU+PHJlY3QgeD0iMC4wIiB5PSIwLjAiIHdpZHRoPSIxNTUuOCIgaGVpZ2h0PSI0NC4wIiByeD0iNC4wIiBmaWxsPSIjZGRmNGZmIiBzdHJva2U9IiMwOTY5ZGEiIG9wYWNpdHk9IjEiLz48dGV4dCB4PSI3Ny45IiB5PSIxOS4wIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjEyLjAiIGZpbGw9IiMxZjIzMjgiPk5vcm1hbE1lYW5WYXJpYW5jZTwvdGV4dD48dGV4dCB4PSI3Ny45IiB5PSIzMy4wIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjEwLjUiIGZpbGw9IiM1NzYwNmEiPs68ID0gMC4wLCB2ID0gMS4wPC90ZXh0PjwvZz48ZyBkYXRhLW5vZGU9IjIiPjx0aXRsZT5iIH4gTm9ybWFsKG1lYW4gPSBhLCB2YXJpYW5jZSA9IDEuMCk8L3RpdGxlPjxyZWN0IHg9IjAuMCIgeT0iMTk0LjAiIHdpZHRoPSIxNTUuOCIgaGVpZ2h0PSI0NC4wIiByeD0iNC4wIiBmaWxsPSIjZGRmNGZmIiBzdHJva2U9IiMwOTY5ZGEiIG9wYWNpdHk9IjEiLz48dGV4dCB4PSI3Ny45IiB5PSIyMTMuMCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxMi4wIiBmaWxsPSIjMWYyMzI4Ij5Ob3JtYWxNZWFuVmFyaWFuY2U8L3RleHQ+PHRleHQgeD0iNzcuOSIgeT0iMjI3LjAiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTAuNSIgZmlsbD0iIzU3NjA2YSI+diA9IDEuMDwvdGV4dD48L2c+PGcgZGF0YS1ub2RlPSIzIj48dGl0bGU+eSB+IE5vcm1hbChtZWFuID0gYiwgdmFyaWFuY2UgPSAxLjApPC90aXRsZT48cmVjdCB4PSIwLjAiIHk9IjM4OC4wIiB3aWR0aD0iMTU1LjgiIGhlaWdodD0iNDQuMCIgcng9IjQuMCIgZmlsbD0iI2RkZjRmZiIgc3Ryb2tlPSIjMDk2OWRhIiBvcGFjaXR5PSIxIi8+PHRleHQgeD0iNzcuOSIgeT0iNDA3LjAiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTIuMCIgZmlsbD0iIzFmMjMyOCI+Tm9ybWFsTWVhblZhcmlhbmNlPC90ZXh0Pjx0ZXh0IHg9Ijc3LjkiIHk9IjQyMS4wIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjEwLjUiIGZpbGw9IiM1NzYwNmEiPnYgPSAxLjA8L3RleHQ+PC9nPjxnIGRhdGEtbm9kZT0iNCI+PHRpdGxlPmE8L3RpdGxlPjxyZWN0IHg9IjU1LjkiIHk9IjEwNC4wIiB3aWR0aD0iNDQuMCIgaGVpZ2h0PSIzMC4wIiByeD0iMTUuMCIgZmlsbD0iI2ZmZmZmZiIgc3Ryb2tlPSIjMWYyMzI4IiBvcGFjaXR5PSIxIi8+PHRleHQgeD0iNzcuOSIgeT0iMTIzLjAiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTIuMCIgZmlsbD0iIzFmMjMyOCI+YTwvdGV4dD48L2c+PGcgZGF0YS1ub2RlPSI1Ij48dGl0bGU+YjwvdGl0bGU+PHJlY3QgeD0iNTUuOSIgeT0iMjk4LjAiIHdpZHRoPSI0NC4wIiBoZWlnaHQ9IjMwLjAiIHJ4PSIxNS4wIiBmaWxsPSIjZmZmZmZmIiBzdHJva2U9IiMxZjIzMjgiIG9wYWNpdHk9IjEiLz48dGV4dCB4PSI3Ny45IiB5PSIzMTcuMCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxMi4wIiBmaWxsPSIjMWYyMzI4Ij5iPC90ZXh0PjwvZz48ZyBkYXRhLW5vZGU9IjYiPjx0aXRsZT55PC90aXRsZT48cmVjdCB4PSI1NS45IiB5PSI0OTIuMCIgd2lkdGg9IjQ0LjAiIGhlaWdodD0iMzAuMCIgcng9IjE1LjAiIGZpbGw9IiNkMGQ3ZGUiIHN0cm9rZT0iIzFmMjMyOCIgb3BhY2l0eT0iMSIvPjx0ZXh0IHg9Ijc3LjkiIHk9IjUxMS4wIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjEyLjAiIGZpbGw9IiMxZjIzMjgiPnk8L3RleHQ+PC9nPjwvc3ZnPg=="><script>(function(){
+const root=document.getElementById("gppl-view-5-63394de1455751fb");if(!root||root.classList.contains("gppl-live"))return;
+const img=root.querySelector("img");const code=new TextDecoder().decode(Uint8Array.from(atob(img.src.split(",")[1]),c=>c.charCodeAt(0)));
+const parsed=new DOMParser().parseFromString(code,"image/svg+xml");if(parsed.querySelector("parsererror"))return;
+const svg=document.importNode(parsed.documentElement,true);
+svg.querySelectorAll("marker").forEach(m=>{const id=m.id,own=id+"-gppl-view-5-63394de1455751fb";m.id=own;svg.querySelectorAll(`[marker-end="url(#${id})"]`).forEach(e=>e.setAttribute("marker-end",`url(#${own})`))});
+svg.setAttribute("role","group");svg.setAttribute("aria-label",img.alt+". Arrow keys move the picture, + and - zoom, 0 shows the complete model.");svg.setAttribute("tabindex","0");
+img.replaceWith(svg);
+const parts=[...svg.querySelectorAll("[data-constraints]")],splitTitle="Cut each factor into the clusters of the constraints";let cutted=false;
+const split=()=>{cutted=!cutted;parts.forEach(e=>{if((e.dataset.constraints==="clusters")===cutted)e.removeAttribute("display");else e.setAttribute("display","none")});
+const e=root.querySelector("[data-act=split]");e.textContent=cutted?"Areas":"Clusters";e.title=cutted?"Show the variables that stay joint as areas":splitTitle;e.setAttribute("aria-label",e.title);bar()};
+const tools=document.createElement("div");tools.className="gppl-tools";root.appendChild(tools);
+[["in","+","Zoom in (Ctrl or ⌘ and scroll)"],["out","−","Zoom out"],["fit","Fit","Show the complete model"],["save","↓ SVG","Download the complete picture as an SVG file"],...(parts.length?[["split","Clusters",splitTitle]]:[])].forEach(([act,text,title])=>{
+const e=document.createElement("button");e.dataset.act=act;e.textContent=text;e.title=title;e.setAttribute("aria-label",title);tools.appendChild(e)});
+const b=svg.viewBox.baseVal;const home={x:b.x,y:b.y,w:b.width,h:b.height};let v={...home};
+const height=Math.min(home.h,560);root.style.height=height+"px";root.classList.add("gppl-live");
+const draw=()=>svg.setAttribute("viewBox",[v.x,v.y,v.w,v.h].join(" "));
+const paint=document.createElement("canvas").getContext("2d",{willReadFrequently:true});const page=new AbortController(),watch=[];
+const theme=()=>{if(!root.isConnected){page.abort();watch.forEach(o=>o.disconnect());return}
+paint.fillStyle=getComputedStyle(root.parentElement).color;paint.fillRect(0,0,1,1);const [r,g,b]=paint.getImageData(0,0,1,1).data;root.classList.toggle("gppl-dark",.299*r+.587*g+.114*b>140)};
+const later=()=>{theme();setTimeout(theme,300)};
+theme();addEventListener("load",later,{signal:page.signal});matchMedia("(prefers-color-scheme: dark)").addEventListener("change",later,{signal:page.signal});
+[document.documentElement,document.body].forEach(e=>{const o=new MutationObserver(later);o.observe(e,{attributes:true});watch.push(o)});
+const bar=()=>{root.classList.remove("gppl-bar");const t=root.querySelector(".gppl-tools").getBoundingClientRect();if(!t.width)return;const hit=(l,o,r,b)=>r>t.left-6&&l<t.right+6&&b>t.top-6&&o<t.bottom+6;
+const covered=e=>{if(!e.dataset.from){const r=e.getBoundingClientRect();return hit(r.left,r.top,r.right,r.bottom)}const m=e.getScreenCTM(),n=e.getTotalLength();for(let i=0;i<=60;i++){const p=e.getPointAtLength(n*i/60).matrixTransform(m);if(hit(p.x,p.y,p.x,p.y))return true}return false};
+if([...svg.querySelectorAll("g[data-node],text,path[data-from]")].some(covered))root.classList.add("gppl-bar")};
+bar();addEventListener("load",bar,{signal:page.signal});
+const width=root.clientWidth,scale=0.7;if(width&&Math.min(width/home.w,height/home.h)<0.45){v={w:width/scale,h:height/scale,x:0,y:home.y};v.x=home.w<v.w?home.x+(home.w-v.w)/2:home.x;draw()}
+const point=(x,y)=>{const m=svg.getScreenCTM().inverse();return{x:x*m.a+m.e,y:y*m.d+m.f}};
+const zoom=(k,p)=>{const w=Math.min(home.w*4,Math.max(Math.min(home.w/20,(root.clientWidth||home.w)/3),v.w*k));k=w/v.w;v={x:p.x-(p.x-v.x)*k,y:p.y-(p.y-v.y)*k,w:w,h:v.h*k};draw()};
+const center=()=>({x:v.x+v.w/2,y:v.y+v.h/2});
+const save=()=>{const s=svg.cloneNode(true);s.setAttribute("viewBox",[home.x,home.y,home.w,home.h].join(" "));s.setAttribute("width",home.w);s.setAttribute("height",home.h);
+s.style.background="#fff";s.querySelectorAll(".gppl-on").forEach(e=>e.classList.remove("gppl-on"));
+const url=URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(s)],{type:"image/svg+xml"}));
+const a=document.createElement("a");a.href=url;a.download="model.svg";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000)};
+const act={in:()=>zoom(1/1.3,center()),out:()=>zoom(1.3,center()),fit:()=>{v={...home};draw()},save:save,split:split};
+root.querySelectorAll("button").forEach(e=>e.addEventListener("click",()=>act[e.dataset.act]()));
+svg.addEventListener("wheel",e=>{if(!(e.ctrlKey||e.metaKey))return;e.preventDefault();zoom(Math.exp(Math.max(-60,Math.min(60,e.deltaY))*0.01),point(e.clientX,e.clientY))},{passive:false});
+svg.addEventListener("dblclick",e=>{e.preventDefault();zoom(e.shiftKey?1.6:1/1.6,point(e.clientX,e.clientY))});
+const fingers=new Map();let dragged=false;
+svg.addEventListener("pointerdown",e=>{if(e.button!==0)return;fingers.set(e.pointerId,{x:e.clientX,y:e.clientY});svg.setPointerCapture(e.pointerId);dragged=true;root.classList.add("gppl-drag")});
+svg.addEventListener("pointermove",e=>{const last=fingers.get(e.pointerId);if(!last)return;const now={x:e.clientX,y:e.clientY};
+if(fingers.size===1){const s=svg.getScreenCTM().a;v.x-=(now.x-last.x)/s;v.y-=(now.y-last.y)/s;draw()}
+else{const other=[...fingers].find(([id])=>id!==e.pointerId)[1],far=p=>Math.hypot(p.x-other.x,p.y-other.y);if(far(now)>0)zoom(far(last)/far(now),point((now.x+other.x)/2,(now.y+other.y)/2))}
+fingers.set(e.pointerId,now)});
+const stop=e=>{fingers.delete(e.pointerId);if(!fingers.size){dragged=false;root.classList.remove("gppl-drag")}};svg.addEventListener("pointerup",stop);svg.addEventListener("pointercancel",stop);
+const move=(x,y)=>()=>{v.x+=x*v.w/10;v.y+=y*v.h/10;draw()};
+const keys={ArrowLeft:move(-1,0),ArrowRight:move(1,0),ArrowUp:move(0,-1),ArrowDown:move(0,1),"+":act.in,"=":act.in,"-":act.out,"0":act.fit};
+svg.addEventListener("keydown",e=>{if(e.ctrlKey||e.metaKey||e.altKey||!keys[e.key])return;e.preventDefault();e.stopPropagation();keys[e.key]()});
+const note=document.createElement("div");note.className="gppl-note";note.setAttribute("role","status");root.appendChild(note);
+const tell=text=>{note.textContent=text;note.classList.toggle("gppl-on",!!text)};
+svg.querySelectorAll("[data-mark]").forEach(m=>{const text=m.querySelector("title").textContent;m.setAttribute("tabindex","0");m.setAttribute("role","note");m.setAttribute("aria-label",text);
+m.addEventListener("focus",()=>tell(text));m.addEventListener("blur",()=>tell(""));m.addEventListener("pointerup",()=>tell(text))});
+const nodes=svg.querySelectorAll("[data-node]"),edges=svg.querySelectorAll("[data-from]");
+nodes.forEach(n=>{const i=n.dataset.node;
+n.addEventListener("mouseenter",()=>{if(dragged)return;const on=new Set([i]);edges.forEach(e=>{const t=e.dataset.from===i||e.dataset.to===i;e.classList.toggle("gppl-on",t);if(t){on.add(e.dataset.from);on.add(e.dataset.to)}});nodes.forEach(m=>m.classList.toggle("gppl-on",on.has(m.dataset.node)));root.classList.add("gppl-focus")});
+n.addEventListener("mouseleave",()=>root.classList.remove("gppl-focus"))});
+})();
+</script></div><pre>No loops: inference of this model needs no initialization.</pre><p>Here, two paths go from <code>a</code> to <code>y</code>, one through <code>b</code> and one through <code>c</code>:</p><pre><code class="language-julia hljs">@model function two_paths(y)
+    a ~ Normal(mean = 0.0, variance = 1.0)
+    b ~ Normal(mean = a, variance = 1.0)
+    c ~ Normal(mean = a, variance = 1.0)
+    y ~ Normal(mean = b + c, variance = 1.0)
+end
+
+check_loops(model = two_paths(), data = (y = 1.0,))</code></pre><div class="gppl-view" id="gppl-view-6-37e66a990060fcdb"><style>.gppl-view{position:relative;border:1px solid #d0d7de;border-radius:8px;background:#fff;overflow:hidden;max-width:100%}
+.gppl-view svg,.gppl-view img{display:block;max-width:100%;margin:0 auto}
+.gppl-view.gppl-live svg{width:100%;height:100%;cursor:grab;touch-action:pan-y;user-select:none;-webkit-user-select:none}
+.gppl-view.gppl-drag svg{cursor:grabbing}
+.gppl-view .gppl-tools{display:none;position:absolute;top:8px;right:8px;gap:4px}
+.gppl-view.gppl-live .gppl-tools{display:flex}
+.gppl-view.gppl-bar{padding-top:40px}
+.gppl-view svg:focus-visible{outline:2px solid #0969da;outline-offset:-2px}
+.gppl-view .gppl-note{display:none;position:absolute;left:8px;right:8px;bottom:8px;padding:6px 10px;font:13px/1.4 system-ui,sans-serif;white-space:pre-wrap;color:#1f2328;background:#f6f8fa;border:1px solid #d0d7de;border-radius:6px}
+.gppl-view .gppl-note.gppl-on{display:block}
+.gppl-view .gppl-tools button{all:unset;box-sizing:border-box;min-width:28px;height:28px;padding:0 7px;text-align:center;line-height:26px;font:14px/26px system-ui,sans-serif;color:#1f2328;background:#f6f8fa;border:1px solid #d0d7de;border-radius:6px;cursor:pointer}
+.gppl-view .gppl-tools button:hover{background:#eaeef2}
+.gppl-view .gppl-tools button:focus-visible{outline:2px solid #0969da}
+.gppl-view [data-node],.gppl-view [data-from]{transition:opacity .12s}
+.gppl-view.gppl-focus [data-node]:not(.gppl-on),.gppl-view.gppl-focus [data-from]:not(.gppl-on){opacity:.18}
+.gppl-view.gppl-dark{background:#0d1117;border-color:#30363d}
+.gppl-dark .gppl-note{color:#e6edf3;background:#21262d;border-color:#30363d}
+.gppl-dark .gppl-tools button{color:#e6edf3;background:#21262d;border-color:#30363d}
+.gppl-dark .gppl-tools button:hover{background:#30363d}
+.gppl-dark svg [fill="#ffffff"]:not(text){fill:#0d1117}
+.gppl-dark svg [stroke="#ffffff"]{stroke:#0d1117}
+.gppl-dark svg [fill="#ddf4ff"]{fill:#0c2d4a}
+.gppl-dark svg [stroke="#0969da"]{stroke:#4493f8}
+.gppl-dark svg [fill="#d0d7de"]{fill:#3d444d}
+.gppl-dark svg [stroke="#1f2328"]{stroke:#c9d1d9}
+.gppl-dark svg [fill="#1f2328"]{fill:#e6edf3}
+.gppl-dark svg [fill="#57606a"]{fill:#9198a1}
+.gppl-dark svg [stroke="#8d96a0"]{stroke:#656c76}
+.gppl-dark svg [stroke="#6e7781"]{stroke:#8b949e}
+.gppl-dark svg [fill="#6e7781"]{fill:#8b949e}
+.gppl-dark svg [stroke="#8250df"]{stroke:#ab7df8}
+.gppl-dark svg [fill="#8250df"]{fill:#ab7df8}
+.gppl-dark svg [fill="#fff1e5"]{fill:#4a2a10}
+.gppl-dark svg [fill="#bc4c00"]{fill:#ffa657}
+.gppl-dark svg [stroke="#bc4c00"]{stroke:#ffa657}
+.gppl-dark svg [fill="#ffeff7"]{fill:#42182f}
+.gppl-dark svg [fill="#bf3989"]{fill:#ff8bc7}
+.gppl-dark svg [stroke="#bf3989"]{stroke:#ff8bc7}
+.gppl-dark svg [stroke="#1a7f37"]{stroke:#3fb950}
+.gppl-dark svg [fill="#1a7f37"]{fill:#3fb950}
+.gppl-dark svg [fill="#0a5cff"]{fill:#5b93ff}
+.gppl-dark svg [stroke="#0a5cff"]{stroke:#5b93ff}
+.gppl-dark svg [fill="#e6261f"]{fill:#ff6a61}
+.gppl-dark svg [stroke="#e6261f"]{stroke:#ff6a61}
+.gppl-dark svg [fill="#00915a"]{fill:#35c488}
+.gppl-dark svg [stroke="#00915a"]{stroke:#35c488}
+.gppl-dark svg [fill="#c47f00"]{fill:#ffb400}
+.gppl-dark svg [stroke="#c47f00"]{stroke:#ffb400}
+.gppl-dark svg [fill="#8a3ffc"]{fill:#b58cff}
+.gppl-dark svg [stroke="#8a3ffc"]{stroke:#b58cff}
+.gppl-dark svg [fill="#00889e"]{fill:#3cc7dd}
+.gppl-dark svg [stroke="#00889e"]{stroke:#3cc7dd}
+</style><img alt="The structure of the model" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIzNjMuNSIgaGVpZ2h0PSI3MTAuMCIgdmlld0JveD0iLTEwMi45IC0xMi4wIDM2My41IDcxMC4wIiBmb250LWZhbWlseT0idWktbW9ub3NwYWNlLFNGTW9uby1SZWd1bGFyLE1lbmxvLG1vbm9zcGFjZSI+PHJlY3QgeD0iLTEwMi45IiB5PSItMTIuMCIgd2lkdGg9IjM2My41IiBoZWlnaHQ9IjcxMC4wIiBmaWxsPSIjZmZmZmZmIi8+PGRlZnM+PG1hcmtlciBpZD0iZ3BwbC1hcnJvdyIgdmlld0JveD0iMCAwIDggOCIgcmVmWD0iNyIgcmVmWT0iNCIgbWFya2VyV2lkdGg9IjciIG1hcmtlckhlaWdodD0iNyIgb3JpZW50PSJhdXRvIj48cGF0aCBkPSJNMCwwTDgsNEwwLDh6IiBmaWxsPSIjNmU3NzgxIi8+PC9tYXJrZXI+PG1hcmtlciBpZD0iZ3BwbC1lYXJsaWVyIiB2aWV3Qm94PSIwIDAgOCA4IiByZWZYPSI3IiByZWZZPSI0IiBtYXJrZXJXaWR0aD0iNyIgbWFya2VySGVpZ2h0PSI3IiBvcmllbnQ9ImF1dG8iPjxwYXRoIGQ9Ik0wLDBMOCw0TDAsOHoiIGZpbGw9IiM4MjUwZGYiLz48L21hcmtlcj48bWFya2VyIGlkPSJncHBsLWxpbmsiIHZpZXdCb3g9IjAgMCA4IDgiIHJlZlg9IjciIHJlZlk9IjQiIG1hcmtlcldpZHRoPSI3IiBtYXJrZXJIZWlnaHQ9IjciIG9yaWVudD0iYXV0byI+PHBhdGggZD0iTTAsMEw4LDRMMCw4eiIgZmlsbD0iIzFhN2YzNyIvPjwvbWFya2VyPjwvZGVmcz48cGF0aCBkYXRhLWZyb209IjEiIGRhdGEtdG89IjYiIGQ9Ik03Ny45LDQ0LjBDNzcuOSw3NC4wIDc3LjksNzQuMCA3Ny45LDEwNC4wIiBmaWxsPSJub25lIiBzdHJva2U9IiM2ZTc3ODEiIG1hcmtlci1lbmQ9InVybCgjZ3BwbC1hcnJvdykiLz48cGF0aCBkYXRhLWZyb209IjIiIGRhdGEtdG89IjciIGQ9Ik0tMTMuMCwyMzguMEMtMTMuMCwyNjguMCA0Mi45LDI2OC4wIDQyLjksMjk4LjAiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzZlNzc4MSIgbWFya2VyLWVuZD0idXJsKCNncHBsLWFycm93KSIvPjxwYXRoIGRhdGEtZnJvbT0iMyIgZGF0YS10bz0iOCIgZD0iTTE2OC44LDIzOC4wQzE2OC44LDI2OC4wIDExMi45LDI2OC4wIDExMi45LDI5OC4wIiBmaWxsPSJub25lIiBzdHJva2U9IiM2ZTc3ODEiIG1hcmtlci1lbmQ9InVybCgjZ3BwbC1hcnJvdykiLz48cGF0aCBkYXRhLWZyb209IjQiIGRhdGEtdG89IjkiIGQ9Ik03Ny45LDQxOC4wQzc3LjksNDQ4LjAgNzcuOSw0NDguMCA3Ny45LDQ3OC4wIiBmaWxsPSJub25lIiBzdHJva2U9IiM2ZTc3ODEiIG1hcmtlci1lbmQ9InVybCgjZ3BwbC1hcnJvdykiLz48cGF0aCBkYXRhLWZyb209IjUiIGRhdGEtdG89IjEwIiBkPSJNNzcuOSw1OTYuMEM3Ny45LDYyNi4wIDc3LjksNjI2LjAgNzcuOSw2NTYuMCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjNmU3NzgxIiBtYXJrZXItZW5kPSJ1cmwoI2dwcGwtYXJyb3cpIi8+PHBhdGggZGF0YS1mcm9tPSI2IiBkYXRhLXRvPSIyIiBkPSJNNzAuOSwxMzQuMEM3MC45LDE2NC4wIC0xMy4wLDE2NC4wIC0xMy4wLDE5NC4wIiBmaWxsPSJub25lIiBzdHJva2U9IiM2ZTc3ODEiIG1hcmtlci1lbmQ9InVybCgjZ3BwbC1hcnJvdykiLz48cGF0aCBkYXRhLWZyb209IjYiIGRhdGEtdG89IjMiIGQ9Ik04NC45LDEzNC4wQzg0LjksMTY0LjAgMTY4LjgsMTY0LjAgMTY4LjgsMTk0LjAiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzZlNzc4MSIgbWFya2VyLWVuZD0idXJsKCNncHBsLWFycm93KSIvPjxwYXRoIGRhdGEtZnJvbT0iNyIgZGF0YS10bz0iNCIgZD0iTTQyLjksMzI4LjBDNDIuOSwzNTguMCA2Ny44LDM1OC4wIDY3LjgsMzg4LjAiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzZlNzc4MSIgbWFya2VyLWVuZD0idXJsKCNncHBsLWFycm93KSIvPjxwYXRoIGRhdGEtZnJvbT0iOCIgZGF0YS10bz0iNCIgZD0iTTExMi45LDMyOC4wQzExMi45LDM1OC4wIDg4LjAsMzU4LjAgODguMCwzODguMCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjNmU3NzgxIiBtYXJrZXItZW5kPSJ1cmwoI2dwcGwtYXJyb3cpIi8+PHBhdGggZGF0YS1mcm9tPSI5IiBkYXRhLXRvPSI1IiBkPSJNNzcuOSw0OTIuMEM3Ny45LDUyMi4wIDc3LjksNTIyLjAgNzcuOSw1NTIuMCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjNmU3NzgxIiBtYXJrZXItZW5kPSJ1cmwoI2dwcGwtYXJyb3cpIi8+PHRleHQgeD0iLTEzLjAiIHk9IjE4My4wIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjEwLjAiIGZpbGw9IiM1NzYwNmEiIHN0cm9rZT0iI2ZmZmZmZiIgc3Ryb2tlLXdpZHRoPSI0IiBwYWludC1vcmRlcj0ic3Ryb2tlIj7OvDwvdGV4dD48dGV4dCB4PSIxNjguOCIgeT0iMTgzLjAiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTAuMCIgZmlsbD0iIzU3NjA2YSIgc3Ryb2tlPSIjZmZmZmZmIiBzdHJva2Utd2lkdGg9IjQiIHBhaW50LW9yZGVyPSJzdHJva2UiPs68PC90ZXh0Pjx0ZXh0IHg9IjY3LjgiIHk9IjM3Ny4wIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjEwLjAiIGZpbGw9IiM1NzYwNmEiIHN0cm9rZT0iI2ZmZmZmZiIgc3Ryb2tlLXdpZHRoPSI0IiBwYWludC1vcmRlcj0ic3Ryb2tlIj5pbjwvdGV4dD48dGV4dCB4PSI4OC4wIiB5PSIzNzcuMCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxMC4wIiBmaWxsPSIjNTc2MDZhIiBzdHJva2U9IiNmZmZmZmYiIHN0cm9rZS13aWR0aD0iNCIgcGFpbnQtb3JkZXI9InN0cm9rZSI+aW48L3RleHQ+PHRleHQgeD0iNzcuOSIgeT0iNTQxLjAiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTAuMCIgZmlsbD0iIzU3NjA2YSIgc3Ryb2tlPSIjZmZmZmZmIiBzdHJva2Utd2lkdGg9IjQiIHBhaW50LW9yZGVyPSJzdHJva2UiPs68PC90ZXh0PjxnIGRhdGEtbm9kZT0iMSI+PHRpdGxlPmEgfiBOb3JtYWwobWVhbiA9IDAuMCwgdmFyaWFuY2UgPSAxLjApPC90aXRsZT48cmVjdCB4PSIwLjAiIHk9IjAuMCIgd2lkdGg9IjE1NS44IiBoZWlnaHQ9IjQ0LjAiIHJ4PSI0LjAiIGZpbGw9IiNkZGY0ZmYiIHN0cm9rZT0iIzA5NjlkYSIgb3BhY2l0eT0iMSIvPjx0ZXh0IHg9Ijc3LjkiIHk9IjE5LjAiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTIuMCIgZmlsbD0iIzFmMjMyOCI+Tm9ybWFsTWVhblZhcmlhbmNlPC90ZXh0Pjx0ZXh0IHg9Ijc3LjkiIHk9IjMzLjAiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTAuNSIgZmlsbD0iIzU3NjA2YSI+zrwgPSAwLjAsIHYgPSAxLjA8L3RleHQ+PC9nPjxnIGRhdGEtbm9kZT0iMiI+PHRpdGxlPmIgfiBOb3JtYWwobWVhbiA9IGEsIHZhcmlhbmNlID0gMS4wKTwvdGl0bGU+PHJlY3QgeD0iLTkwLjkiIHk9IjE5NC4wIiB3aWR0aD0iMTU1LjgiIGhlaWdodD0iNDQuMCIgcng9IjQuMCIgZmlsbD0iI2RkZjRmZiIgc3Ryb2tlPSIjMDk2OWRhIiBvcGFjaXR5PSIxIi8+PHRleHQgeD0iLTEzLjAiIHk9IjIxMy4wIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjEyLjAiIGZpbGw9IiMxZjIzMjgiPk5vcm1hbE1lYW5WYXJpYW5jZTwvdGV4dD48dGV4dCB4PSItMTMuMCIgeT0iMjI3LjAiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTAuNSIgZmlsbD0iIzU3NjA2YSI+diA9IDEuMDwvdGV4dD48L2c+PGcgZGF0YS1ub2RlPSIzIj48dGl0bGU+YyB+IE5vcm1hbChtZWFuID0gYSwgdmFyaWFuY2UgPSAxLjApPC90aXRsZT48cmVjdCB4PSI5MC45IiB5PSIxOTQuMCIgd2lkdGg9IjE1NS44IiBoZWlnaHQ9IjQ0LjAiIHJ4PSI0LjAiIGZpbGw9IiNkZGY0ZmYiIHN0cm9rZT0iIzA5NjlkYSIgb3BhY2l0eT0iMSIvPjx0ZXh0IHg9IjE2OC44IiB5PSIyMTMuMCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxMi4wIiBmaWxsPSIjMWYyMzI4Ij5Ob3JtYWxNZWFuVmFyaWFuY2U8L3RleHQ+PHRleHQgeD0iMTY4LjgiIHk9IjIyNy4wIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjEwLjUiIGZpbGw9IiM1NzYwNmEiPnYgPSAxLjA8L3RleHQ+PC9nPjxnIGRhdGEtbm9kZT0iNCI+PHRpdGxlPnkgfiBOb3JtYWwobWVhbiA9IGIgKyBjLCB2YXJpYW5jZSA9IDEuMCk8L3RpdGxlPjxyZWN0IHg9IjQ5LjciIHk9IjM4OC4wIiB3aWR0aD0iNTYuNCIgaGVpZ2h0PSIzMC4wIiByeD0iNC4wIiBmaWxsPSIjZGRmNGZmIiBzdHJva2U9IiMwOTY5ZGEiIG9wYWNpdHk9IjEiLz48dGV4dCB4PSI3Ny45IiB5PSI0MDcuMCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxMi4wIiBmaWxsPSIjMWYyMzI4Ij4rPC90ZXh0PjwvZz48ZyBkYXRhLW5vZGU9IjUiPjx0aXRsZT55IH4gTm9ybWFsKG1lYW4gPSBiICsgYywgdmFyaWFuY2UgPSAxLjApPC90aXRsZT48cmVjdCB4PSIwLjAiIHk9IjU1Mi4wIiB3aWR0aD0iMTU1LjgiIGhlaWdodD0iNDQuMCIgcng9IjQuMCIgZmlsbD0iI2RkZjRmZiIgc3Ryb2tlPSIjMDk2OWRhIiBvcGFjaXR5PSIxIi8+PHRleHQgeD0iNzcuOSIgeT0iNTcxLjAiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTIuMCIgZmlsbD0iIzFmMjMyOCI+Tm9ybWFsTWVhblZhcmlhbmNlPC90ZXh0Pjx0ZXh0IHg9Ijc3LjkiIHk9IjU4NS4wIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjEwLjUiIGZpbGw9IiM1NzYwNmEiPnYgPSAxLjA8L3RleHQ+PC9nPjxnIGRhdGEtbm9kZT0iNiI+PHRpdGxlPmE8L3RpdGxlPjxyZWN0IHg9IjU1LjkiIHk9IjEwNC4wIiB3aWR0aD0iNDQuMCIgaGVpZ2h0PSIzMC4wIiByeD0iMTUuMCIgZmlsbD0iI2ZmZmZmZiIgc3Ryb2tlPSIjMWYyMzI4IiBvcGFjaXR5PSIxIi8+PHRleHQgeD0iNzcuOSIgeT0iMTIzLjAiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTIuMCIgZmlsbD0iIzFmMjMyOCI+YTwvdGV4dD48L2c+PGcgZGF0YS1ub2RlPSI3Ij48dGl0bGU+YjwvdGl0bGU+PHJlY3QgeD0iMjAuOSIgeT0iMjk4LjAiIHdpZHRoPSI0NC4wIiBoZWlnaHQ9IjMwLjAiIHJ4PSIxNS4wIiBmaWxsPSIjZmZmZmZmIiBzdHJva2U9IiMxZjIzMjgiIG9wYWNpdHk9IjEiLz48dGV4dCB4PSI0Mi45IiB5PSIzMTcuMCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxMi4wIiBmaWxsPSIjMWYyMzI4Ij5iPC90ZXh0PjwvZz48ZyBkYXRhLW5vZGU9IjgiPjx0aXRsZT5jPC90aXRsZT48cmVjdCB4PSI5MC45IiB5PSIyOTguMCIgd2lkdGg9IjQ0LjAiIGhlaWdodD0iMzAuMCIgcng9IjE1LjAiIGZpbGw9IiNmZmZmZmYiIHN0cm9rZT0iIzFmMjMyOCIgb3BhY2l0eT0iMSIvPjx0ZXh0IHg9IjExMi45IiB5PSIzMTcuMCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxMi4wIiBmaWxsPSIjMWYyMzI4Ij5jPC90ZXh0PjwvZz48ZyBkYXRhLW5vZGU9IjkiPjx0aXRsZT48L3RpdGxlPjxyZWN0IHg9IjcwLjkiIHk9IjQ3OC4wIiB3aWR0aD0iMTQuMCIgaGVpZ2h0PSIxNC4wIiByeD0iNy4wIiBmaWxsPSIjZmZmZmZmIiBzdHJva2U9IiM4ZDk2YTAiIG9wYWNpdHk9IjEiLz48L2c+PGcgZGF0YS1ub2RlPSIxMCI+PHRpdGxlPnk8L3RpdGxlPjxyZWN0IHg9IjU1LjkiIHk9IjY1Ni4wIiB3aWR0aD0iNDQuMCIgaGVpZ2h0PSIzMC4wIiByeD0iMTUuMCIgZmlsbD0iI2QwZDdkZSIgc3Ryb2tlPSIjMWYyMzI4IiBvcGFjaXR5PSIxIi8+PHRleHQgeD0iNzcuOSIgeT0iNjc1LjAiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTIuMCIgZmlsbD0iIzFmMjMyOCI+eTwvdGV4dD48L2c+PHJlY3QgeD0iNTEuOSIgeT0iMTAwLjAiIHdpZHRoPSI1Mi4wIiBoZWlnaHQ9IjM4LjAiIHJ4PSIxOS4wIiBmaWxsPSJub25lIiBzdHJva2U9IiNiZjg3MDAiIHN0cm9rZS13aWR0aD0iMiIgcG9pbnRlci1ldmVudHM9Im5vbmUiLz48ZyBkYXRhLW1hcms9IiI+PHRpdGxlPmxvb3AgMTogYSwgYiwgYywgbmVlZHMgYW4gaW5pdGlhbGl6YXRpb248L3RpdGxlPjxjaXJjbGUgY3g9IjEwMC45IiBjeT0iMTAzLjAiIHI9IjcuNSIgZmlsbD0iI2JmODcwMCIvPjx0ZXh0IHg9IjEwMC45IiB5PSIxMDcuMCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxMS4wIiBmaWxsPSIjZmZmZmZmIj4hPC90ZXh0PjwvZz48cmVjdCB4PSIxNi45IiB5PSIyOTQuMCIgd2lkdGg9IjUyLjAiIGhlaWdodD0iMzguMCIgcng9IjE5LjAiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2JmODcwMCIgc3Ryb2tlLXdpZHRoPSIyIiBwb2ludGVyLWV2ZW50cz0ibm9uZSIvPjxnIGRhdGEtbWFyaz0iIj48dGl0bGU+bG9vcCAxOiBhLCBiLCBjLCBuZWVkcyBhbiBpbml0aWFsaXphdGlvbjwvdGl0bGU+PGNpcmNsZSBjeD0iNjUuOSIgY3k9IjI5Ny4wIiByPSI3LjUiIGZpbGw9IiNiZjg3MDAiLz48dGV4dCB4PSI2NS45IiB5PSIzMDEuMCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxMS4wIiBmaWxsPSIjZmZmZmZmIj4hPC90ZXh0PjwvZz48cmVjdCB4PSI4Ni45IiB5PSIyOTQuMCIgd2lkdGg9IjUyLjAiIGhlaWdodD0iMzguMCIgcng9IjE5LjAiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2JmODcwMCIgc3Ryb2tlLXdpZHRoPSIyIiBwb2ludGVyLWV2ZW50cz0ibm9uZSIvPjxnIGRhdGEtbWFyaz0iIj48dGl0bGU+bG9vcCAxOiBhLCBiLCBjLCBuZWVkcyBhbiBpbml0aWFsaXphdGlvbjwvdGl0bGU+PGNpcmNsZSBjeD0iMTM1LjkiIGN5PSIyOTcuMCIgcj0iNy41IiBmaWxsPSIjYmY4NzAwIi8+PHRleHQgeD0iMTM1LjkiIHk9IjMwMS4wIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjExLjAiIGZpbGw9IiNmZmZmZmYiPiE8L3RleHQ+PC9nPjwvc3ZnPg=="><script>(function(){
+const root=document.getElementById("gppl-view-6-37e66a990060fcdb");if(!root||root.classList.contains("gppl-live"))return;
+const img=root.querySelector("img");const code=new TextDecoder().decode(Uint8Array.from(atob(img.src.split(",")[1]),c=>c.charCodeAt(0)));
+const parsed=new DOMParser().parseFromString(code,"image/svg+xml");if(parsed.querySelector("parsererror"))return;
+const svg=document.importNode(parsed.documentElement,true);
+svg.querySelectorAll("marker").forEach(m=>{const id=m.id,own=id+"-gppl-view-6-37e66a990060fcdb";m.id=own;svg.querySelectorAll(`[marker-end="url(#${id})"]`).forEach(e=>e.setAttribute("marker-end",`url(#${own})`))});
+svg.setAttribute("role","group");svg.setAttribute("aria-label",img.alt+". Arrow keys move the picture, + and - zoom, 0 shows the complete model.");svg.setAttribute("tabindex","0");
+img.replaceWith(svg);
+const parts=[...svg.querySelectorAll("[data-constraints]")],splitTitle="Cut each factor into the clusters of the constraints";let cutted=false;
+const split=()=>{cutted=!cutted;parts.forEach(e=>{if((e.dataset.constraints==="clusters")===cutted)e.removeAttribute("display");else e.setAttribute("display","none")});
+const e=root.querySelector("[data-act=split]");e.textContent=cutted?"Areas":"Clusters";e.title=cutted?"Show the variables that stay joint as areas":splitTitle;e.setAttribute("aria-label",e.title);bar()};
+const tools=document.createElement("div");tools.className="gppl-tools";root.appendChild(tools);
+[["in","+","Zoom in (Ctrl or ⌘ and scroll)"],["out","−","Zoom out"],["fit","Fit","Show the complete model"],["save","↓ SVG","Download the complete picture as an SVG file"],...(parts.length?[["split","Clusters",splitTitle]]:[])].forEach(([act,text,title])=>{
+const e=document.createElement("button");e.dataset.act=act;e.textContent=text;e.title=title;e.setAttribute("aria-label",title);tools.appendChild(e)});
+const b=svg.viewBox.baseVal;const home={x:b.x,y:b.y,w:b.width,h:b.height};let v={...home};
+const height=Math.min(home.h,560);root.style.height=height+"px";root.classList.add("gppl-live");
+const draw=()=>svg.setAttribute("viewBox",[v.x,v.y,v.w,v.h].join(" "));
+const paint=document.createElement("canvas").getContext("2d",{willReadFrequently:true});const page=new AbortController(),watch=[];
+const theme=()=>{if(!root.isConnected){page.abort();watch.forEach(o=>o.disconnect());return}
+paint.fillStyle=getComputedStyle(root.parentElement).color;paint.fillRect(0,0,1,1);const [r,g,b]=paint.getImageData(0,0,1,1).data;root.classList.toggle("gppl-dark",.299*r+.587*g+.114*b>140)};
+const later=()=>{theme();setTimeout(theme,300)};
+theme();addEventListener("load",later,{signal:page.signal});matchMedia("(prefers-color-scheme: dark)").addEventListener("change",later,{signal:page.signal});
+[document.documentElement,document.body].forEach(e=>{const o=new MutationObserver(later);o.observe(e,{attributes:true});watch.push(o)});
+const bar=()=>{root.classList.remove("gppl-bar");const t=root.querySelector(".gppl-tools").getBoundingClientRect();if(!t.width)return;const hit=(l,o,r,b)=>r>t.left-6&&l<t.right+6&&b>t.top-6&&o<t.bottom+6;
+const covered=e=>{if(!e.dataset.from){const r=e.getBoundingClientRect();return hit(r.left,r.top,r.right,r.bottom)}const m=e.getScreenCTM(),n=e.getTotalLength();for(let i=0;i<=60;i++){const p=e.getPointAtLength(n*i/60).matrixTransform(m);if(hit(p.x,p.y,p.x,p.y))return true}return false};
+if([...svg.querySelectorAll("g[data-node],text,path[data-from]")].some(covered))root.classList.add("gppl-bar")};
+bar();addEventListener("load",bar,{signal:page.signal});
+const width=root.clientWidth,scale=0.7;if(width&&Math.min(width/home.w,height/home.h)<0.45){v={w:width/scale,h:height/scale,x:0,y:home.y};v.x=home.w<v.w?home.x+(home.w-v.w)/2:home.x;draw()}
+const point=(x,y)=>{const m=svg.getScreenCTM().inverse();return{x:x*m.a+m.e,y:y*m.d+m.f}};
+const zoom=(k,p)=>{const w=Math.min(home.w*4,Math.max(Math.min(home.w/20,(root.clientWidth||home.w)/3),v.w*k));k=w/v.w;v={x:p.x-(p.x-v.x)*k,y:p.y-(p.y-v.y)*k,w:w,h:v.h*k};draw()};
+const center=()=>({x:v.x+v.w/2,y:v.y+v.h/2});
+const save=()=>{const s=svg.cloneNode(true);s.setAttribute("viewBox",[home.x,home.y,home.w,home.h].join(" "));s.setAttribute("width",home.w);s.setAttribute("height",home.h);
+s.style.background="#fff";s.querySelectorAll(".gppl-on").forEach(e=>e.classList.remove("gppl-on"));
+const url=URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(s)],{type:"image/svg+xml"}));
+const a=document.createElement("a");a.href=url;a.download="model.svg";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000)};
+const act={in:()=>zoom(1/1.3,center()),out:()=>zoom(1.3,center()),fit:()=>{v={...home};draw()},save:save,split:split};
+root.querySelectorAll("button").forEach(e=>e.addEventListener("click",()=>act[e.dataset.act]()));
+svg.addEventListener("wheel",e=>{if(!(e.ctrlKey||e.metaKey))return;e.preventDefault();zoom(Math.exp(Math.max(-60,Math.min(60,e.deltaY))*0.01),point(e.clientX,e.clientY))},{passive:false});
+svg.addEventListener("dblclick",e=>{e.preventDefault();zoom(e.shiftKey?1.6:1/1.6,point(e.clientX,e.clientY))});
+const fingers=new Map();let dragged=false;
+svg.addEventListener("pointerdown",e=>{if(e.button!==0)return;fingers.set(e.pointerId,{x:e.clientX,y:e.clientY});svg.setPointerCapture(e.pointerId);dragged=true;root.classList.add("gppl-drag")});
+svg.addEventListener("pointermove",e=>{const last=fingers.get(e.pointerId);if(!last)return;const now={x:e.clientX,y:e.clientY};
+if(fingers.size===1){const s=svg.getScreenCTM().a;v.x-=(now.x-last.x)/s;v.y-=(now.y-last.y)/s;draw()}
+else{const other=[...fingers].find(([id])=>id!==e.pointerId)[1],far=p=>Math.hypot(p.x-other.x,p.y-other.y);if(far(now)>0)zoom(far(last)/far(now),point((now.x+other.x)/2,(now.y+other.y)/2))}
+fingers.set(e.pointerId,now)});
+const stop=e=>{fingers.delete(e.pointerId);if(!fingers.size){dragged=false;root.classList.remove("gppl-drag")}};svg.addEventListener("pointerup",stop);svg.addEventListener("pointercancel",stop);
+const move=(x,y)=>()=>{v.x+=x*v.w/10;v.y+=y*v.h/10;draw()};
+const keys={ArrowLeft:move(-1,0),ArrowRight:move(1,0),ArrowUp:move(0,-1),ArrowDown:move(0,1),"+":act.in,"=":act.in,"-":act.out,"0":act.fit};
+svg.addEventListener("keydown",e=>{if(e.ctrlKey||e.metaKey||e.altKey||!keys[e.key])return;e.preventDefault();e.stopPropagation();keys[e.key]()});
+const note=document.createElement("div");note.className="gppl-note";note.setAttribute("role","status");root.appendChild(note);
+const tell=text=>{note.textContent=text;note.classList.toggle("gppl-on",!!text)};
+svg.querySelectorAll("[data-mark]").forEach(m=>{const text=m.querySelector("title").textContent;m.setAttribute("tabindex","0");m.setAttribute("role","note");m.setAttribute("aria-label",text);
+m.addEventListener("focus",()=>tell(text));m.addEventListener("blur",()=>tell(""));m.addEventListener("pointerup",()=>tell(text))});
+const nodes=svg.querySelectorAll("[data-node]"),edges=svg.querySelectorAll("[data-from]");
+nodes.forEach(n=>{const i=n.dataset.node;
+n.addEventListener("mouseenter",()=>{if(dragged)return;const on=new Set([i]);edges.forEach(e=>{const t=e.dataset.from===i||e.dataset.to===i;e.classList.toggle("gppl-on",t);if(t){on.add(e.dataset.from);on.add(e.dataset.to)}});nodes.forEach(m=>m.classList.toggle("gppl-on",on.has(m.dataset.node)));root.classList.add("gppl-focus")});
+n.addEventListener("mouseleave",()=>root.classList.remove("gppl-focus"))});
+})();
+</script></div><pre>1 loop, without an initialization
+
+  ✗ `a`, `b`, `c` wait for each other
+      b ~ Normal(mean = a, variance = 1.0)   line 97 of `two_paths`
+      c ~ Normal(mean = a, variance = 1.0)   line 98 of `two_paths`
+      y ~ Normal(mean = b + c, variance = 1.0)   line 99 of `two_paths`
+    One of these is sufficient to start:
+      initialization = @initialization(μ(a) = NormalMeanVariance(0.0, 1.0))
+      initialization = @initialization(μ(b) = …)
+      initialization = @initialization(μ(c) = …)
+
+  Guide: https://docs.rxinfer.com/stable/manuals/inference/check/</pre><p>Such a model needs an initial value to start. The <a href="../../manuals/inference/initialization/#initialization">Initialization</a> guide works through an example.</p><p>You do not choose the algorithm explicitly: RxInfer inspects the graph and <a href="../../manuals/rules_and_nodes/#what-is-a-rule">dispatches</a> to the appropriate local update rule on every edge.</p><h2 id="concepts-factor-graphs-payoff"><a class="docs-heading-anchor" href="#concepts-factor-graphs-payoff">Why this representation pays off</a><a id="concepts-factor-graphs-payoff-1"></a><a class="docs-heading-anchor-permalink" href="#concepts-factor-graphs-payoff" title="Permalink"></a></h2><p>Representing a model as a factor graph buys you three things at once:</p><ol><li><strong>Scalability</strong> : the cost of an update depends on the size of one factor and not on the size of the model.</li><li><strong>Modularity</strong> : a factor can be added or replaced without a change to the rest of the model.</li><li><strong>Automatic algorithm selection</strong> : RxInfer selects the rule for each message from the types of the nodes and of the incoming messages, and from the constraints.</li></ol><h2 id="concepts-factor-graphs-deeper"><a class="docs-heading-anchor" href="#concepts-factor-graphs-deeper">For deeper understanding</a><a id="concepts-factor-graphs-deeper-1"></a><a class="docs-heading-anchor-permalink" href="#concepts-factor-graphs-deeper" title="Permalink"></a></h2><ul><li><strong><a href="https://reactivebayes.github.io/GraphPPL.jl/stable/">GraphPPL.jl</a></strong>: the model specification front-end and graph construction engine.</li><li><strong><a href="https://reactivebayes.github.io/ReactiveMP.jl/stable/">ReactiveMP.jl</a></strong>: the low-level factor graph and message passing back-end.</li><li><strong><a href="https://ieeexplore.ieee.org/document/4282128/">The Factor Graph Approach to Model-Based Signal Processing</a></strong>: Loeliger et al., the canonical introduction to Forney factor graphs.</li><li><strong><a href="https://ieeexplore.ieee.org/document/910572">Factor Graphs and the Sum-Product Algorithm</a></strong>: Kschischang, Frey and Loeliger (2001).</li><li><strong><a href="https://examples.rxinfer.com/">RxInfer Examples</a></strong> : notebooks with models and their pictures.</li></ul><script type="module">import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/+esm';
+mermaid.initialize({
+    startOnLoad: true,
+    theme: "neutral"
+});
+</script></article><nav class="docs-footer"><a class="docs-footer-prevpage" href="../bayesian-inference/">« Bayesian Inference</a><a class="docs-footer-nextpage" href="../message-passing/">Message Passing »</a><div class="flexbox-break"></div><p class="footer-message">Created in <a href="https://biaslab.github.io/">BIASlab</a>, maintained by <a href="https://github.com/ReactiveBayes">ReactiveBayes</a>, powered by <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> and the <a href="https://julialang.org/">Julia Programming Language</a>.</p></nav></div><div class="modal" id="documenter-settings"><div class="modal-background"></div><div class="modal-card"><header class="modal-card-head"><p class="modal-card-title">Settings</p><button class="delete"></button></header><section class="modal-card-body"><p><label class="label">Theme</label><div class="select"><select id="documenter-themepicker"><option value="auto">Automatic (OS)</option><option value="documenter-light">documenter-light</option><option value="documenter-dark">documenter-dark</option><option value="catppuccin-latte">catppuccin-latte</option><option value="catppuccin-frappe">catppuccin-frappe</option><option value="catppuccin-macchiato">catppuccin-macchiato</option><option value="catppuccin-mocha">catppuccin-mocha</option></select></div></p><hr/><p>This document was generated with <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> version 1.20.0 on <span class="colophon-date" title="Thursday 24 December 2026 22:12">Thursday 24 December 2026</span>. Using Julia version 1.13.5.</p></section><footer class="modal-card-foot"></footer></div></div></div></body></html>

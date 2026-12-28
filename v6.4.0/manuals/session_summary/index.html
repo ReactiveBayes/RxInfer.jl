@@ -1,0 +1,785 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/><meta name="referrer" content="no-referrer"/><title>Session summary · RxInfer.jl</title><meta name="title" content="Session summary · RxInfer.jl"/><meta property="og:title" content="Session summary · RxInfer.jl"/><meta property="twitter:title" content="Session summary · RxInfer.jl"/><meta name="description" content="Julia package for automated Bayesian inference on a factor graph with reactive message passing"/><meta property="og:description" content="Julia package for automated Bayesian inference on a factor graph with reactive message passing"/><meta property="twitter:description" content="Julia package for automated Bayesian inference on a factor graph with reactive message passing"/><meta property="og:url" content="https://docs.rxinfer.com/stable/manuals/session_summary/"/><meta property="twitter:url" content="https://docs.rxinfer.com/stable/manuals/session_summary/"/><link rel="canonical" href="https://docs.rxinfer.com/stable/manuals/session_summary/"/><script async src="https://www.googletagmanager.com/gtag/js?id=G-X4PH160GMF"></script><script>  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+  gtag('config', 'G-X4PH160GMF', {'page_path': location.pathname + location.search + location.hash});
+</script><script data-outdated-warner src="../../assets/warner.js"></script><link href="https://cdnjs.cloudflare.com/ajax/libs/lato-font/3.0.0/css/lato-font.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/juliamono/0.63.2/juliamono.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/fontawesome.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/solid.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/brands.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.8/katex.min.css" rel="stylesheet" type="text/css"/><script>documenterBaseURL="../.."</script><script src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.6/require.min.js" data-main="../../assets/documenter.js"></script><script src="../../search_index.js"></script><script src="../../siteinfo.js"></script><script src="../../../versions.js"></script><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/catppuccin-mocha.css" data-theme-name="catppuccin-mocha"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/catppuccin-macchiato.css" data-theme-name="catppuccin-macchiato"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/catppuccin-frappe.css" data-theme-name="catppuccin-frappe"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/catppuccin-latte.css" data-theme-name="catppuccin-latte"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/documenter-dark.css" data-theme-name="documenter-dark" data-theme-primary-dark/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/documenter-light.css" data-theme-name="documenter-light" data-theme-primary/><script src="../../assets/themeswap.js"></script><link href="../../assets/theme.css" rel="stylesheet" type="text/css"/><link href="../../assets/header.css" rel="stylesheet" type="text/css"/><script src="../../assets/header.js"></script><script src="../../assets/chat.js"></script><link href="../../assets/favicon.ico" rel="icon" type="image/x-icon"/><meta name="keywords" content="Julia, Bayesian inference, factor graph, message passing, probabilistic programming, reactive programming, RxInfer">
+<link rel="sitemap" type="application/xml" title="Sitemap" href="https://docs.rxinfer.com/stable/sitemap.xml"></head><body><div id="documenter"><nav class="docs-sidebar"><a class="docs-logo" href="../../"><img class="docs-light-only" src="../../assets/logo.svg" alt="RxInfer.jl logo"/><img class="docs-dark-only" src="../../assets/logo-dark.svg" alt="RxInfer.jl logo"/></a><button class="docs-search-query input is-rounded is-small is-clickable my-2 mx-auto py-1 px-2" id="documenter-search-query">Search docs (Ctrl + /)</button><ul class="docs-menu"><li><a class="tocitem" href="../../">Home</a></li><li><span class="tocitem">Concepts</span><ul><li><a class="tocitem" href="../../concepts/probability-distributions/">Probability Distributions</a></li><li><a class="tocitem" href="../../concepts/bayesian-inference/">Bayesian Inference</a></li><li><a class="tocitem" href="../../concepts/factor-graphs/">Factor Graphs</a></li><li><a class="tocitem" href="../../concepts/message-passing/">Message Passing</a></li><li><a class="tocitem" href="../../concepts/variational-inference/">Variational Inference</a></li><li><a class="tocitem" href="../../concepts/constraints-specification/">Constraints Specification</a></li><li><a class="tocitem" href="../../concepts/reactive-programming/">Reactive Programming</a></li></ul></li><li><span class="tocitem">User guide</span><ul><li><a class="tocitem" href="../getting-started/">Getting started</a></li><li><a class="tocitem" href="../comparison/">RxInfer.jl vs. Others</a></li><li><a class="tocitem" href="../model-specification/">Model specification</a></li><li><input class="collapse-toggle" id="menuitem-3-4" type="checkbox"/><label class="tocitem" for="menuitem-3-4"><span class="docs-label">Variational inference</span><i class="docs-chevron"></i></label><ul class="collapsed"><li><a class="tocitem" href="../variational/bethe-free-energy/">Bethe Free Energy</a></li><li><a class="tocitem" href="../variational/constraints-specification/">Constraints specification</a></li><li><a class="tocitem" href="../variational/functional-forms/">Functional form constraints</a></li></ul></li><li><input class="collapse-toggle" id="menuitem-3-5" type="checkbox"/><label class="tocitem" for="menuitem-3-5"><span class="docs-label">Message passing by hand</span><i class="docs-chevron"></i></label><ul class="collapsed"><li><a class="tocitem" href="../learning/messages-by-hand/">Messages by hand</a></li><li><a class="tocitem" href="../learning/vmp-by-hand/">Variational message passing by hand</a></li></ul></li><li><a class="tocitem" href="../rules_and_nodes/">Understanding Rules</a></li><li><input class="collapse-toggle" id="menuitem-3-7" type="checkbox"/><label class="tocitem" for="menuitem-3-7"><span class="docs-label">Inference specification</span><i class="docs-chevron"></i></label><ul class="collapsed"><li><a class="tocitem" href="../inference/overview/">Overview</a></li><li><a class="tocitem" href="../inference/static/">Static inference</a></li><li><a class="tocitem" href="../inference/streamlined/">Streamline inference</a></li><li><a class="tocitem" href="../inference/static-vs-streamlined/">Static vs. Streamlined</a></li><li><a class="tocitem" href="../inference/initialization/">Initialization</a></li><li><a class="tocitem" href="../inference/check/">Check a model before inference</a></li><li><a class="tocitem" href="../inference/algorithm-specification/">Algorithm specification</a></li><li><a class="tocitem" href="../inference/autoupdates/">Auto-updates</a></li><li><a class="tocitem" href="../inference/partial-data/">Partially-referenced (sparse) data</a></li><li><a class="tocitem" href="../inference/callbacks/">Callbacks</a></li><li><a class="tocitem" href="../inference/benchmark-callbacks/">Benchmark callbacks</a></li><li><a class="tocitem" href="../inference/trace-callbacks/">Trace callbacks</a></li><li><a class="tocitem" href="../inference/early-stopping/">Early stopping</a></li><li><a class="tocitem" href="../inference/delta-node/">Deterministic nodes</a></li><li><a class="tocitem" href="../inference/nonconjugate/">Non-conjugate inference</a></li><li><a class="tocitem" href="../inference/undefinedrules/">Undefined message update rules</a></li><li><a class="tocitem" href="../inference/report/">The inference report</a></li><li><a class="tocitem" href="../inference/postprocess/">Inference results postprocessing</a></li><li><a class="tocitem" href="../inference/create-node/">Creating your own custom nodes</a></li></ul></li><li><a class="tocitem" href="../performance-tips/">Performance Tips</a></li><li><a class="tocitem" href="../faq/">FAQ</a></li><li><a class="tocitem" href="../debugging/">Debugging</a></li><li class="is-active"><a class="tocitem" href>Session summary</a><ul class="internal"><li><a class="tocitem" href="#Overview"><span>Overview</span></a></li><li><a class="tocitem" href="#Basic-Usage"><span>Basic Usage</span></a></li><li><a class="tocitem" href="#Session-Capacity"><span>Session Capacity</span></a></li><li><a class="tocitem" href="#Custom-sessions"><span>Custom sessions</span></a></li><li><a class="tocitem" href="#Session-Reset"><span>Session Reset</span></a></li><li><a class="tocitem" href="#Session-Statistics"><span>Session Statistics</span></a></li><li><a class="tocitem" href="#Session-Structure"><span>Session Structure</span></a></li><li><a class="tocitem" href="#Accessing-Session-Data"><span>Accessing Session Data</span></a></li><li><a class="tocitem" href="#session-configuration"><span>Configuration</span></a></li><li><a class="tocitem" href="#Best-Practices"><span>Best Practices</span></a></li><li><a class="tocitem" href="#Session-Summary"><span>Session Summary</span></a></li><li><a class="tocitem" href="#Programmatic-Access"><span>Programmatic Access</span></a></li><li><a class="tocitem" href="#Benchmarking-Considerations"><span>Benchmarking Considerations</span></a></li><li class="toplevel"><a class="tocitem" href="#Developers-Reference"><span>Developers Reference</span></a></li></ul></li><li><a class="tocitem" href="../telemetry/">Sharing sessions &amp; telemetry</a></li><li><input class="collapse-toggle" id="menuitem-3-13" type="checkbox"/><label class="tocitem" for="menuitem-3-13"><span class="docs-label">Migration guides</span><i class="docs-chevron"></i></label><ul class="collapsed"><li><a class="tocitem" href="../migration/v5-to-v6/">Migration from v5 to v6</a></li><li><a class="tocitem" href="../migration/v2-to-v3/">Migration from v2 to v3</a></li><li><a class="tocitem" href="../migration/v4-to-v5/">Migration from v4 to v5</a></li></ul></li><li><input class="collapse-toggle" id="menuitem-3-14" type="checkbox"/><label class="tocitem" for="menuitem-3-14"><span class="docs-label">Sharp bits of RxInfer</span><i class="docs-chevron"></i></label><ul class="collapsed"><li><a class="tocitem" href="../sharpbits/overview/">Overview</a></li><li><a class="tocitem" href="../sharpbits/rule-not-found/">Rule Not Found Error</a></li><li><a class="tocitem" href="../sharpbits/non-conjugate-prior/">A prior that does not fit its likelihood</a></li><li><a class="tocitem" href="../sharpbits/missing-factorization/">Unknown variables that need a factorization</a></li><li><a class="tocitem" href="../sharpbits/stack-overflow-inference/">Stack Overflow in Message Computations</a></li><li><a class="tocitem" href="../sharpbits/usage-colon-equality/">Using <code>=</code> instead of <code>:=</code> for deterministic nodes</a></li></ul></li></ul></li><li><a class="tocitem" href="../../examples/overview/">Examples</a></li><li><span class="tocitem">Contributing</span><ul><li><a class="tocitem" href="../../contributing/guide/">Contribution guide</a></li><li><a class="tocitem" href="../../contributing/guidelines/">Contribution guidelines</a></li><li><a class="tocitem" href="../../contributing/new-documentation/">Contributing to the documentation</a></li><li><a class="tocitem" href="../../contributing/new-example/">Contributing to the examples</a></li><li><a class="tocitem" href="../../contributing/exported-methods/">Exported methods</a></li><li><a class="tocitem" href="../../contributing/new-release/">Publishing a new release</a></li></ul></li></ul><div class="docs-version-selector field has-addons"><div class="control"><span class="docs-label button is-static is-size-7">Version</span></div><div class="docs-selector control is-expanded"><div class="select is-fullwidth is-size-7"><select id="documenter-version-selector"></select></div></div></div></nav><div class="docs-main"><header class="docs-navbar"><a class="docs-sidebar-button docs-navbar-link fa-solid fa-bars is-hidden-desktop" id="documenter-sidebar-button" href="#"></a><nav class="breadcrumb"><ul class="is-hidden-mobile"><li><a class="is-disabled">User guide</a></li><li class="is-active"><a href>Session summary</a></li></ul><ul class="is-hidden-tablet"><li class="is-active"><a href>Session summary</a></li></ul></nav><div class="docs-right"><a class="docs-navbar-link" href="https://github.com/ReactiveBayes/RxInfer.jl" title="View the repository on GitHub"><span class="docs-icon fa-brands"></span><span class="docs-label is-hidden-touch">GitHub</span></a><a class="docs-navbar-link" href="https://github.com/ReactiveBayes/RxInfer.jl/blob/main/docs/src/manuals/session_summary.md" title="Edit source on GitHub"><span class="docs-icon fa-solid"></span></a><a class="docs-settings-button docs-navbar-link fa-solid fa-gear" id="documenter-settings-button" href="#" title="Settings"></a><a class="docs-article-toggle-button fa-solid fa-chevron-up" id="documenter-article-toggle-button" href="javascript:;" title="Collapse all docstrings"></a></div></header><article class="content" id="documenter-page"><h1 id="manual-session-summary"><a class="docs-heading-anchor" href="#manual-session-summary">Session Summary</a><a id="manual-session-summary-1"></a><a class="docs-heading-anchor-permalink" href="#manual-session-summary" title="Permalink"></a></h1><p>RxInfer provides a built-in session logging system that helps track and analyze various aspects of RxInfer usages. This feature is particularly useful for debugging, performance monitoring, and understanding the behavior of your inference models.</p><div class="admonition is-info" id="Note-347a2cbc3456229c"><header class="admonition-header">Note<a class="admonition-anchor" href="#Note-347a2cbc3456229c" title="Permalink"></a></header><div class="admonition-body"><p>Sessions are <strong>not</strong> shared and are intended for your personal use. However, you can opt-in to share your session data with the RxInfer team. See <a href="../telemetry/#manual-usage-telemetry">RxInfer Usage Telemetry</a> for more details.</p></div></div><h2 id="Overview"><a class="docs-heading-anchor" href="#Overview">Overview</a><a id="Overview-1"></a><a class="docs-heading-anchor-permalink" href="#Overview" title="Permalink"></a></h2><p>Session logging in RxInfer automatically captures and maintains statistics for:</p><ul><li>Model source code and metadata</li><li>Input data characteristics</li><li>Execution timing and success rates</li><li>Error information (if any)</li><li>Environment information (Julia version, OS, etc.)</li><li>Context keys used across invocations</li></ul><h2 id="Basic-Usage"><a class="docs-heading-anchor" href="#Basic-Usage">Basic Usage</a><a id="Basic-Usage-1"></a><a class="docs-heading-anchor-permalink" href="#Basic-Usage" title="Permalink"></a></h2><p>By default, RxInfer creates and maintains a global session that logs all inference invocations:</p><pre><code class="language-julia hljs">using RxInfer
+
+# Define a simple model
+@model function simple_model(y)
+    x ~ Normal(mean = 0.0, var = 1.0)
+    y ~ Normal(mean = x, var = 1.0)
+end
+
+# Run inference with default session logging
+result = infer(
+    model = simple_model(),
+    data = (y = 1.0,)
+)
+
+# Access the current session
+session = RxInfer.default_session()
+
+# Get statistics for inference invocations
+stats = RxInfer.get_session_stats(session, :inference)
+println(&quot;Number of invokes: $(stats.total_invokes)&quot;)
+println(&quot;Success rate: $(round(stats.success_rate * 100, digits=1))%&quot;)</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">Number of invokes: 147
+Success rate: 93.9%</code></pre><p>The structure of this model:</p><pre><code class="language-julia hljs">result.model.structure</code></pre><div class="gppl-view" id="gppl-view-107-7e5f0e01e6f572c0"><style>.gppl-view{position:relative;border:1px solid #d0d7de;border-radius:8px;background:#fff;overflow:hidden;max-width:100%}
+.gppl-view svg,.gppl-view img{display:block;max-width:100%;margin:0 auto}
+.gppl-view.gppl-live svg{width:100%;height:100%;cursor:grab;touch-action:pan-y;user-select:none;-webkit-user-select:none}
+.gppl-view.gppl-drag svg{cursor:grabbing}
+.gppl-view .gppl-tools{display:none;position:absolute;top:8px;right:8px;gap:4px}
+.gppl-view.gppl-live .gppl-tools{display:flex}
+.gppl-view.gppl-bar{padding-top:40px}
+.gppl-view svg:focus-visible{outline:2px solid #0969da;outline-offset:-2px}
+.gppl-view .gppl-note{display:none;position:absolute;left:8px;right:8px;bottom:8px;padding:6px 10px;font:13px/1.4 system-ui,sans-serif;white-space:pre-wrap;color:#1f2328;background:#f6f8fa;border:1px solid #d0d7de;border-radius:6px}
+.gppl-view .gppl-note.gppl-on{display:block}
+.gppl-view .gppl-tools button{all:unset;box-sizing:border-box;min-width:28px;height:28px;padding:0 7px;text-align:center;line-height:26px;font:14px/26px system-ui,sans-serif;color:#1f2328;background:#f6f8fa;border:1px solid #d0d7de;border-radius:6px;cursor:pointer}
+.gppl-view .gppl-tools button:hover{background:#eaeef2}
+.gppl-view .gppl-tools button:focus-visible{outline:2px solid #0969da}
+.gppl-view [data-node],.gppl-view [data-from]{transition:opacity .12s}
+.gppl-view.gppl-focus [data-node]:not(.gppl-on),.gppl-view.gppl-focus [data-from]:not(.gppl-on){opacity:.18}
+.gppl-view.gppl-dark{background:#0d1117;border-color:#30363d}
+.gppl-dark .gppl-note{color:#e6edf3;background:#21262d;border-color:#30363d}
+.gppl-dark .gppl-tools button{color:#e6edf3;background:#21262d;border-color:#30363d}
+.gppl-dark .gppl-tools button:hover{background:#30363d}
+.gppl-dark svg [fill="#ffffff"]:not(text){fill:#0d1117}
+.gppl-dark svg [stroke="#ffffff"]{stroke:#0d1117}
+.gppl-dark svg [fill="#ddf4ff"]{fill:#0c2d4a}
+.gppl-dark svg [stroke="#0969da"]{stroke:#4493f8}
+.gppl-dark svg [fill="#d0d7de"]{fill:#3d444d}
+.gppl-dark svg [stroke="#1f2328"]{stroke:#c9d1d9}
+.gppl-dark svg [fill="#1f2328"]{fill:#e6edf3}
+.gppl-dark svg [fill="#57606a"]{fill:#9198a1}
+.gppl-dark svg [stroke="#8d96a0"]{stroke:#656c76}
+.gppl-dark svg [stroke="#6e7781"]{stroke:#8b949e}
+.gppl-dark svg [fill="#6e7781"]{fill:#8b949e}
+.gppl-dark svg [stroke="#8250df"]{stroke:#ab7df8}
+.gppl-dark svg [fill="#8250df"]{fill:#ab7df8}
+.gppl-dark svg [fill="#fff1e5"]{fill:#4a2a10}
+.gppl-dark svg [fill="#bc4c00"]{fill:#ffa657}
+.gppl-dark svg [stroke="#bc4c00"]{stroke:#ffa657}
+.gppl-dark svg [fill="#ffeff7"]{fill:#42182f}
+.gppl-dark svg [fill="#bf3989"]{fill:#ff8bc7}
+.gppl-dark svg [stroke="#bf3989"]{stroke:#ff8bc7}
+.gppl-dark svg [stroke="#1a7f37"]{stroke:#3fb950}
+.gppl-dark svg [fill="#1a7f37"]{fill:#3fb950}
+.gppl-dark svg [fill="#0a5cff"]{fill:#5b93ff}
+.gppl-dark svg [stroke="#0a5cff"]{stroke:#5b93ff}
+.gppl-dark svg [fill="#e6261f"]{fill:#ff6a61}
+.gppl-dark svg [stroke="#e6261f"]{stroke:#ff6a61}
+.gppl-dark svg [fill="#00915a"]{fill:#35c488}
+.gppl-dark svg [stroke="#00915a"]{stroke:#35c488}
+.gppl-dark svg [fill="#c47f00"]{fill:#ffb400}
+.gppl-dark svg [stroke="#c47f00"]{stroke:#ffb400}
+.gppl-dark svg [fill="#8a3ffc"]{fill:#b58cff}
+.gppl-dark svg [stroke="#8a3ffc"]{stroke:#b58cff}
+.gppl-dark svg [fill="#00889e"]{fill:#3cc7dd}
+.gppl-dark svg [stroke="#00889e"]{stroke:#3cc7dd}
+</style><img alt="The structure of the model" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxODEuOCIgaGVpZ2h0PSIzNTIuMCIgdmlld0JveD0iLTEyLjAgLTEyLjAgMTgxLjggMzUyLjAiIGZvbnQtZmFtaWx5PSJ1aS1tb25vc3BhY2UsU0ZNb25vLVJlZ3VsYXIsTWVubG8sbW9ub3NwYWNlIj48cmVjdCB4PSItMTIuMCIgeT0iLTEyLjAiIHdpZHRoPSIxODEuOCIgaGVpZ2h0PSIzNTIuMCIgZmlsbD0iI2ZmZmZmZiIvPjxkZWZzPjxtYXJrZXIgaWQ9ImdwcGwtYXJyb3ciIHZpZXdCb3g9IjAgMCA4IDgiIHJlZlg9IjciIHJlZlk9IjQiIG1hcmtlcldpZHRoPSI3IiBtYXJrZXJIZWlnaHQ9IjciIG9yaWVudD0iYXV0byI+PHBhdGggZD0iTTAsMEw4LDRMMCw4eiIgZmlsbD0iIzZlNzc4MSIvPjwvbWFya2VyPjxtYXJrZXIgaWQ9ImdwcGwtZWFybGllciIgdmlld0JveD0iMCAwIDggOCIgcmVmWD0iNyIgcmVmWT0iNCIgbWFya2VyV2lkdGg9IjciIG1hcmtlckhlaWdodD0iNyIgb3JpZW50PSJhdXRvIj48cGF0aCBkPSJNMCwwTDgsNEwwLDh6IiBmaWxsPSIjODI1MGRmIi8+PC9tYXJrZXI+PG1hcmtlciBpZD0iZ3BwbC1saW5rIiB2aWV3Qm94PSIwIDAgOCA4IiByZWZYPSI3IiByZWZZPSI0IiBtYXJrZXJXaWR0aD0iNyIgbWFya2VySGVpZ2h0PSI3IiBvcmllbnQ9ImF1dG8iPjxwYXRoIGQ9Ik0wLDBMOCw0TDAsOHoiIGZpbGw9IiMxYTdmMzciLz48L21hcmtlcj48L2RlZnM+PHBhdGggZGF0YS1mcm9tPSIxIiBkYXRhLXRvPSIzIiBkPSJNNzcuOSw0NC4wQzc3LjksNzQuMCA3Ny45LDc0LjAgNzcuOSwxMDQuMCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjNmU3NzgxIiBtYXJrZXItZW5kPSJ1cmwoI2dwcGwtYXJyb3cpIi8+PHBhdGggZGF0YS1mcm9tPSIyIiBkYXRhLXRvPSI0IiBkPSJNNzcuOSwyMzguMEM3Ny45LDI2OC4wIDc3LjksMjY4LjAgNzcuOSwyOTguMCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjNmU3NzgxIiBtYXJrZXItZW5kPSJ1cmwoI2dwcGwtYXJyb3cpIi8+PHBhdGggZGF0YS1mcm9tPSIzIiBkYXRhLXRvPSIyIiBkPSJNNzcuOSwxMzQuMEM3Ny45LDE2NC4wIDc3LjksMTY0LjAgNzcuOSwxOTQuMCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjNmU3NzgxIiBtYXJrZXItZW5kPSJ1cmwoI2dwcGwtYXJyb3cpIi8+PHRleHQgeD0iNzcuOSIgeT0iMTgzLjAiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTAuMCIgZmlsbD0iIzU3NjA2YSIgc3Ryb2tlPSIjZmZmZmZmIiBzdHJva2Utd2lkdGg9IjQiIHBhaW50LW9yZGVyPSJzdHJva2UiPs68PC90ZXh0PjxnIGRhdGEtbm9kZT0iMSI+PHRpdGxlPnggfiBOb3JtYWwobWVhbiA9IDAuMCwgdmFyID0gMS4wKTwvdGl0bGU+PHJlY3QgeD0iMC4wIiB5PSIwLjAiIHdpZHRoPSIxNTUuOCIgaGVpZ2h0PSI0NC4wIiByeD0iNC4wIiBmaWxsPSIjZGRmNGZmIiBzdHJva2U9IiMwOTY5ZGEiIG9wYWNpdHk9IjEiLz48dGV4dCB4PSI3Ny45IiB5PSIxOS4wIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjEyLjAiIGZpbGw9IiMxZjIzMjgiPk5vcm1hbE1lYW5WYXJpYW5jZTwvdGV4dD48dGV4dCB4PSI3Ny45IiB5PSIzMy4wIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjEwLjUiIGZpbGw9IiM1NzYwNmEiPs68ID0gMC4wLCB2ID0gMS4wPC90ZXh0PjwvZz48ZyBkYXRhLW5vZGU9IjIiPjx0aXRsZT55IH4gTm9ybWFsKG1lYW4gPSB4LCB2YXIgPSAxLjApPC90aXRsZT48cmVjdCB4PSIwLjAiIHk9IjE5NC4wIiB3aWR0aD0iMTU1LjgiIGhlaWdodD0iNDQuMCIgcng9IjQuMCIgZmlsbD0iI2RkZjRmZiIgc3Ryb2tlPSIjMDk2OWRhIiBvcGFjaXR5PSIxIi8+PHRleHQgeD0iNzcuOSIgeT0iMjEzLjAiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTIuMCIgZmlsbD0iIzFmMjMyOCI+Tm9ybWFsTWVhblZhcmlhbmNlPC90ZXh0Pjx0ZXh0IHg9Ijc3LjkiIHk9IjIyNy4wIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjEwLjUiIGZpbGw9IiM1NzYwNmEiPnYgPSAxLjA8L3RleHQ+PC9nPjxnIGRhdGEtbm9kZT0iMyI+PHRpdGxlPng8L3RpdGxlPjxyZWN0IHg9IjU1LjkiIHk9IjEwNC4wIiB3aWR0aD0iNDQuMCIgaGVpZ2h0PSIzMC4wIiByeD0iMTUuMCIgZmlsbD0iI2ZmZmZmZiIgc3Ryb2tlPSIjMWYyMzI4IiBvcGFjaXR5PSIxIi8+PHRleHQgeD0iNzcuOSIgeT0iMTIzLjAiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTIuMCIgZmlsbD0iIzFmMjMyOCI+eDwvdGV4dD48L2c+PGcgZGF0YS1ub2RlPSI0Ij48dGl0bGU+eTwvdGl0bGU+PHJlY3QgeD0iNTUuOSIgeT0iMjk4LjAiIHdpZHRoPSI0NC4wIiBoZWlnaHQ9IjMwLjAiIHJ4PSIxNS4wIiBmaWxsPSIjZDBkN2RlIiBzdHJva2U9IiMxZjIzMjgiIG9wYWNpdHk9IjEiLz48dGV4dCB4PSI3Ny45IiB5PSIzMTcuMCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxMi4wIiBmaWxsPSIjMWYyMzI4Ij55PC90ZXh0PjwvZz48L3N2Zz4="><script>(function(){
+const root=document.getElementById("gppl-view-107-7e5f0e01e6f572c0");if(!root||root.classList.contains("gppl-live"))return;
+const img=root.querySelector("img");const code=new TextDecoder().decode(Uint8Array.from(atob(img.src.split(",")[1]),c=>c.charCodeAt(0)));
+const parsed=new DOMParser().parseFromString(code,"image/svg+xml");if(parsed.querySelector("parsererror"))return;
+const svg=document.importNode(parsed.documentElement,true);
+svg.querySelectorAll("marker").forEach(m=>{const id=m.id,own=id+"-gppl-view-107-7e5f0e01e6f572c0";m.id=own;svg.querySelectorAll(`[marker-end="url(#${id})"]`).forEach(e=>e.setAttribute("marker-end",`url(#${own})`))});
+svg.setAttribute("role","group");svg.setAttribute("aria-label",img.alt+". Arrow keys move the picture, + and - zoom, 0 shows the complete model.");svg.setAttribute("tabindex","0");
+img.replaceWith(svg);
+const parts=[...svg.querySelectorAll("[data-constraints]")],splitTitle="Cut each factor into the clusters of the constraints";let cutted=false;
+const split=()=>{cutted=!cutted;parts.forEach(e=>{if((e.dataset.constraints==="clusters")===cutted)e.removeAttribute("display");else e.setAttribute("display","none")});
+const e=root.querySelector("[data-act=split]");e.textContent=cutted?"Areas":"Clusters";e.title=cutted?"Show the variables that stay joint as areas":splitTitle;e.setAttribute("aria-label",e.title);bar()};
+const tools=document.createElement("div");tools.className="gppl-tools";root.appendChild(tools);
+[["in","+","Zoom in (Ctrl or ⌘ and scroll)"],["out","−","Zoom out"],["fit","Fit","Show the complete model"],["save","↓ SVG","Download the complete picture as an SVG file"],...(parts.length?[["split","Clusters",splitTitle]]:[])].forEach(([act,text,title])=>{
+const e=document.createElement("button");e.dataset.act=act;e.textContent=text;e.title=title;e.setAttribute("aria-label",title);tools.appendChild(e)});
+const b=svg.viewBox.baseVal;const home={x:b.x,y:b.y,w:b.width,h:b.height};let v={...home};
+const height=Math.min(home.h,560);root.style.height=height+"px";root.classList.add("gppl-live");
+const draw=()=>svg.setAttribute("viewBox",[v.x,v.y,v.w,v.h].join(" "));
+const paint=document.createElement("canvas").getContext("2d",{willReadFrequently:true});const page=new AbortController(),watch=[];
+const theme=()=>{if(!root.isConnected){page.abort();watch.forEach(o=>o.disconnect());return}
+paint.fillStyle=getComputedStyle(root.parentElement).color;paint.fillRect(0,0,1,1);const [r,g,b]=paint.getImageData(0,0,1,1).data;root.classList.toggle("gppl-dark",.299*r+.587*g+.114*b>140)};
+const later=()=>{theme();setTimeout(theme,300)};
+theme();addEventListener("load",later,{signal:page.signal});matchMedia("(prefers-color-scheme: dark)").addEventListener("change",later,{signal:page.signal});
+[document.documentElement,document.body].forEach(e=>{const o=new MutationObserver(later);o.observe(e,{attributes:true});watch.push(o)});
+const bar=()=>{root.classList.remove("gppl-bar");const t=root.querySelector(".gppl-tools").getBoundingClientRect();if(!t.width)return;const hit=(l,o,r,b)=>r>t.left-6&&l<t.right+6&&b>t.top-6&&o<t.bottom+6;
+const covered=e=>{if(!e.dataset.from){const r=e.getBoundingClientRect();return hit(r.left,r.top,r.right,r.bottom)}const m=e.getScreenCTM(),n=e.getTotalLength();for(let i=0;i<=60;i++){const p=e.getPointAtLength(n*i/60).matrixTransform(m);if(hit(p.x,p.y,p.x,p.y))return true}return false};
+if([...svg.querySelectorAll("g[data-node],text,path[data-from]")].some(covered))root.classList.add("gppl-bar")};
+bar();addEventListener("load",bar,{signal:page.signal});
+const width=root.clientWidth,scale=0.7;if(width&&Math.min(width/home.w,height/home.h)<0.45){v={w:width/scale,h:height/scale,x:0,y:home.y};v.x=home.w<v.w?home.x+(home.w-v.w)/2:home.x;draw()}
+const point=(x,y)=>{const m=svg.getScreenCTM().inverse();return{x:x*m.a+m.e,y:y*m.d+m.f}};
+const zoom=(k,p)=>{const w=Math.min(home.w*4,Math.max(Math.min(home.w/20,(root.clientWidth||home.w)/3),v.w*k));k=w/v.w;v={x:p.x-(p.x-v.x)*k,y:p.y-(p.y-v.y)*k,w:w,h:v.h*k};draw()};
+const center=()=>({x:v.x+v.w/2,y:v.y+v.h/2});
+const save=()=>{const s=svg.cloneNode(true);s.setAttribute("viewBox",[home.x,home.y,home.w,home.h].join(" "));s.setAttribute("width",home.w);s.setAttribute("height",home.h);
+s.style.background="#fff";s.querySelectorAll(".gppl-on").forEach(e=>e.classList.remove("gppl-on"));
+const url=URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(s)],{type:"image/svg+xml"}));
+const a=document.createElement("a");a.href=url;a.download="model.svg";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000)};
+const act={in:()=>zoom(1/1.3,center()),out:()=>zoom(1.3,center()),fit:()=>{v={...home};draw()},save:save,split:split};
+root.querySelectorAll("button").forEach(e=>e.addEventListener("click",()=>act[e.dataset.act]()));
+svg.addEventListener("wheel",e=>{if(!(e.ctrlKey||e.metaKey))return;e.preventDefault();zoom(Math.exp(Math.max(-60,Math.min(60,e.deltaY))*0.01),point(e.clientX,e.clientY))},{passive:false});
+svg.addEventListener("dblclick",e=>{e.preventDefault();zoom(e.shiftKey?1.6:1/1.6,point(e.clientX,e.clientY))});
+const fingers=new Map();let dragged=false;
+svg.addEventListener("pointerdown",e=>{if(e.button!==0)return;fingers.set(e.pointerId,{x:e.clientX,y:e.clientY});svg.setPointerCapture(e.pointerId);dragged=true;root.classList.add("gppl-drag")});
+svg.addEventListener("pointermove",e=>{const last=fingers.get(e.pointerId);if(!last)return;const now={x:e.clientX,y:e.clientY};
+if(fingers.size===1){const s=svg.getScreenCTM().a;v.x-=(now.x-last.x)/s;v.y-=(now.y-last.y)/s;draw()}
+else{const other=[...fingers].find(([id])=>id!==e.pointerId)[1],far=p=>Math.hypot(p.x-other.x,p.y-other.y);if(far(now)>0)zoom(far(last)/far(now),point((now.x+other.x)/2,(now.y+other.y)/2))}
+fingers.set(e.pointerId,now)});
+const stop=e=>{fingers.delete(e.pointerId);if(!fingers.size){dragged=false;root.classList.remove("gppl-drag")}};svg.addEventListener("pointerup",stop);svg.addEventListener("pointercancel",stop);
+const move=(x,y)=>()=>{v.x+=x*v.w/10;v.y+=y*v.h/10;draw()};
+const keys={ArrowLeft:move(-1,0),ArrowRight:move(1,0),ArrowUp:move(0,-1),ArrowDown:move(0,1),"+":act.in,"=":act.in,"-":act.out,"0":act.fit};
+svg.addEventListener("keydown",e=>{if(e.ctrlKey||e.metaKey||e.altKey||!keys[e.key])return;e.preventDefault();e.stopPropagation();keys[e.key]()});
+const note=document.createElement("div");note.className="gppl-note";note.setAttribute("role","status");root.appendChild(note);
+const tell=text=>{note.textContent=text;note.classList.toggle("gppl-on",!!text)};
+svg.querySelectorAll("[data-mark]").forEach(m=>{const text=m.querySelector("title").textContent;m.setAttribute("tabindex","0");m.setAttribute("role","note");m.setAttribute("aria-label",text);
+m.addEventListener("focus",()=>tell(text));m.addEventListener("blur",()=>tell(""));m.addEventListener("pointerup",()=>tell(text))});
+const nodes=svg.querySelectorAll("[data-node]"),edges=svg.querySelectorAll("[data-from]");
+nodes.forEach(n=>{const i=n.dataset.node;
+n.addEventListener("mouseenter",()=>{if(dragged)return;const on=new Set([i]);edges.forEach(e=>{const t=e.dataset.from===i||e.dataset.to===i;e.classList.toggle("gppl-on",t);if(t){on.add(e.dataset.from);on.add(e.dataset.to)}});nodes.forEach(m=>m.classList.toggle("gppl-on",on.has(m.dataset.node)));root.classList.add("gppl-focus")});
+n.addEventListener("mouseleave",()=>root.classList.remove("gppl-focus"))});
+})();
+</script></div><div class="admonition is-info" id="Note-a842844db3bfdac8"><header class="admonition-header">Note<a class="admonition-anchor" href="#Note-a842844db3bfdac8" title="Permalink"></a></header><div class="admonition-body"><p>The number of logged invocations may be different from the number of invocations in the example above since the session is created and logged at the start of the documentation build.</p></div></div><h2 id="Session-Capacity"><a class="docs-heading-anchor" href="#Session-Capacity">Session Capacity</a><a id="Session-Capacity-1"></a><a class="docs-heading-anchor-permalink" href="#Session-Capacity" title="Permalink"></a></h2><p>By default, RxInfer maintains a fixed-size history of the invocations.  When this limit is exceeded, the oldest invocations are automatically dropped. This prevents  memory growth while maintaining recent history. </p><article><details class="docstring" open="true"><summary id="RxInfer.DEFAULT_SESSION_STATS_CAPACITY"><a class="docstring-binding" href="#RxInfer.DEFAULT_SESSION_STATS_CAPACITY"><code>RxInfer.DEFAULT_SESSION_STATS_CAPACITY</code></a> — <span class="docstring-category">Constant</span></summary><section><div><pre><code class="language-julia hljs">DEFAULT_SESSION_STATS_CAPACITY</code></pre><p>The default capacity for the circular buffer storing session invocations. This value determines how many past invocations are stored for each label&#39;s statistics. Can be modified at compile time using preferences:</p><pre><code class="language-julia hljs">using RxInfer
+set_session_stats_capacity!(100)</code></pre><p>The change requires a Julia session restart to take effect. Default value is <code>1000</code>. Must be a positive integer.</p></div><a class="docs-sourcelink" target="_blank" href="https://github.com/ReactiveBayes/RxInfer.jl/blob/3e28923db2db834d221065d61694754c82f340a8/src/session.jl#L64-L78">source</a></section></details></article><article><details class="docstring" open="true"><summary id="RxInfer.set_session_stats_capacity!"><a class="docstring-binding" href="#RxInfer.set_session_stats_capacity!"><code>RxInfer.set_session_stats_capacity!</code></a> — <span class="docstring-category">Function</span></summary><section><div><pre><code class="language-julia hljs">set_session_stats_capacity!(capacity::Int)</code></pre><p>Set the default capacity for session statistics at compile time. The change requires a Julia session restart to take effect.</p></div><a class="docs-sourcelink" target="_blank" href="https://github.com/ReactiveBayes/RxInfer.jl/blob/3e28923db2db834d221065d61694754c82f340a8/src/session.jl#L83-L87">source</a></section></details></article><p>This is particularly useful when:</p><ul><li>Running benchmarks that might generate many invocations</li><li>Working with long-running applications</li><li>Managing memory usage in resource-constrained environments</li></ul><div class="admonition is-info" id="Note-afacae16eed7c32d"><header class="admonition-header">Note<a class="admonition-anchor" href="#Note-afacae16eed7c32d" title="Permalink"></a></header><div class="admonition-body"><p>Changing the session stats capacity requires a Julia session restart to take effect. The change is persistent across Julia sessions until explicitly changed again.</p></div></div><h2 id="Custom-sessions"><a class="docs-heading-anchor" href="#Custom-sessions">Custom sessions</a><a id="Custom-sessions-1"></a><a class="docs-heading-anchor-permalink" href="#Custom-sessions" title="Permalink"></a></h2><p>You can also pass custom sessions to the <code>infer</code> function:</p><pre><code class="language-julia hljs">using RxInfer
+
+@model function simple_model(y)
+    x ~ Normal(mean = 0.0, var = 1.0)
+    y ~ Normal(mean = x, var = 1.0)
+end
+
+# Create a custom session
+session = RxInfer.create_session()
+
+# Run inference with custom session
+result = infer(
+    model = simple_model(),
+    data = (y = 1.0,),
+    session = session
+)
+
+println(&quot;Session ID: $(session.id)&quot;)
+println(&quot;Created at: $(session.created_at)&quot;)</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">Session ID: 33984cec-401a-4ea5-b573-581e31b64803
+Created at: 2026-12-24T22:11:34.051</code></pre><p>The structure of this model:</p><pre><code class="language-julia hljs">result.model.structure</code></pre><div class="gppl-view" id="gppl-view-108-2008ea853a02f035"><style>.gppl-view{position:relative;border:1px solid #d0d7de;border-radius:8px;background:#fff;overflow:hidden;max-width:100%}
+.gppl-view svg,.gppl-view img{display:block;max-width:100%;margin:0 auto}
+.gppl-view.gppl-live svg{width:100%;height:100%;cursor:grab;touch-action:pan-y;user-select:none;-webkit-user-select:none}
+.gppl-view.gppl-drag svg{cursor:grabbing}
+.gppl-view .gppl-tools{display:none;position:absolute;top:8px;right:8px;gap:4px}
+.gppl-view.gppl-live .gppl-tools{display:flex}
+.gppl-view.gppl-bar{padding-top:40px}
+.gppl-view svg:focus-visible{outline:2px solid #0969da;outline-offset:-2px}
+.gppl-view .gppl-note{display:none;position:absolute;left:8px;right:8px;bottom:8px;padding:6px 10px;font:13px/1.4 system-ui,sans-serif;white-space:pre-wrap;color:#1f2328;background:#f6f8fa;border:1px solid #d0d7de;border-radius:6px}
+.gppl-view .gppl-note.gppl-on{display:block}
+.gppl-view .gppl-tools button{all:unset;box-sizing:border-box;min-width:28px;height:28px;padding:0 7px;text-align:center;line-height:26px;font:14px/26px system-ui,sans-serif;color:#1f2328;background:#f6f8fa;border:1px solid #d0d7de;border-radius:6px;cursor:pointer}
+.gppl-view .gppl-tools button:hover{background:#eaeef2}
+.gppl-view .gppl-tools button:focus-visible{outline:2px solid #0969da}
+.gppl-view [data-node],.gppl-view [data-from]{transition:opacity .12s}
+.gppl-view.gppl-focus [data-node]:not(.gppl-on),.gppl-view.gppl-focus [data-from]:not(.gppl-on){opacity:.18}
+.gppl-view.gppl-dark{background:#0d1117;border-color:#30363d}
+.gppl-dark .gppl-note{color:#e6edf3;background:#21262d;border-color:#30363d}
+.gppl-dark .gppl-tools button{color:#e6edf3;background:#21262d;border-color:#30363d}
+.gppl-dark .gppl-tools button:hover{background:#30363d}
+.gppl-dark svg [fill="#ffffff"]:not(text){fill:#0d1117}
+.gppl-dark svg [stroke="#ffffff"]{stroke:#0d1117}
+.gppl-dark svg [fill="#ddf4ff"]{fill:#0c2d4a}
+.gppl-dark svg [stroke="#0969da"]{stroke:#4493f8}
+.gppl-dark svg [fill="#d0d7de"]{fill:#3d444d}
+.gppl-dark svg [stroke="#1f2328"]{stroke:#c9d1d9}
+.gppl-dark svg [fill="#1f2328"]{fill:#e6edf3}
+.gppl-dark svg [fill="#57606a"]{fill:#9198a1}
+.gppl-dark svg [stroke="#8d96a0"]{stroke:#656c76}
+.gppl-dark svg [stroke="#6e7781"]{stroke:#8b949e}
+.gppl-dark svg [fill="#6e7781"]{fill:#8b949e}
+.gppl-dark svg [stroke="#8250df"]{stroke:#ab7df8}
+.gppl-dark svg [fill="#8250df"]{fill:#ab7df8}
+.gppl-dark svg [fill="#fff1e5"]{fill:#4a2a10}
+.gppl-dark svg [fill="#bc4c00"]{fill:#ffa657}
+.gppl-dark svg [stroke="#bc4c00"]{stroke:#ffa657}
+.gppl-dark svg [fill="#ffeff7"]{fill:#42182f}
+.gppl-dark svg [fill="#bf3989"]{fill:#ff8bc7}
+.gppl-dark svg [stroke="#bf3989"]{stroke:#ff8bc7}
+.gppl-dark svg [stroke="#1a7f37"]{stroke:#3fb950}
+.gppl-dark svg [fill="#1a7f37"]{fill:#3fb950}
+.gppl-dark svg [fill="#0a5cff"]{fill:#5b93ff}
+.gppl-dark svg [stroke="#0a5cff"]{stroke:#5b93ff}
+.gppl-dark svg [fill="#e6261f"]{fill:#ff6a61}
+.gppl-dark svg [stroke="#e6261f"]{stroke:#ff6a61}
+.gppl-dark svg [fill="#00915a"]{fill:#35c488}
+.gppl-dark svg [stroke="#00915a"]{stroke:#35c488}
+.gppl-dark svg [fill="#c47f00"]{fill:#ffb400}
+.gppl-dark svg [stroke="#c47f00"]{stroke:#ffb400}
+.gppl-dark svg [fill="#8a3ffc"]{fill:#b58cff}
+.gppl-dark svg [stroke="#8a3ffc"]{stroke:#b58cff}
+.gppl-dark svg [fill="#00889e"]{fill:#3cc7dd}
+.gppl-dark svg [stroke="#00889e"]{stroke:#3cc7dd}
+</style><img alt="The structure of the model" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxODEuOCIgaGVpZ2h0PSIzNTIuMCIgdmlld0JveD0iLTEyLjAgLTEyLjAgMTgxLjggMzUyLjAiIGZvbnQtZmFtaWx5PSJ1aS1tb25vc3BhY2UsU0ZNb25vLVJlZ3VsYXIsTWVubG8sbW9ub3NwYWNlIj48cmVjdCB4PSItMTIuMCIgeT0iLTEyLjAiIHdpZHRoPSIxODEuOCIgaGVpZ2h0PSIzNTIuMCIgZmlsbD0iI2ZmZmZmZiIvPjxkZWZzPjxtYXJrZXIgaWQ9ImdwcGwtYXJyb3ciIHZpZXdCb3g9IjAgMCA4IDgiIHJlZlg9IjciIHJlZlk9IjQiIG1hcmtlcldpZHRoPSI3IiBtYXJrZXJIZWlnaHQ9IjciIG9yaWVudD0iYXV0byI+PHBhdGggZD0iTTAsMEw4LDRMMCw4eiIgZmlsbD0iIzZlNzc4MSIvPjwvbWFya2VyPjxtYXJrZXIgaWQ9ImdwcGwtZWFybGllciIgdmlld0JveD0iMCAwIDggOCIgcmVmWD0iNyIgcmVmWT0iNCIgbWFya2VyV2lkdGg9IjciIG1hcmtlckhlaWdodD0iNyIgb3JpZW50PSJhdXRvIj48cGF0aCBkPSJNMCwwTDgsNEwwLDh6IiBmaWxsPSIjODI1MGRmIi8+PC9tYXJrZXI+PG1hcmtlciBpZD0iZ3BwbC1saW5rIiB2aWV3Qm94PSIwIDAgOCA4IiByZWZYPSI3IiByZWZZPSI0IiBtYXJrZXJXaWR0aD0iNyIgbWFya2VySGVpZ2h0PSI3IiBvcmllbnQ9ImF1dG8iPjxwYXRoIGQ9Ik0wLDBMOCw0TDAsOHoiIGZpbGw9IiMxYTdmMzciLz48L21hcmtlcj48L2RlZnM+PHBhdGggZGF0YS1mcm9tPSIxIiBkYXRhLXRvPSIzIiBkPSJNNzcuOSw0NC4wQzc3LjksNzQuMCA3Ny45LDc0LjAgNzcuOSwxMDQuMCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjNmU3NzgxIiBtYXJrZXItZW5kPSJ1cmwoI2dwcGwtYXJyb3cpIi8+PHBhdGggZGF0YS1mcm9tPSIyIiBkYXRhLXRvPSI0IiBkPSJNNzcuOSwyMzguMEM3Ny45LDI2OC4wIDc3LjksMjY4LjAgNzcuOSwyOTguMCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjNmU3NzgxIiBtYXJrZXItZW5kPSJ1cmwoI2dwcGwtYXJyb3cpIi8+PHBhdGggZGF0YS1mcm9tPSIzIiBkYXRhLXRvPSIyIiBkPSJNNzcuOSwxMzQuMEM3Ny45LDE2NC4wIDc3LjksMTY0LjAgNzcuOSwxOTQuMCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjNmU3NzgxIiBtYXJrZXItZW5kPSJ1cmwoI2dwcGwtYXJyb3cpIi8+PHRleHQgeD0iNzcuOSIgeT0iMTgzLjAiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTAuMCIgZmlsbD0iIzU3NjA2YSIgc3Ryb2tlPSIjZmZmZmZmIiBzdHJva2Utd2lkdGg9IjQiIHBhaW50LW9yZGVyPSJzdHJva2UiPs68PC90ZXh0PjxnIGRhdGEtbm9kZT0iMSI+PHRpdGxlPnggfiBOb3JtYWwobWVhbiA9IDAuMCwgdmFyID0gMS4wKTwvdGl0bGU+PHJlY3QgeD0iMC4wIiB5PSIwLjAiIHdpZHRoPSIxNTUuOCIgaGVpZ2h0PSI0NC4wIiByeD0iNC4wIiBmaWxsPSIjZGRmNGZmIiBzdHJva2U9IiMwOTY5ZGEiIG9wYWNpdHk9IjEiLz48dGV4dCB4PSI3Ny45IiB5PSIxOS4wIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjEyLjAiIGZpbGw9IiMxZjIzMjgiPk5vcm1hbE1lYW5WYXJpYW5jZTwvdGV4dD48dGV4dCB4PSI3Ny45IiB5PSIzMy4wIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjEwLjUiIGZpbGw9IiM1NzYwNmEiPs68ID0gMC4wLCB2ID0gMS4wPC90ZXh0PjwvZz48ZyBkYXRhLW5vZGU9IjIiPjx0aXRsZT55IH4gTm9ybWFsKG1lYW4gPSB4LCB2YXIgPSAxLjApPC90aXRsZT48cmVjdCB4PSIwLjAiIHk9IjE5NC4wIiB3aWR0aD0iMTU1LjgiIGhlaWdodD0iNDQuMCIgcng9IjQuMCIgZmlsbD0iI2RkZjRmZiIgc3Ryb2tlPSIjMDk2OWRhIiBvcGFjaXR5PSIxIi8+PHRleHQgeD0iNzcuOSIgeT0iMjEzLjAiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTIuMCIgZmlsbD0iIzFmMjMyOCI+Tm9ybWFsTWVhblZhcmlhbmNlPC90ZXh0Pjx0ZXh0IHg9Ijc3LjkiIHk9IjIyNy4wIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjEwLjUiIGZpbGw9IiM1NzYwNmEiPnYgPSAxLjA8L3RleHQ+PC9nPjxnIGRhdGEtbm9kZT0iMyI+PHRpdGxlPng8L3RpdGxlPjxyZWN0IHg9IjU1LjkiIHk9IjEwNC4wIiB3aWR0aD0iNDQuMCIgaGVpZ2h0PSIzMC4wIiByeD0iMTUuMCIgZmlsbD0iI2ZmZmZmZiIgc3Ryb2tlPSIjMWYyMzI4IiBvcGFjaXR5PSIxIi8+PHRleHQgeD0iNzcuOSIgeT0iMTIzLjAiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTIuMCIgZmlsbD0iIzFmMjMyOCI+eDwvdGV4dD48L2c+PGcgZGF0YS1ub2RlPSI0Ij48dGl0bGU+eTwvdGl0bGU+PHJlY3QgeD0iNTUuOSIgeT0iMjk4LjAiIHdpZHRoPSI0NC4wIiBoZWlnaHQ9IjMwLjAiIHJ4PSIxNS4wIiBmaWxsPSIjZDBkN2RlIiBzdHJva2U9IiMxZjIzMjgiIG9wYWNpdHk9IjEiLz48dGV4dCB4PSI3Ny45IiB5PSIzMTcuMCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxMi4wIiBmaWxsPSIjMWYyMzI4Ij55PC90ZXh0PjwvZz48L3N2Zz4="><script>(function(){
+const root=document.getElementById("gppl-view-108-2008ea853a02f035");if(!root||root.classList.contains("gppl-live"))return;
+const img=root.querySelector("img");const code=new TextDecoder().decode(Uint8Array.from(atob(img.src.split(",")[1]),c=>c.charCodeAt(0)));
+const parsed=new DOMParser().parseFromString(code,"image/svg+xml");if(parsed.querySelector("parsererror"))return;
+const svg=document.importNode(parsed.documentElement,true);
+svg.querySelectorAll("marker").forEach(m=>{const id=m.id,own=id+"-gppl-view-108-2008ea853a02f035";m.id=own;svg.querySelectorAll(`[marker-end="url(#${id})"]`).forEach(e=>e.setAttribute("marker-end",`url(#${own})`))});
+svg.setAttribute("role","group");svg.setAttribute("aria-label",img.alt+". Arrow keys move the picture, + and - zoom, 0 shows the complete model.");svg.setAttribute("tabindex","0");
+img.replaceWith(svg);
+const parts=[...svg.querySelectorAll("[data-constraints]")],splitTitle="Cut each factor into the clusters of the constraints";let cutted=false;
+const split=()=>{cutted=!cutted;parts.forEach(e=>{if((e.dataset.constraints==="clusters")===cutted)e.removeAttribute("display");else e.setAttribute("display","none")});
+const e=root.querySelector("[data-act=split]");e.textContent=cutted?"Areas":"Clusters";e.title=cutted?"Show the variables that stay joint as areas":splitTitle;e.setAttribute("aria-label",e.title);bar()};
+const tools=document.createElement("div");tools.className="gppl-tools";root.appendChild(tools);
+[["in","+","Zoom in (Ctrl or ⌘ and scroll)"],["out","−","Zoom out"],["fit","Fit","Show the complete model"],["save","↓ SVG","Download the complete picture as an SVG file"],...(parts.length?[["split","Clusters",splitTitle]]:[])].forEach(([act,text,title])=>{
+const e=document.createElement("button");e.dataset.act=act;e.textContent=text;e.title=title;e.setAttribute("aria-label",title);tools.appendChild(e)});
+const b=svg.viewBox.baseVal;const home={x:b.x,y:b.y,w:b.width,h:b.height};let v={...home};
+const height=Math.min(home.h,560);root.style.height=height+"px";root.classList.add("gppl-live");
+const draw=()=>svg.setAttribute("viewBox",[v.x,v.y,v.w,v.h].join(" "));
+const paint=document.createElement("canvas").getContext("2d",{willReadFrequently:true});const page=new AbortController(),watch=[];
+const theme=()=>{if(!root.isConnected){page.abort();watch.forEach(o=>o.disconnect());return}
+paint.fillStyle=getComputedStyle(root.parentElement).color;paint.fillRect(0,0,1,1);const [r,g,b]=paint.getImageData(0,0,1,1).data;root.classList.toggle("gppl-dark",.299*r+.587*g+.114*b>140)};
+const later=()=>{theme();setTimeout(theme,300)};
+theme();addEventListener("load",later,{signal:page.signal});matchMedia("(prefers-color-scheme: dark)").addEventListener("change",later,{signal:page.signal});
+[document.documentElement,document.body].forEach(e=>{const o=new MutationObserver(later);o.observe(e,{attributes:true});watch.push(o)});
+const bar=()=>{root.classList.remove("gppl-bar");const t=root.querySelector(".gppl-tools").getBoundingClientRect();if(!t.width)return;const hit=(l,o,r,b)=>r>t.left-6&&l<t.right+6&&b>t.top-6&&o<t.bottom+6;
+const covered=e=>{if(!e.dataset.from){const r=e.getBoundingClientRect();return hit(r.left,r.top,r.right,r.bottom)}const m=e.getScreenCTM(),n=e.getTotalLength();for(let i=0;i<=60;i++){const p=e.getPointAtLength(n*i/60).matrixTransform(m);if(hit(p.x,p.y,p.x,p.y))return true}return false};
+if([...svg.querySelectorAll("g[data-node],text,path[data-from]")].some(covered))root.classList.add("gppl-bar")};
+bar();addEventListener("load",bar,{signal:page.signal});
+const width=root.clientWidth,scale=0.7;if(width&&Math.min(width/home.w,height/home.h)<0.45){v={w:width/scale,h:height/scale,x:0,y:home.y};v.x=home.w<v.w?home.x+(home.w-v.w)/2:home.x;draw()}
+const point=(x,y)=>{const m=svg.getScreenCTM().inverse();return{x:x*m.a+m.e,y:y*m.d+m.f}};
+const zoom=(k,p)=>{const w=Math.min(home.w*4,Math.max(Math.min(home.w/20,(root.clientWidth||home.w)/3),v.w*k));k=w/v.w;v={x:p.x-(p.x-v.x)*k,y:p.y-(p.y-v.y)*k,w:w,h:v.h*k};draw()};
+const center=()=>({x:v.x+v.w/2,y:v.y+v.h/2});
+const save=()=>{const s=svg.cloneNode(true);s.setAttribute("viewBox",[home.x,home.y,home.w,home.h].join(" "));s.setAttribute("width",home.w);s.setAttribute("height",home.h);
+s.style.background="#fff";s.querySelectorAll(".gppl-on").forEach(e=>e.classList.remove("gppl-on"));
+const url=URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(s)],{type:"image/svg+xml"}));
+const a=document.createElement("a");a.href=url;a.download="model.svg";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000)};
+const act={in:()=>zoom(1/1.3,center()),out:()=>zoom(1.3,center()),fit:()=>{v={...home};draw()},save:save,split:split};
+root.querySelectorAll("button").forEach(e=>e.addEventListener("click",()=>act[e.dataset.act]()));
+svg.addEventListener("wheel",e=>{if(!(e.ctrlKey||e.metaKey))return;e.preventDefault();zoom(Math.exp(Math.max(-60,Math.min(60,e.deltaY))*0.01),point(e.clientX,e.clientY))},{passive:false});
+svg.addEventListener("dblclick",e=>{e.preventDefault();zoom(e.shiftKey?1.6:1/1.6,point(e.clientX,e.clientY))});
+const fingers=new Map();let dragged=false;
+svg.addEventListener("pointerdown",e=>{if(e.button!==0)return;fingers.set(e.pointerId,{x:e.clientX,y:e.clientY});svg.setPointerCapture(e.pointerId);dragged=true;root.classList.add("gppl-drag")});
+svg.addEventListener("pointermove",e=>{const last=fingers.get(e.pointerId);if(!last)return;const now={x:e.clientX,y:e.clientY};
+if(fingers.size===1){const s=svg.getScreenCTM().a;v.x-=(now.x-last.x)/s;v.y-=(now.y-last.y)/s;draw()}
+else{const other=[...fingers].find(([id])=>id!==e.pointerId)[1],far=p=>Math.hypot(p.x-other.x,p.y-other.y);if(far(now)>0)zoom(far(last)/far(now),point((now.x+other.x)/2,(now.y+other.y)/2))}
+fingers.set(e.pointerId,now)});
+const stop=e=>{fingers.delete(e.pointerId);if(!fingers.size){dragged=false;root.classList.remove("gppl-drag")}};svg.addEventListener("pointerup",stop);svg.addEventListener("pointercancel",stop);
+const move=(x,y)=>()=>{v.x+=x*v.w/10;v.y+=y*v.h/10;draw()};
+const keys={ArrowLeft:move(-1,0),ArrowRight:move(1,0),ArrowUp:move(0,-1),ArrowDown:move(0,1),"+":act.in,"=":act.in,"-":act.out,"0":act.fit};
+svg.addEventListener("keydown",e=>{if(e.ctrlKey||e.metaKey||e.altKey||!keys[e.key])return;e.preventDefault();e.stopPropagation();keys[e.key]()});
+const note=document.createElement("div");note.className="gppl-note";note.setAttribute("role","status");root.appendChild(note);
+const tell=text=>{note.textContent=text;note.classList.toggle("gppl-on",!!text)};
+svg.querySelectorAll("[data-mark]").forEach(m=>{const text=m.querySelector("title").textContent;m.setAttribute("tabindex","0");m.setAttribute("role","note");m.setAttribute("aria-label",text);
+m.addEventListener("focus",()=>tell(text));m.addEventListener("blur",()=>tell(""));m.addEventListener("pointerup",()=>tell(text))});
+const nodes=svg.querySelectorAll("[data-node]"),edges=svg.querySelectorAll("[data-from]");
+nodes.forEach(n=>{const i=n.dataset.node;
+n.addEventListener("mouseenter",()=>{if(dragged)return;const on=new Set([i]);edges.forEach(e=>{const t=e.dataset.from===i||e.dataset.to===i;e.classList.toggle("gppl-on",t);if(t){on.add(e.dataset.from);on.add(e.dataset.to)}});nodes.forEach(m=>m.classList.toggle("gppl-on",on.has(m.dataset.node)));root.classList.add("gppl-focus")});
+n.addEventListener("mouseleave",()=>root.classList.remove("gppl-focus"))});
+})();
+</script></div><p>or pass <code>nothing</code> to disable session logging:</p><pre><code class="language-julia hljs">result = infer(
+    model = simple_model(),
+    data = (y = 1.0,),
+    session = nothing # skips session logging for this invocation
+)</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">Inference results:
+  Posteriors       | available for (x)
+</code></pre><p>See <a href="#session-configuration">Configuration</a> for more details on how to manage sessions.</p><h2 id="Session-Reset"><a class="docs-heading-anchor" href="#Session-Reset">Session Reset</a><a id="Session-Reset-1"></a><a class="docs-heading-anchor-permalink" href="#Session-Reset" title="Permalink"></a></h2><p>You can reset the session to its initial state with <a href="#RxInfer.reset_session!"><code>RxInfer.reset_session!</code></a> function:</p><article><details class="docstring" open="true"><summary id="RxInfer.reset_session!"><a class="docstring-binding" href="#RxInfer.reset_session!"><code>RxInfer.reset_session!</code></a> — <span class="docstring-category">Function</span></summary><section><div><pre><code class="language-julia hljs">reset_session!(session, [ labels ])</code></pre><p>Removes gathered statistics from the session. Optionally accepts a vector of labels to delete. If no labels specified deletes everything.</p></div><a class="docs-sourcelink" target="_blank" href="https://github.com/ReactiveBayes/RxInfer.jl/blob/3e28923db2db834d221065d61694754c82f340a8/src/session.jl#L155-L160">source</a></section></details></article><h2 id="Session-Statistics"><a class="docs-heading-anchor" href="#Session-Statistics">Session Statistics</a><a id="Session-Statistics-1"></a><a class="docs-heading-anchor-permalink" href="#Session-Statistics" title="Permalink"></a></h2><p>RxInfer maintains detailed statistics for each label in a session. Currently, only the <code>:inference</code> label is actively used, which collects information about inference invocations.</p><h3 id="What&#39;s-being-collected"><a class="docs-heading-anchor" href="#What&#39;s-being-collected">What&#39;s being collected</a><a id="What&#39;s-being-collected-1"></a><a class="docs-heading-anchor-permalink" href="#What&#39;s-being-collected" title="Permalink"></a></h3><p>For the <code>:inference</code> label, each invocation records:</p><ul><li><strong>Basic Information</strong>:<ul><li>Unique identifier (UUID)</li><li>Status (<code>:success</code> or <code>:error</code>)</li><li>Execution start and end timestamps</li></ul></li><li><strong>Model Information</strong>:<ul><li>Model source code (via <code>GraphPPL.get_source</code>)</li><li>Model name (via <code>GraphPPL.get_model</code>)</li><li>Model constraints (if specified)</li><li>Model meta information (if specified)</li><li>Model autoupdates specification (if specified)</li><li>Model initialization specification (if specified)</li></ul></li><li><strong>Data Information</strong>:<ul><li>Input data characteristics (names, types, sizes) - <strong>no actual data is collected</strong></li><li>Datastream type (for streaming inference)</li><li>Return variables structure</li><li>Predict variables structure (for batch inference)</li><li>History variables structure (for streaming inference)</li><li>History buffer size (if specified)</li></ul></li><li><strong>Inference Parameters</strong>:<ul><li>Number of iterations</li><li>Free energy computation flag</li><li>Node contraction settings</li><li>Progress display settings</li><li>Exception catching settings</li></ul></li><li><strong>Additional Settings</strong>:<ul><li>Callbacks configuration</li><li>Annotations configuration</li><li>Options configuration</li></ul></li></ul><div class="admonition is-info" id="Note-fb6750d54d74e9a1"><header class="admonition-header">Note<a class="admonition-anchor" href="#Note-fb6750d54d74e9a1" title="Permalink"></a></header><div class="admonition-body"><p>No actual data is collected for the <code>:inference</code> label. Only metadata such as size and type is recorded.</p></div></div><h4 id="An-example-of-a-last-infer-call-in-the-session"><a class="docs-heading-anchor" href="#An-example-of-a-last-infer-call-in-the-session">An example of a last infer call in the session</a><a id="An-example-of-a-last-infer-call-in-the-session-1"></a><a class="docs-heading-anchor-permalink" href="#An-example-of-a-last-infer-call-in-the-session" title="Permalink"></a></h4><p>The documentation build for <code>RxInfer</code> executes real code and maintains its own session. Let&#39;s look at an example of a last infer call in the session:</p><pre><code class="language-julia hljs">using RxInfer
+
+session = RxInfer.default_session()</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">Session(id=3ff01951-8145-4c9b-a6fd-2220cb9036c2, labels=[inference])</code></pre><pre><code class="language-julia hljs">stats = RxInfer.get_session_stats(session, :inference)</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">SessionStats(id=c28d17f1-9c06-4f46-acc7-7b0007d8c616, label=:inference, total=147, success_rate=93.9%, invokes=147/1000)</code></pre><pre><code class="language-julia hljs">last_invoke = stats.invokes[end]</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">SessionInvoke(id=ed51ed14-f6ec-442e-8460-9cdc6c6c4e11, status=success, duration=34.0ms, context_keys=[free_energy, allow_node_contraction, returnvars, showprogress, annotations, options, data, model_name, predictvars, historyvars, callbacks, model, catch_exception, iterations])</code></pre><pre><code class="language-julia hljs">last_invoke.context</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">Dict{Symbol, Any} with 14 entries:
+  :free_energy            =&gt; false
+  :allow_node_contraction =&gt; false
+  :returnvars             =&gt; &quot;Nothing&quot;
+  :showprogress           =&gt; false
+  :annotations            =&gt; &quot;Nothing&quot;
+  :options                =&gt; &quot;Nothing&quot;
+  :data                   =&gt; InferenceLoggedDataEntry[data: y (type=Float64, si…
+  :model_name             =&gt; &quot;simple_model&quot;
+  :predictvars            =&gt; &quot;Nothing&quot;
+  :historyvars            =&gt; &quot;Nothing&quot;
+  :callbacks              =&gt; &quot;Nothing&quot;
+  :model                  =&gt; &quot;function simple_model(y)\n    x ~ Normal(mean = 0…
+  :catch_exception        =&gt; false
+  :iterations             =&gt; nothing</code></pre><h3 id="Aggregated-statistics"><a class="docs-heading-anchor" href="#Aggregated-statistics">Aggregated statistics</a><a id="Aggregated-statistics-1"></a><a class="docs-heading-anchor-permalink" href="#Aggregated-statistics" title="Permalink"></a></h3><p>These individual invocations are then aggregated into real-time statistics:</p><ul><li>Total number of invocations and success/failure counts</li><li>Success rate (fraction of successful invokes)</li><li>Execution timing statistics (min, max, total duration)</li><li>Set of all context keys used across invocations</li><li>Fixed-size history of recent invocations (controlled by <code>DEFAULT_SESSION_STATS_CAPACITY</code>)</li></ul><article><details class="docstring" open="true"><summary id="RxInfer.SessionStats"><a class="docstring-binding" href="#RxInfer.SessionStats"><code>RxInfer.SessionStats</code></a> — <span class="docstring-category">Type</span></summary><section><div><pre><code class="language-julia hljs">SessionStats</code></pre><p>Statistics for a specific label in a session.</p><p><strong>Fields</strong></p><ul><li><code>id::UUID</code>: Unique identifier for these statistics</li><li><code>label::Symbol</code>: The label these statistics are for</li><li><code>total_invokes::Int</code>: Total number of invokes with this label</li><li><code>success_count::Int</code>: Number of successful invokes</li><li><code>failed_count::Int</code>: Number of failed invokes</li><li><code>success_rate::Float64</code>: Fraction of successful invokes (between 0 and 1)</li><li><code>min_duration_ms::Float64</code>: Minimum execution duration in milliseconds</li><li><code>max_duration_ms::Float64</code>: Maximum execution duration in milliseconds</li><li><code>total_duration_ms::Float64</code>: Total execution duration for mean calculation</li><li><code>context_keys::Set{Symbol}</code>: Set of all context keys used across invokes</li><li><code>invokes::CircularBuffer{SessionInvoke}</code>: A series of invokes attached to the statistics</li></ul></div><a class="docs-sourcelink" target="_blank" href="https://github.com/ReactiveBayes/RxInfer.jl/blob/3e28923db2db834d221065d61694754c82f340a8/src/session.jl#L32-L49">source</a></section></details></article><p>You can access these statistics using <code>get_session_stats</code>:</p><pre><code class="language-julia hljs">using RxInfer
+
+session = RxInfer.default_session()
+stats = RxInfer.get_session_stats(session, :inference)
+
+println(&quot;Total invokes: $(stats.total_invokes)&quot;)
+println(&quot;Success rate: $(round(stats.success_rate * 100, digits=1))%&quot;)
+println(&quot;Failed invokes: $(stats.failed_count)&quot;)
+println(&quot;Mean duration (ms): $(stats.total_invokes &gt; 0 ? round(stats.total_duration_ms / stats.total_invokes, digits=2) : 0.0)&quot;)</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">Total invokes: 147
+Success rate: 93.9%
+Failed invokes: 9
+Mean duration (ms): 1670.27</code></pre><h2 id="Session-Structure"><a class="docs-heading-anchor" href="#Session-Structure">Session Structure</a><a id="Session-Structure-1"></a><a class="docs-heading-anchor-permalink" href="#Session-Structure" title="Permalink"></a></h2><p>A session consists of the following components:</p><h3 id="Session-Fields"><a class="docs-heading-anchor" href="#Session-Fields">Session Fields</a><a id="Session-Fields-1"></a><a class="docs-heading-anchor-permalink" href="#Session-Fields" title="Permalink"></a></h3><ul><li><code>id::UUID</code>: Unique identifier for the session</li><li><code>created_at::DateTime</code>: Session creation timestamp</li><li><code>environment::Dict{Symbol, Any}</code>: System and environment information</li><li><code>stats::Dict{Symbol, SessionStats}</code>: Statistics per label</li><li><code>semaphore::Base.Semaphore</code>: Thread-safe semaphore for concurrent updates</li></ul><h3 id="Environment-Information"><a class="docs-heading-anchor" href="#Environment-Information">Environment Information</a><a id="Environment-Information-1"></a><a class="docs-heading-anchor-permalink" href="#Environment-Information" title="Permalink"></a></h3><p>The session automatically captures system information including:</p><ul><li>Julia version</li><li>RxInfer version</li><li>Operating system</li><li>Machine architecture</li><li>CPU threads</li><li>System word size</li></ul><h3 id="Statistics-Information"><a class="docs-heading-anchor" href="#Statistics-Information">Statistics Information</a><a id="Statistics-Information-1"></a><a class="docs-heading-anchor-permalink" href="#Statistics-Information" title="Permalink"></a></h3><p>Each label&#39;s statistics (<code>SessionStats</code>) captures:</p><ul><li><code>id::UUID</code>: Unique identifier for these statistics</li><li><code>label::Symbol</code>: The label these statistics are for</li><li><code>total_invokes::Int</code>: Total number of invokes</li><li><code>success_count::Int</code>: Number of successful invokes</li><li><code>failed_count::Int</code>: Number of failed invokes</li><li><code>success_rate::Float64</code>: Fraction of successful invokes</li><li><code>min_duration_ms::Float64</code>: Minimum execution duration</li><li><code>max_duration_ms::Float64</code>: Maximum execution duration</li><li><code>total_duration_ms::Float64</code>: Total execution duration</li><li><code>context_keys::Set{Symbol}</code>: Set of all context keys used</li><li><code>invokes::CircularBuffer{SessionInvoke}</code>: Recent invocations history</li></ul><article><details class="docstring" open="true"><summary id="RxInfer.SessionInvoke"><a class="docstring-binding" href="#RxInfer.SessionInvoke"><code>RxInfer.SessionInvoke</code></a> — <span class="docstring-category">Type</span></summary><section><div><pre><code class="language-julia hljs">SessionInvoke</code></pre><p>Represents a single invocation of an inference operation.</p><p><strong>Fields</strong></p><ul><li><code>id::UUID</code>: Unique identifier for this invocation</li><li><code>status::Symbol</code>: Status of the invocation (e.g. :success, :failure)</li><li><code>execution_start::DateTime</code>: When the invocation started</li><li><code>execution_end::DateTime</code>: When the invocation completed</li><li><code>context::Dict{Symbol, Any}</code>: Additional contextual information</li></ul></div><a class="docs-sourcelink" target="_blank" href="https://github.com/ReactiveBayes/RxInfer.jl/blob/3e28923db2db834d221065d61694754c82f340a8/src/session.jl#L12-L23">source</a></section></details></article><article><details class="docstring" open="true"><summary id="RxInfer.create_invoke"><a class="docstring-binding" href="#RxInfer.create_invoke"><code>RxInfer.create_invoke</code></a> — <span class="docstring-category">Function</span></summary><section><div><pre><code class="language-julia hljs">create_invoke()</code></pre><p>Create a new session invoke with status set to <code>:unknown</code>.</p></div><a class="docs-sourcelink" target="_blank" href="https://github.com/ReactiveBayes/RxInfer.jl/blob/3e28923db2db834d221065d61694754c82f340a8/src/session.jl#L179-L183">source</a></section></details></article><h2 id="Accessing-Session-Data"><a class="docs-heading-anchor" href="#Accessing-Session-Data">Accessing Session Data</a><a id="Accessing-Session-Data-1"></a><a class="docs-heading-anchor-permalink" href="#Accessing-Session-Data" title="Permalink"></a></h2><p>You can inspect session data to analyze inference behavior:</p><pre><code class="language-julia hljs">using RxInfer
+
+@model function simple_model(y)
+    x ~ Normal(mean = 0.0, var = 1.0)
+    y ~ Normal(mean = x, var = 1.0)
+end
+
+session = RxInfer.create_session()
+result = infer(model = simple_model(), data = (y = 1.0,), session = session)
+
+# Get inference statistics
+stats = RxInfer.get_session_stats(session, :inference)
+
+# Get the latest invoke
+latest_invoke = stats.invokes[end]
+
+# Check invocation status
+println(&quot;Status: $(latest_invoke.status)&quot;)
+
+# Calculate execution duration
+duration = latest_invoke.execution_end - latest_invoke.execution_start
+println(&quot;Duration: $duration&quot;)
+
+# Access model source
+println(&quot;Model name: $(latest_invoke.context[:model_name])&quot;)
+println(&quot;Model source: $(latest_invoke.context[:model])&quot;)
+
+# Examine data properties
+for entry in latest_invoke.context[:data]
+    println(&quot;\nData variable: $(entry.name)&quot;)
+    println(&quot;Type: $(entry.type)&quot;)
+    println(&quot;Size: $(entry.size)&quot;)
+end</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">Status: success
+Duration: 33 milliseconds
+Model name: simple_model
+Model source: function simple_model(y)
+    x ~ Normal(mean = 0.0, var = 1.0)
+    y ~ Normal(mean = x, var = 1.0)
+end
+
+Data variable: y
+Type: Float64
+Size: ()</code></pre><p>The structure of this model:</p><pre><code class="language-julia hljs">result.model.structure</code></pre><div class="gppl-view" id="gppl-view-109-9a4e6787d7b27b06"><style>.gppl-view{position:relative;border:1px solid #d0d7de;border-radius:8px;background:#fff;overflow:hidden;max-width:100%}
+.gppl-view svg,.gppl-view img{display:block;max-width:100%;margin:0 auto}
+.gppl-view.gppl-live svg{width:100%;height:100%;cursor:grab;touch-action:pan-y;user-select:none;-webkit-user-select:none}
+.gppl-view.gppl-drag svg{cursor:grabbing}
+.gppl-view .gppl-tools{display:none;position:absolute;top:8px;right:8px;gap:4px}
+.gppl-view.gppl-live .gppl-tools{display:flex}
+.gppl-view.gppl-bar{padding-top:40px}
+.gppl-view svg:focus-visible{outline:2px solid #0969da;outline-offset:-2px}
+.gppl-view .gppl-note{display:none;position:absolute;left:8px;right:8px;bottom:8px;padding:6px 10px;font:13px/1.4 system-ui,sans-serif;white-space:pre-wrap;color:#1f2328;background:#f6f8fa;border:1px solid #d0d7de;border-radius:6px}
+.gppl-view .gppl-note.gppl-on{display:block}
+.gppl-view .gppl-tools button{all:unset;box-sizing:border-box;min-width:28px;height:28px;padding:0 7px;text-align:center;line-height:26px;font:14px/26px system-ui,sans-serif;color:#1f2328;background:#f6f8fa;border:1px solid #d0d7de;border-radius:6px;cursor:pointer}
+.gppl-view .gppl-tools button:hover{background:#eaeef2}
+.gppl-view .gppl-tools button:focus-visible{outline:2px solid #0969da}
+.gppl-view [data-node],.gppl-view [data-from]{transition:opacity .12s}
+.gppl-view.gppl-focus [data-node]:not(.gppl-on),.gppl-view.gppl-focus [data-from]:not(.gppl-on){opacity:.18}
+.gppl-view.gppl-dark{background:#0d1117;border-color:#30363d}
+.gppl-dark .gppl-note{color:#e6edf3;background:#21262d;border-color:#30363d}
+.gppl-dark .gppl-tools button{color:#e6edf3;background:#21262d;border-color:#30363d}
+.gppl-dark .gppl-tools button:hover{background:#30363d}
+.gppl-dark svg [fill="#ffffff"]:not(text){fill:#0d1117}
+.gppl-dark svg [stroke="#ffffff"]{stroke:#0d1117}
+.gppl-dark svg [fill="#ddf4ff"]{fill:#0c2d4a}
+.gppl-dark svg [stroke="#0969da"]{stroke:#4493f8}
+.gppl-dark svg [fill="#d0d7de"]{fill:#3d444d}
+.gppl-dark svg [stroke="#1f2328"]{stroke:#c9d1d9}
+.gppl-dark svg [fill="#1f2328"]{fill:#e6edf3}
+.gppl-dark svg [fill="#57606a"]{fill:#9198a1}
+.gppl-dark svg [stroke="#8d96a0"]{stroke:#656c76}
+.gppl-dark svg [stroke="#6e7781"]{stroke:#8b949e}
+.gppl-dark svg [fill="#6e7781"]{fill:#8b949e}
+.gppl-dark svg [stroke="#8250df"]{stroke:#ab7df8}
+.gppl-dark svg [fill="#8250df"]{fill:#ab7df8}
+.gppl-dark svg [fill="#fff1e5"]{fill:#4a2a10}
+.gppl-dark svg [fill="#bc4c00"]{fill:#ffa657}
+.gppl-dark svg [stroke="#bc4c00"]{stroke:#ffa657}
+.gppl-dark svg [fill="#ffeff7"]{fill:#42182f}
+.gppl-dark svg [fill="#bf3989"]{fill:#ff8bc7}
+.gppl-dark svg [stroke="#bf3989"]{stroke:#ff8bc7}
+.gppl-dark svg [stroke="#1a7f37"]{stroke:#3fb950}
+.gppl-dark svg [fill="#1a7f37"]{fill:#3fb950}
+.gppl-dark svg [fill="#0a5cff"]{fill:#5b93ff}
+.gppl-dark svg [stroke="#0a5cff"]{stroke:#5b93ff}
+.gppl-dark svg [fill="#e6261f"]{fill:#ff6a61}
+.gppl-dark svg [stroke="#e6261f"]{stroke:#ff6a61}
+.gppl-dark svg [fill="#00915a"]{fill:#35c488}
+.gppl-dark svg [stroke="#00915a"]{stroke:#35c488}
+.gppl-dark svg [fill="#c47f00"]{fill:#ffb400}
+.gppl-dark svg [stroke="#c47f00"]{stroke:#ffb400}
+.gppl-dark svg [fill="#8a3ffc"]{fill:#b58cff}
+.gppl-dark svg [stroke="#8a3ffc"]{stroke:#b58cff}
+.gppl-dark svg [fill="#00889e"]{fill:#3cc7dd}
+.gppl-dark svg [stroke="#00889e"]{stroke:#3cc7dd}
+</style><img alt="The structure of the model" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxODEuOCIgaGVpZ2h0PSIzNTIuMCIgdmlld0JveD0iLTEyLjAgLTEyLjAgMTgxLjggMzUyLjAiIGZvbnQtZmFtaWx5PSJ1aS1tb25vc3BhY2UsU0ZNb25vLVJlZ3VsYXIsTWVubG8sbW9ub3NwYWNlIj48cmVjdCB4PSItMTIuMCIgeT0iLTEyLjAiIHdpZHRoPSIxODEuOCIgaGVpZ2h0PSIzNTIuMCIgZmlsbD0iI2ZmZmZmZiIvPjxkZWZzPjxtYXJrZXIgaWQ9ImdwcGwtYXJyb3ciIHZpZXdCb3g9IjAgMCA4IDgiIHJlZlg9IjciIHJlZlk9IjQiIG1hcmtlcldpZHRoPSI3IiBtYXJrZXJIZWlnaHQ9IjciIG9yaWVudD0iYXV0byI+PHBhdGggZD0iTTAsMEw4LDRMMCw4eiIgZmlsbD0iIzZlNzc4MSIvPjwvbWFya2VyPjxtYXJrZXIgaWQ9ImdwcGwtZWFybGllciIgdmlld0JveD0iMCAwIDggOCIgcmVmWD0iNyIgcmVmWT0iNCIgbWFya2VyV2lkdGg9IjciIG1hcmtlckhlaWdodD0iNyIgb3JpZW50PSJhdXRvIj48cGF0aCBkPSJNMCwwTDgsNEwwLDh6IiBmaWxsPSIjODI1MGRmIi8+PC9tYXJrZXI+PG1hcmtlciBpZD0iZ3BwbC1saW5rIiB2aWV3Qm94PSIwIDAgOCA4IiByZWZYPSI3IiByZWZZPSI0IiBtYXJrZXJXaWR0aD0iNyIgbWFya2VySGVpZ2h0PSI3IiBvcmllbnQ9ImF1dG8iPjxwYXRoIGQ9Ik0wLDBMOCw0TDAsOHoiIGZpbGw9IiMxYTdmMzciLz48L21hcmtlcj48L2RlZnM+PHBhdGggZGF0YS1mcm9tPSIxIiBkYXRhLXRvPSIzIiBkPSJNNzcuOSw0NC4wQzc3LjksNzQuMCA3Ny45LDc0LjAgNzcuOSwxMDQuMCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjNmU3NzgxIiBtYXJrZXItZW5kPSJ1cmwoI2dwcGwtYXJyb3cpIi8+PHBhdGggZGF0YS1mcm9tPSIyIiBkYXRhLXRvPSI0IiBkPSJNNzcuOSwyMzguMEM3Ny45LDI2OC4wIDc3LjksMjY4LjAgNzcuOSwyOTguMCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjNmU3NzgxIiBtYXJrZXItZW5kPSJ1cmwoI2dwcGwtYXJyb3cpIi8+PHBhdGggZGF0YS1mcm9tPSIzIiBkYXRhLXRvPSIyIiBkPSJNNzcuOSwxMzQuMEM3Ny45LDE2NC4wIDc3LjksMTY0LjAgNzcuOSwxOTQuMCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjNmU3NzgxIiBtYXJrZXItZW5kPSJ1cmwoI2dwcGwtYXJyb3cpIi8+PHRleHQgeD0iNzcuOSIgeT0iMTgzLjAiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTAuMCIgZmlsbD0iIzU3NjA2YSIgc3Ryb2tlPSIjZmZmZmZmIiBzdHJva2Utd2lkdGg9IjQiIHBhaW50LW9yZGVyPSJzdHJva2UiPs68PC90ZXh0PjxnIGRhdGEtbm9kZT0iMSI+PHRpdGxlPnggfiBOb3JtYWwobWVhbiA9IDAuMCwgdmFyID0gMS4wKTwvdGl0bGU+PHJlY3QgeD0iMC4wIiB5PSIwLjAiIHdpZHRoPSIxNTUuOCIgaGVpZ2h0PSI0NC4wIiByeD0iNC4wIiBmaWxsPSIjZGRmNGZmIiBzdHJva2U9IiMwOTY5ZGEiIG9wYWNpdHk9IjEiLz48dGV4dCB4PSI3Ny45IiB5PSIxOS4wIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjEyLjAiIGZpbGw9IiMxZjIzMjgiPk5vcm1hbE1lYW5WYXJpYW5jZTwvdGV4dD48dGV4dCB4PSI3Ny45IiB5PSIzMy4wIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjEwLjUiIGZpbGw9IiM1NzYwNmEiPs68ID0gMC4wLCB2ID0gMS4wPC90ZXh0PjwvZz48ZyBkYXRhLW5vZGU9IjIiPjx0aXRsZT55IH4gTm9ybWFsKG1lYW4gPSB4LCB2YXIgPSAxLjApPC90aXRsZT48cmVjdCB4PSIwLjAiIHk9IjE5NC4wIiB3aWR0aD0iMTU1LjgiIGhlaWdodD0iNDQuMCIgcng9IjQuMCIgZmlsbD0iI2RkZjRmZiIgc3Ryb2tlPSIjMDk2OWRhIiBvcGFjaXR5PSIxIi8+PHRleHQgeD0iNzcuOSIgeT0iMjEzLjAiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTIuMCIgZmlsbD0iIzFmMjMyOCI+Tm9ybWFsTWVhblZhcmlhbmNlPC90ZXh0Pjx0ZXh0IHg9Ijc3LjkiIHk9IjIyNy4wIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjEwLjUiIGZpbGw9IiM1NzYwNmEiPnYgPSAxLjA8L3RleHQ+PC9nPjxnIGRhdGEtbm9kZT0iMyI+PHRpdGxlPng8L3RpdGxlPjxyZWN0IHg9IjU1LjkiIHk9IjEwNC4wIiB3aWR0aD0iNDQuMCIgaGVpZ2h0PSIzMC4wIiByeD0iMTUuMCIgZmlsbD0iI2ZmZmZmZiIgc3Ryb2tlPSIjMWYyMzI4IiBvcGFjaXR5PSIxIi8+PHRleHQgeD0iNzcuOSIgeT0iMTIzLjAiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTIuMCIgZmlsbD0iIzFmMjMyOCI+eDwvdGV4dD48L2c+PGcgZGF0YS1ub2RlPSI0Ij48dGl0bGU+eTwvdGl0bGU+PHJlY3QgeD0iNTUuOSIgeT0iMjk4LjAiIHdpZHRoPSI0NC4wIiBoZWlnaHQ9IjMwLjAiIHJ4PSIxNS4wIiBmaWxsPSIjZDBkN2RlIiBzdHJva2U9IiMxZjIzMjgiIG9wYWNpdHk9IjEiLz48dGV4dCB4PSI3Ny45IiB5PSIzMTcuMCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxMi4wIiBmaWxsPSIjMWYyMzI4Ij55PC90ZXh0PjwvZz48L3N2Zz4="><script>(function(){
+const root=document.getElementById("gppl-view-109-9a4e6787d7b27b06");if(!root||root.classList.contains("gppl-live"))return;
+const img=root.querySelector("img");const code=new TextDecoder().decode(Uint8Array.from(atob(img.src.split(",")[1]),c=>c.charCodeAt(0)));
+const parsed=new DOMParser().parseFromString(code,"image/svg+xml");if(parsed.querySelector("parsererror"))return;
+const svg=document.importNode(parsed.documentElement,true);
+svg.querySelectorAll("marker").forEach(m=>{const id=m.id,own=id+"-gppl-view-109-9a4e6787d7b27b06";m.id=own;svg.querySelectorAll(`[marker-end="url(#${id})"]`).forEach(e=>e.setAttribute("marker-end",`url(#${own})`))});
+svg.setAttribute("role","group");svg.setAttribute("aria-label",img.alt+". Arrow keys move the picture, + and - zoom, 0 shows the complete model.");svg.setAttribute("tabindex","0");
+img.replaceWith(svg);
+const parts=[...svg.querySelectorAll("[data-constraints]")],splitTitle="Cut each factor into the clusters of the constraints";let cutted=false;
+const split=()=>{cutted=!cutted;parts.forEach(e=>{if((e.dataset.constraints==="clusters")===cutted)e.removeAttribute("display");else e.setAttribute("display","none")});
+const e=root.querySelector("[data-act=split]");e.textContent=cutted?"Areas":"Clusters";e.title=cutted?"Show the variables that stay joint as areas":splitTitle;e.setAttribute("aria-label",e.title);bar()};
+const tools=document.createElement("div");tools.className="gppl-tools";root.appendChild(tools);
+[["in","+","Zoom in (Ctrl or ⌘ and scroll)"],["out","−","Zoom out"],["fit","Fit","Show the complete model"],["save","↓ SVG","Download the complete picture as an SVG file"],...(parts.length?[["split","Clusters",splitTitle]]:[])].forEach(([act,text,title])=>{
+const e=document.createElement("button");e.dataset.act=act;e.textContent=text;e.title=title;e.setAttribute("aria-label",title);tools.appendChild(e)});
+const b=svg.viewBox.baseVal;const home={x:b.x,y:b.y,w:b.width,h:b.height};let v={...home};
+const height=Math.min(home.h,560);root.style.height=height+"px";root.classList.add("gppl-live");
+const draw=()=>svg.setAttribute("viewBox",[v.x,v.y,v.w,v.h].join(" "));
+const paint=document.createElement("canvas").getContext("2d",{willReadFrequently:true});const page=new AbortController(),watch=[];
+const theme=()=>{if(!root.isConnected){page.abort();watch.forEach(o=>o.disconnect());return}
+paint.fillStyle=getComputedStyle(root.parentElement).color;paint.fillRect(0,0,1,1);const [r,g,b]=paint.getImageData(0,0,1,1).data;root.classList.toggle("gppl-dark",.299*r+.587*g+.114*b>140)};
+const later=()=>{theme();setTimeout(theme,300)};
+theme();addEventListener("load",later,{signal:page.signal});matchMedia("(prefers-color-scheme: dark)").addEventListener("change",later,{signal:page.signal});
+[document.documentElement,document.body].forEach(e=>{const o=new MutationObserver(later);o.observe(e,{attributes:true});watch.push(o)});
+const bar=()=>{root.classList.remove("gppl-bar");const t=root.querySelector(".gppl-tools").getBoundingClientRect();if(!t.width)return;const hit=(l,o,r,b)=>r>t.left-6&&l<t.right+6&&b>t.top-6&&o<t.bottom+6;
+const covered=e=>{if(!e.dataset.from){const r=e.getBoundingClientRect();return hit(r.left,r.top,r.right,r.bottom)}const m=e.getScreenCTM(),n=e.getTotalLength();for(let i=0;i<=60;i++){const p=e.getPointAtLength(n*i/60).matrixTransform(m);if(hit(p.x,p.y,p.x,p.y))return true}return false};
+if([...svg.querySelectorAll("g[data-node],text,path[data-from]")].some(covered))root.classList.add("gppl-bar")};
+bar();addEventListener("load",bar,{signal:page.signal});
+const width=root.clientWidth,scale=0.7;if(width&&Math.min(width/home.w,height/home.h)<0.45){v={w:width/scale,h:height/scale,x:0,y:home.y};v.x=home.w<v.w?home.x+(home.w-v.w)/2:home.x;draw()}
+const point=(x,y)=>{const m=svg.getScreenCTM().inverse();return{x:x*m.a+m.e,y:y*m.d+m.f}};
+const zoom=(k,p)=>{const w=Math.min(home.w*4,Math.max(Math.min(home.w/20,(root.clientWidth||home.w)/3),v.w*k));k=w/v.w;v={x:p.x-(p.x-v.x)*k,y:p.y-(p.y-v.y)*k,w:w,h:v.h*k};draw()};
+const center=()=>({x:v.x+v.w/2,y:v.y+v.h/2});
+const save=()=>{const s=svg.cloneNode(true);s.setAttribute("viewBox",[home.x,home.y,home.w,home.h].join(" "));s.setAttribute("width",home.w);s.setAttribute("height",home.h);
+s.style.background="#fff";s.querySelectorAll(".gppl-on").forEach(e=>e.classList.remove("gppl-on"));
+const url=URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(s)],{type:"image/svg+xml"}));
+const a=document.createElement("a");a.href=url;a.download="model.svg";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000)};
+const act={in:()=>zoom(1/1.3,center()),out:()=>zoom(1.3,center()),fit:()=>{v={...home};draw()},save:save,split:split};
+root.querySelectorAll("button").forEach(e=>e.addEventListener("click",()=>act[e.dataset.act]()));
+svg.addEventListener("wheel",e=>{if(!(e.ctrlKey||e.metaKey))return;e.preventDefault();zoom(Math.exp(Math.max(-60,Math.min(60,e.deltaY))*0.01),point(e.clientX,e.clientY))},{passive:false});
+svg.addEventListener("dblclick",e=>{e.preventDefault();zoom(e.shiftKey?1.6:1/1.6,point(e.clientX,e.clientY))});
+const fingers=new Map();let dragged=false;
+svg.addEventListener("pointerdown",e=>{if(e.button!==0)return;fingers.set(e.pointerId,{x:e.clientX,y:e.clientY});svg.setPointerCapture(e.pointerId);dragged=true;root.classList.add("gppl-drag")});
+svg.addEventListener("pointermove",e=>{const last=fingers.get(e.pointerId);if(!last)return;const now={x:e.clientX,y:e.clientY};
+if(fingers.size===1){const s=svg.getScreenCTM().a;v.x-=(now.x-last.x)/s;v.y-=(now.y-last.y)/s;draw()}
+else{const other=[...fingers].find(([id])=>id!==e.pointerId)[1],far=p=>Math.hypot(p.x-other.x,p.y-other.y);if(far(now)>0)zoom(far(last)/far(now),point((now.x+other.x)/2,(now.y+other.y)/2))}
+fingers.set(e.pointerId,now)});
+const stop=e=>{fingers.delete(e.pointerId);if(!fingers.size){dragged=false;root.classList.remove("gppl-drag")}};svg.addEventListener("pointerup",stop);svg.addEventListener("pointercancel",stop);
+const move=(x,y)=>()=>{v.x+=x*v.w/10;v.y+=y*v.h/10;draw()};
+const keys={ArrowLeft:move(-1,0),ArrowRight:move(1,0),ArrowUp:move(0,-1),ArrowDown:move(0,1),"+":act.in,"=":act.in,"-":act.out,"0":act.fit};
+svg.addEventListener("keydown",e=>{if(e.ctrlKey||e.metaKey||e.altKey||!keys[e.key])return;e.preventDefault();e.stopPropagation();keys[e.key]()});
+const note=document.createElement("div");note.className="gppl-note";note.setAttribute("role","status");root.appendChild(note);
+const tell=text=>{note.textContent=text;note.classList.toggle("gppl-on",!!text)};
+svg.querySelectorAll("[data-mark]").forEach(m=>{const text=m.querySelector("title").textContent;m.setAttribute("tabindex","0");m.setAttribute("role","note");m.setAttribute("aria-label",text);
+m.addEventListener("focus",()=>tell(text));m.addEventListener("blur",()=>tell(""));m.addEventListener("pointerup",()=>tell(text))});
+const nodes=svg.querySelectorAll("[data-node]"),edges=svg.querySelectorAll("[data-from]");
+nodes.forEach(n=>{const i=n.dataset.node;
+n.addEventListener("mouseenter",()=>{if(dragged)return;const on=new Set([i]);edges.forEach(e=>{const t=e.dataset.from===i||e.dataset.to===i;e.classList.toggle("gppl-on",t);if(t){on.add(e.dataset.from);on.add(e.dataset.to)}});nodes.forEach(m=>m.classList.toggle("gppl-on",on.has(m.dataset.node)));root.classList.add("gppl-focus")});
+n.addEventListener("mouseleave",()=>root.classList.remove("gppl-focus"))});
+})();
+</script></div><h2 id="session-configuration"><a class="docs-heading-anchor" href="#session-configuration">Configuration</a><a id="session-configuration-1"></a><a class="docs-heading-anchor-permalink" href="#session-configuration" title="Permalink"></a></h2><h3 id="Default-Session"><a class="docs-heading-anchor" href="#Default-Session">Default Session</a><a id="Default-Session-1"></a><a class="docs-heading-anchor-permalink" href="#Default-Session" title="Permalink"></a></h3><p>The default session is created automatically when RxInfer is first imported. It is used for logging all inference invocations by default.</p><article><details class="docstring" open="true"><summary id="RxInfer.default_session"><a class="docstring-binding" href="#RxInfer.default_session"><code>RxInfer.default_session</code></a> — <span class="docstring-category">Function</span></summary><section><div><pre><code class="language-julia hljs">default_session()::Union{Nothing, Session}</code></pre><p>Get the current default session. If no session exists, returns <code>nothing</code>.</p><p><strong>Returns</strong></p><ul><li><code>Union{Nothing, Session}</code>: The current default session or <code>nothing</code> if logging is disabled</li></ul></div><a class="docs-sourcelink" target="_blank" href="https://github.com/ReactiveBayes/RxInfer.jl/blob/3e28923db2db834d221065d61694754c82f340a8/src/session.jl#L314-L321">source</a></section></details></article><h3 id="Enabling/Disabling-Logging"><a class="docs-heading-anchor" href="#Enabling/Disabling-Logging">Enabling/Disabling Logging</a><a id="Enabling/Disabling-Logging-1"></a><a class="docs-heading-anchor-permalink" href="#Enabling/Disabling-Logging" title="Permalink"></a></h3><p>Session logging can be enabled or disabled globally</p><article><details class="docstring" open="true"><summary id="RxInfer.disable_session_logging!"><a class="docstring-binding" href="#RxInfer.disable_session_logging!"><code>RxInfer.disable_session_logging!</code></a> — <span class="docstring-category">Function</span></summary><section><div><p>Disables session logging for RxInfer globally at compile time and saves it in package preferences. Has effect after Julia restart.</p><p>Restart Julia and verify it by <code>isnothing(RxInfer.default_session())</code>. </p><p>Note that session logging still can be enabled manually for the current session if <code>set_default_session!</code> is called manually with appropriate <code>Session</code> object. </p></div><a class="docs-sourcelink" target="_blank" href="https://github.com/ReactiveBayes/RxInfer.jl/blob/3e28923db2db834d221065d61694754c82f340a8/src/session.jl#L343-L349">source</a></section></details></article><article><details class="docstring" open="true"><summary id="RxInfer.enable_session_logging!"><a class="docstring-binding" href="#RxInfer.enable_session_logging!"><code>RxInfer.enable_session_logging!</code></a> — <span class="docstring-category">Function</span></summary><section><div><p>Enables session logging for RxInfer globally at compile time and saves it in package preferences. Has effect after Julia restart.</p><p>Restart Julia and verify it by <code>!isnothing(RxInfer.default_session())</code>.     </p></div><a class="docs-sourcelink" target="_blank" href="https://github.com/ReactiveBayes/RxInfer.jl/blob/3e28923db2db834d221065d61694754c82f340a8/src/session.jl#L355-L359">source</a></section></details></article><h3 id="Managing-Sessions"><a class="docs-heading-anchor" href="#Managing-Sessions">Managing Sessions</a><a id="Managing-Sessions-1"></a><a class="docs-heading-anchor-permalink" href="#Managing-Sessions" title="Permalink"></a></h3><article><details class="docstring" open="true"><summary id="RxInfer.create_session"><a class="docstring-binding" href="#RxInfer.create_session"><code>RxInfer.create_session</code></a> — <span class="docstring-category">Function</span></summary><section><div><pre><code class="language-julia hljs">create_session()</code></pre><p>Create a new session with a unique identifier, environment info and current timestamp. The session maintains separate statistics for each label, with each label&#39;s statistics having its own circular buffer of invokes.</p></div><a class="docs-sourcelink" target="_blank" href="https://github.com/ReactiveBayes/RxInfer.jl/blob/3e28923db2db834d221065d61694754c82f340a8/src/session.jl#L130-L136">source</a></section></details></article><article><details class="docstring" open="true"><summary id="RxInfer.set_default_session!"><a class="docstring-binding" href="#RxInfer.set_default_session!"><code>RxInfer.set_default_session!</code></a> — <span class="docstring-category">Function</span></summary><section><div><pre><code class="language-julia hljs">set_default_session!(session::Union{Nothing, Session})</code></pre><p>Set the default session to a new session or disable logging by passing <code>nothing</code>. </p><p><strong>Arguments</strong></p><ul><li><code>session::Union{Nothing, Session}</code>: The new session to set as default, or <code>nothing</code> to disable logging</li></ul></div><a class="docs-sourcelink" target="_blank" href="https://github.com/ReactiveBayes/RxInfer.jl/blob/3e28923db2db834d221065d61694754c82f340a8/src/session.jl#L328-L335">source</a></section></details></article><h2 id="Best-Practices"><a class="docs-heading-anchor" href="#Best-Practices">Best Practices</a><a id="Best-Practices-1"></a><a class="docs-heading-anchor-permalink" href="#Best-Practices" title="Permalink"></a></h2><p><strong>Error Handling</strong>: Session logging automatically captures errors, making it easier to debug issues:</p><pre><code class="language-julia hljs">using RxInfer
+
+@model function problematic_model(y)
+    x ~ Normal(mean = 0.0, var = sqrt(-1.0)) # Invalid variance
+    y ~ Normal(mean = x, var = 1.0)
+end
+
+try
+    result = infer(model = problematic_model(), data = (y = 1.0,))
+catch e
+    # Check the latest invoke for error details
+    stats = RxInfer.get_session_stats(RxInfer.default_session(), :inference)
+    latest_invoke = stats.invokes[end]
+    println(&quot;Status: $(latest_invoke.status)&quot;)
+    println(&quot;Error: $(latest_invoke.context[:error])&quot;)
+end</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">Status: error
+Error: DomainError(-1.0, &quot;sqrt was called with a negative real argument but will only return a complex result if called with a complex argument. Try sqrt(Complex(x)).&quot;)</code></pre><p><strong>Performance Monitoring</strong>: Use session statistics to monitor inference performance:</p><pre><code class="language-julia hljs">using RxInfer, Statistics
+
+@model function simple_model(y)
+    x ~ Normal(mean = 0.0, var = 1.0)
+    y ~ Normal(mean = x, var = 1.0)
+end
+
+session = RxInfer.create_session()
+
+# Run multiple inferences
+for i in 1:5
+    infer(model = simple_model(), data = (y = randn(),), session = session)
+end
+
+stats = RxInfer.get_session_stats(session, :inference)
+println(&quot;Mean duration (ms): $(round(stats.total_duration_ms / stats.total_invokes, digits=2))&quot;)
+println(&quot;Success rate: $(round(stats.success_rate * 100, digits=1))%&quot;)</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">Mean duration (ms): 6.4
+Success rate: 100.0%</code></pre><p>The structure of this model:</p><pre><code class="language-julia hljs">visualize_model(simple_model() | (y = 1.0,))</code></pre><div class="gppl-view" id="gppl-view-110-e0c7d61abd79cbfa"><style>.gppl-view{position:relative;border:1px solid #d0d7de;border-radius:8px;background:#fff;overflow:hidden;max-width:100%}
+.gppl-view svg,.gppl-view img{display:block;max-width:100%;margin:0 auto}
+.gppl-view.gppl-live svg{width:100%;height:100%;cursor:grab;touch-action:pan-y;user-select:none;-webkit-user-select:none}
+.gppl-view.gppl-drag svg{cursor:grabbing}
+.gppl-view .gppl-tools{display:none;position:absolute;top:8px;right:8px;gap:4px}
+.gppl-view.gppl-live .gppl-tools{display:flex}
+.gppl-view.gppl-bar{padding-top:40px}
+.gppl-view svg:focus-visible{outline:2px solid #0969da;outline-offset:-2px}
+.gppl-view .gppl-note{display:none;position:absolute;left:8px;right:8px;bottom:8px;padding:6px 10px;font:13px/1.4 system-ui,sans-serif;white-space:pre-wrap;color:#1f2328;background:#f6f8fa;border:1px solid #d0d7de;border-radius:6px}
+.gppl-view .gppl-note.gppl-on{display:block}
+.gppl-view .gppl-tools button{all:unset;box-sizing:border-box;min-width:28px;height:28px;padding:0 7px;text-align:center;line-height:26px;font:14px/26px system-ui,sans-serif;color:#1f2328;background:#f6f8fa;border:1px solid #d0d7de;border-radius:6px;cursor:pointer}
+.gppl-view .gppl-tools button:hover{background:#eaeef2}
+.gppl-view .gppl-tools button:focus-visible{outline:2px solid #0969da}
+.gppl-view [data-node],.gppl-view [data-from]{transition:opacity .12s}
+.gppl-view.gppl-focus [data-node]:not(.gppl-on),.gppl-view.gppl-focus [data-from]:not(.gppl-on){opacity:.18}
+.gppl-view.gppl-dark{background:#0d1117;border-color:#30363d}
+.gppl-dark .gppl-note{color:#e6edf3;background:#21262d;border-color:#30363d}
+.gppl-dark .gppl-tools button{color:#e6edf3;background:#21262d;border-color:#30363d}
+.gppl-dark .gppl-tools button:hover{background:#30363d}
+.gppl-dark svg [fill="#ffffff"]:not(text){fill:#0d1117}
+.gppl-dark svg [stroke="#ffffff"]{stroke:#0d1117}
+.gppl-dark svg [fill="#ddf4ff"]{fill:#0c2d4a}
+.gppl-dark svg [stroke="#0969da"]{stroke:#4493f8}
+.gppl-dark svg [fill="#d0d7de"]{fill:#3d444d}
+.gppl-dark svg [stroke="#1f2328"]{stroke:#c9d1d9}
+.gppl-dark svg [fill="#1f2328"]{fill:#e6edf3}
+.gppl-dark svg [fill="#57606a"]{fill:#9198a1}
+.gppl-dark svg [stroke="#8d96a0"]{stroke:#656c76}
+.gppl-dark svg [stroke="#6e7781"]{stroke:#8b949e}
+.gppl-dark svg [fill="#6e7781"]{fill:#8b949e}
+.gppl-dark svg [stroke="#8250df"]{stroke:#ab7df8}
+.gppl-dark svg [fill="#8250df"]{fill:#ab7df8}
+.gppl-dark svg [fill="#fff1e5"]{fill:#4a2a10}
+.gppl-dark svg [fill="#bc4c00"]{fill:#ffa657}
+.gppl-dark svg [stroke="#bc4c00"]{stroke:#ffa657}
+.gppl-dark svg [fill="#ffeff7"]{fill:#42182f}
+.gppl-dark svg [fill="#bf3989"]{fill:#ff8bc7}
+.gppl-dark svg [stroke="#bf3989"]{stroke:#ff8bc7}
+.gppl-dark svg [stroke="#1a7f37"]{stroke:#3fb950}
+.gppl-dark svg [fill="#1a7f37"]{fill:#3fb950}
+.gppl-dark svg [fill="#0a5cff"]{fill:#5b93ff}
+.gppl-dark svg [stroke="#0a5cff"]{stroke:#5b93ff}
+.gppl-dark svg [fill="#e6261f"]{fill:#ff6a61}
+.gppl-dark svg [stroke="#e6261f"]{stroke:#ff6a61}
+.gppl-dark svg [fill="#00915a"]{fill:#35c488}
+.gppl-dark svg [stroke="#00915a"]{stroke:#35c488}
+.gppl-dark svg [fill="#c47f00"]{fill:#ffb400}
+.gppl-dark svg [stroke="#c47f00"]{stroke:#ffb400}
+.gppl-dark svg [fill="#8a3ffc"]{fill:#b58cff}
+.gppl-dark svg [stroke="#8a3ffc"]{stroke:#b58cff}
+.gppl-dark svg [fill="#00889e"]{fill:#3cc7dd}
+.gppl-dark svg [stroke="#00889e"]{stroke:#3cc7dd}
+</style><img alt="The structure of the model" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxODEuOCIgaGVpZ2h0PSIzNTIuMCIgdmlld0JveD0iLTEyLjAgLTEyLjAgMTgxLjggMzUyLjAiIGZvbnQtZmFtaWx5PSJ1aS1tb25vc3BhY2UsU0ZNb25vLVJlZ3VsYXIsTWVubG8sbW9ub3NwYWNlIj48cmVjdCB4PSItMTIuMCIgeT0iLTEyLjAiIHdpZHRoPSIxODEuOCIgaGVpZ2h0PSIzNTIuMCIgZmlsbD0iI2ZmZmZmZiIvPjxkZWZzPjxtYXJrZXIgaWQ9ImdwcGwtYXJyb3ciIHZpZXdCb3g9IjAgMCA4IDgiIHJlZlg9IjciIHJlZlk9IjQiIG1hcmtlcldpZHRoPSI3IiBtYXJrZXJIZWlnaHQ9IjciIG9yaWVudD0iYXV0byI+PHBhdGggZD0iTTAsMEw4LDRMMCw4eiIgZmlsbD0iIzZlNzc4MSIvPjwvbWFya2VyPjxtYXJrZXIgaWQ9ImdwcGwtZWFybGllciIgdmlld0JveD0iMCAwIDggOCIgcmVmWD0iNyIgcmVmWT0iNCIgbWFya2VyV2lkdGg9IjciIG1hcmtlckhlaWdodD0iNyIgb3JpZW50PSJhdXRvIj48cGF0aCBkPSJNMCwwTDgsNEwwLDh6IiBmaWxsPSIjODI1MGRmIi8+PC9tYXJrZXI+PG1hcmtlciBpZD0iZ3BwbC1saW5rIiB2aWV3Qm94PSIwIDAgOCA4IiByZWZYPSI3IiByZWZZPSI0IiBtYXJrZXJXaWR0aD0iNyIgbWFya2VySGVpZ2h0PSI3IiBvcmllbnQ9ImF1dG8iPjxwYXRoIGQ9Ik0wLDBMOCw0TDAsOHoiIGZpbGw9IiMxYTdmMzciLz48L21hcmtlcj48L2RlZnM+PHBhdGggZGF0YS1mcm9tPSIxIiBkYXRhLXRvPSIzIiBkPSJNNzcuOSw0NC4wQzc3LjksNzQuMCA3Ny45LDc0LjAgNzcuOSwxMDQuMCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjNmU3NzgxIiBtYXJrZXItZW5kPSJ1cmwoI2dwcGwtYXJyb3cpIi8+PHBhdGggZGF0YS1mcm9tPSIyIiBkYXRhLXRvPSI0IiBkPSJNNzcuOSwyMzguMEM3Ny45LDI2OC4wIDc3LjksMjY4LjAgNzcuOSwyOTguMCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjNmU3NzgxIiBtYXJrZXItZW5kPSJ1cmwoI2dwcGwtYXJyb3cpIi8+PHBhdGggZGF0YS1mcm9tPSIzIiBkYXRhLXRvPSIyIiBkPSJNNzcuOSwxMzQuMEM3Ny45LDE2NC4wIDc3LjksMTY0LjAgNzcuOSwxOTQuMCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjNmU3NzgxIiBtYXJrZXItZW5kPSJ1cmwoI2dwcGwtYXJyb3cpIi8+PHRleHQgeD0iNzcuOSIgeT0iMTgzLjAiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTAuMCIgZmlsbD0iIzU3NjA2YSIgc3Ryb2tlPSIjZmZmZmZmIiBzdHJva2Utd2lkdGg9IjQiIHBhaW50LW9yZGVyPSJzdHJva2UiPs68PC90ZXh0PjxnIGRhdGEtbm9kZT0iMSI+PHRpdGxlPnggfiBOb3JtYWwobWVhbiA9IDAuMCwgdmFyID0gMS4wKTwvdGl0bGU+PHJlY3QgeD0iMC4wIiB5PSIwLjAiIHdpZHRoPSIxNTUuOCIgaGVpZ2h0PSI0NC4wIiByeD0iNC4wIiBmaWxsPSIjZGRmNGZmIiBzdHJva2U9IiMwOTY5ZGEiIG9wYWNpdHk9IjEiLz48dGV4dCB4PSI3Ny45IiB5PSIxOS4wIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjEyLjAiIGZpbGw9IiMxZjIzMjgiPk5vcm1hbE1lYW5WYXJpYW5jZTwvdGV4dD48dGV4dCB4PSI3Ny45IiB5PSIzMy4wIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjEwLjUiIGZpbGw9IiM1NzYwNmEiPs68ID0gMC4wLCB2ID0gMS4wPC90ZXh0PjwvZz48ZyBkYXRhLW5vZGU9IjIiPjx0aXRsZT55IH4gTm9ybWFsKG1lYW4gPSB4LCB2YXIgPSAxLjApPC90aXRsZT48cmVjdCB4PSIwLjAiIHk9IjE5NC4wIiB3aWR0aD0iMTU1LjgiIGhlaWdodD0iNDQuMCIgcng9IjQuMCIgZmlsbD0iI2RkZjRmZiIgc3Ryb2tlPSIjMDk2OWRhIiBvcGFjaXR5PSIxIi8+PHRleHQgeD0iNzcuOSIgeT0iMjEzLjAiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTIuMCIgZmlsbD0iIzFmMjMyOCI+Tm9ybWFsTWVhblZhcmlhbmNlPC90ZXh0Pjx0ZXh0IHg9Ijc3LjkiIHk9IjIyNy4wIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjEwLjUiIGZpbGw9IiM1NzYwNmEiPnYgPSAxLjA8L3RleHQ+PC9nPjxnIGRhdGEtbm9kZT0iMyI+PHRpdGxlPng8L3RpdGxlPjxyZWN0IHg9IjU1LjkiIHk9IjEwNC4wIiB3aWR0aD0iNDQuMCIgaGVpZ2h0PSIzMC4wIiByeD0iMTUuMCIgZmlsbD0iI2ZmZmZmZiIgc3Ryb2tlPSIjMWYyMzI4IiBvcGFjaXR5PSIxIi8+PHRleHQgeD0iNzcuOSIgeT0iMTIzLjAiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTIuMCIgZmlsbD0iIzFmMjMyOCI+eDwvdGV4dD48L2c+PGcgZGF0YS1ub2RlPSI0Ij48dGl0bGU+eTwvdGl0bGU+PHJlY3QgeD0iNTUuOSIgeT0iMjk4LjAiIHdpZHRoPSI0NC4wIiBoZWlnaHQ9IjMwLjAiIHJ4PSIxNS4wIiBmaWxsPSIjZDBkN2RlIiBzdHJva2U9IiMxZjIzMjgiIG9wYWNpdHk9IjEiLz48dGV4dCB4PSI3Ny45IiB5PSIzMTcuMCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxMi4wIiBmaWxsPSIjMWYyMzI4Ij55PC90ZXh0PjwvZz48L3N2Zz4="><script>(function(){
+const root=document.getElementById("gppl-view-110-e0c7d61abd79cbfa");if(!root||root.classList.contains("gppl-live"))return;
+const img=root.querySelector("img");const code=new TextDecoder().decode(Uint8Array.from(atob(img.src.split(",")[1]),c=>c.charCodeAt(0)));
+const parsed=new DOMParser().parseFromString(code,"image/svg+xml");if(parsed.querySelector("parsererror"))return;
+const svg=document.importNode(parsed.documentElement,true);
+svg.querySelectorAll("marker").forEach(m=>{const id=m.id,own=id+"-gppl-view-110-e0c7d61abd79cbfa";m.id=own;svg.querySelectorAll(`[marker-end="url(#${id})"]`).forEach(e=>e.setAttribute("marker-end",`url(#${own})`))});
+svg.setAttribute("role","group");svg.setAttribute("aria-label",img.alt+". Arrow keys move the picture, + and - zoom, 0 shows the complete model.");svg.setAttribute("tabindex","0");
+img.replaceWith(svg);
+const parts=[...svg.querySelectorAll("[data-constraints]")],splitTitle="Cut each factor into the clusters of the constraints";let cutted=false;
+const split=()=>{cutted=!cutted;parts.forEach(e=>{if((e.dataset.constraints==="clusters")===cutted)e.removeAttribute("display");else e.setAttribute("display","none")});
+const e=root.querySelector("[data-act=split]");e.textContent=cutted?"Areas":"Clusters";e.title=cutted?"Show the variables that stay joint as areas":splitTitle;e.setAttribute("aria-label",e.title);bar()};
+const tools=document.createElement("div");tools.className="gppl-tools";root.appendChild(tools);
+[["in","+","Zoom in (Ctrl or ⌘ and scroll)"],["out","−","Zoom out"],["fit","Fit","Show the complete model"],["save","↓ SVG","Download the complete picture as an SVG file"],...(parts.length?[["split","Clusters",splitTitle]]:[])].forEach(([act,text,title])=>{
+const e=document.createElement("button");e.dataset.act=act;e.textContent=text;e.title=title;e.setAttribute("aria-label",title);tools.appendChild(e)});
+const b=svg.viewBox.baseVal;const home={x:b.x,y:b.y,w:b.width,h:b.height};let v={...home};
+const height=Math.min(home.h,560);root.style.height=height+"px";root.classList.add("gppl-live");
+const draw=()=>svg.setAttribute("viewBox",[v.x,v.y,v.w,v.h].join(" "));
+const paint=document.createElement("canvas").getContext("2d",{willReadFrequently:true});const page=new AbortController(),watch=[];
+const theme=()=>{if(!root.isConnected){page.abort();watch.forEach(o=>o.disconnect());return}
+paint.fillStyle=getComputedStyle(root.parentElement).color;paint.fillRect(0,0,1,1);const [r,g,b]=paint.getImageData(0,0,1,1).data;root.classList.toggle("gppl-dark",.299*r+.587*g+.114*b>140)};
+const later=()=>{theme();setTimeout(theme,300)};
+theme();addEventListener("load",later,{signal:page.signal});matchMedia("(prefers-color-scheme: dark)").addEventListener("change",later,{signal:page.signal});
+[document.documentElement,document.body].forEach(e=>{const o=new MutationObserver(later);o.observe(e,{attributes:true});watch.push(o)});
+const bar=()=>{root.classList.remove("gppl-bar");const t=root.querySelector(".gppl-tools").getBoundingClientRect();if(!t.width)return;const hit=(l,o,r,b)=>r>t.left-6&&l<t.right+6&&b>t.top-6&&o<t.bottom+6;
+const covered=e=>{if(!e.dataset.from){const r=e.getBoundingClientRect();return hit(r.left,r.top,r.right,r.bottom)}const m=e.getScreenCTM(),n=e.getTotalLength();for(let i=0;i<=60;i++){const p=e.getPointAtLength(n*i/60).matrixTransform(m);if(hit(p.x,p.y,p.x,p.y))return true}return false};
+if([...svg.querySelectorAll("g[data-node],text,path[data-from]")].some(covered))root.classList.add("gppl-bar")};
+bar();addEventListener("load",bar,{signal:page.signal});
+const width=root.clientWidth,scale=0.7;if(width&&Math.min(width/home.w,height/home.h)<0.45){v={w:width/scale,h:height/scale,x:0,y:home.y};v.x=home.w<v.w?home.x+(home.w-v.w)/2:home.x;draw()}
+const point=(x,y)=>{const m=svg.getScreenCTM().inverse();return{x:x*m.a+m.e,y:y*m.d+m.f}};
+const zoom=(k,p)=>{const w=Math.min(home.w*4,Math.max(Math.min(home.w/20,(root.clientWidth||home.w)/3),v.w*k));k=w/v.w;v={x:p.x-(p.x-v.x)*k,y:p.y-(p.y-v.y)*k,w:w,h:v.h*k};draw()};
+const center=()=>({x:v.x+v.w/2,y:v.y+v.h/2});
+const save=()=>{const s=svg.cloneNode(true);s.setAttribute("viewBox",[home.x,home.y,home.w,home.h].join(" "));s.setAttribute("width",home.w);s.setAttribute("height",home.h);
+s.style.background="#fff";s.querySelectorAll(".gppl-on").forEach(e=>e.classList.remove("gppl-on"));
+const url=URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(s)],{type:"image/svg+xml"}));
+const a=document.createElement("a");a.href=url;a.download="model.svg";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000)};
+const act={in:()=>zoom(1/1.3,center()),out:()=>zoom(1.3,center()),fit:()=>{v={...home};draw()},save:save,split:split};
+root.querySelectorAll("button").forEach(e=>e.addEventListener("click",()=>act[e.dataset.act]()));
+svg.addEventListener("wheel",e=>{if(!(e.ctrlKey||e.metaKey))return;e.preventDefault();zoom(Math.exp(Math.max(-60,Math.min(60,e.deltaY))*0.01),point(e.clientX,e.clientY))},{passive:false});
+svg.addEventListener("dblclick",e=>{e.preventDefault();zoom(e.shiftKey?1.6:1/1.6,point(e.clientX,e.clientY))});
+const fingers=new Map();let dragged=false;
+svg.addEventListener("pointerdown",e=>{if(e.button!==0)return;fingers.set(e.pointerId,{x:e.clientX,y:e.clientY});svg.setPointerCapture(e.pointerId);dragged=true;root.classList.add("gppl-drag")});
+svg.addEventListener("pointermove",e=>{const last=fingers.get(e.pointerId);if(!last)return;const now={x:e.clientX,y:e.clientY};
+if(fingers.size===1){const s=svg.getScreenCTM().a;v.x-=(now.x-last.x)/s;v.y-=(now.y-last.y)/s;draw()}
+else{const other=[...fingers].find(([id])=>id!==e.pointerId)[1],far=p=>Math.hypot(p.x-other.x,p.y-other.y);if(far(now)>0)zoom(far(last)/far(now),point((now.x+other.x)/2,(now.y+other.y)/2))}
+fingers.set(e.pointerId,now)});
+const stop=e=>{fingers.delete(e.pointerId);if(!fingers.size){dragged=false;root.classList.remove("gppl-drag")}};svg.addEventListener("pointerup",stop);svg.addEventListener("pointercancel",stop);
+const move=(x,y)=>()=>{v.x+=x*v.w/10;v.y+=y*v.h/10;draw()};
+const keys={ArrowLeft:move(-1,0),ArrowRight:move(1,0),ArrowUp:move(0,-1),ArrowDown:move(0,1),"+":act.in,"=":act.in,"-":act.out,"0":act.fit};
+svg.addEventListener("keydown",e=>{if(e.ctrlKey||e.metaKey||e.altKey||!keys[e.key])return;e.preventDefault();e.stopPropagation();keys[e.key]()});
+const note=document.createElement("div");note.className="gppl-note";note.setAttribute("role","status");root.appendChild(note);
+const tell=text=>{note.textContent=text;note.classList.toggle("gppl-on",!!text)};
+svg.querySelectorAll("[data-mark]").forEach(m=>{const text=m.querySelector("title").textContent;m.setAttribute("tabindex","0");m.setAttribute("role","note");m.setAttribute("aria-label",text);
+m.addEventListener("focus",()=>tell(text));m.addEventListener("blur",()=>tell(""));m.addEventListener("pointerup",()=>tell(text))});
+const nodes=svg.querySelectorAll("[data-node]"),edges=svg.querySelectorAll("[data-from]");
+nodes.forEach(n=>{const i=n.dataset.node;
+n.addEventListener("mouseenter",()=>{if(dragged)return;const on=new Set([i]);edges.forEach(e=>{const t=e.dataset.from===i||e.dataset.to===i;e.classList.toggle("gppl-on",t);if(t){on.add(e.dataset.from);on.add(e.dataset.to)}});nodes.forEach(m=>m.classList.toggle("gppl-on",on.has(m.dataset.node)));root.classList.add("gppl-focus")});
+n.addEventListener("mouseleave",()=>root.classList.remove("gppl-focus"))});
+})();
+</script></div><div class="admonition is-info" id="Note-224bdb4430a89444"><header class="admonition-header">Note<a class="admonition-anchor" href="#Note-224bdb4430a89444" title="Permalink"></a></header><div class="admonition-body"><p>The first invocation is typically slower due to Julia&#39;s JIT compilation.</p></div></div><p><strong>Data Validation</strong>: Session logging helps track data characteristics:</p><pre><code class="language-julia hljs">using RxInfer
+
+@model function simple_model(y)
+    x ~ Normal(mean = 0.0, var = 1.0)
+    y ~ Normal(mean = x, var = 1.0)
+end
+
+session = RxInfer.create_session()
+result = infer(model = simple_model(), data = (y = 1.0,), session = session)
+
+stats = RxInfer.get_session_stats(session, :inference)
+latest_invoke = stats.invokes[end]
+
+# Check data properties
+for entry in latest_invoke.context[:data]
+    println(&quot;Variable: $(entry.name)&quot;)
+    println(&quot;Type: $(entry.type)&quot;)
+end</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">Variable: y
+Type: Float64</code></pre><p>The structure of this model:</p><pre><code class="language-julia hljs">result.model.structure</code></pre><div class="gppl-view" id="gppl-view-111-210f240a09a52477"><style>.gppl-view{position:relative;border:1px solid #d0d7de;border-radius:8px;background:#fff;overflow:hidden;max-width:100%}
+.gppl-view svg,.gppl-view img{display:block;max-width:100%;margin:0 auto}
+.gppl-view.gppl-live svg{width:100%;height:100%;cursor:grab;touch-action:pan-y;user-select:none;-webkit-user-select:none}
+.gppl-view.gppl-drag svg{cursor:grabbing}
+.gppl-view .gppl-tools{display:none;position:absolute;top:8px;right:8px;gap:4px}
+.gppl-view.gppl-live .gppl-tools{display:flex}
+.gppl-view.gppl-bar{padding-top:40px}
+.gppl-view svg:focus-visible{outline:2px solid #0969da;outline-offset:-2px}
+.gppl-view .gppl-note{display:none;position:absolute;left:8px;right:8px;bottom:8px;padding:6px 10px;font:13px/1.4 system-ui,sans-serif;white-space:pre-wrap;color:#1f2328;background:#f6f8fa;border:1px solid #d0d7de;border-radius:6px}
+.gppl-view .gppl-note.gppl-on{display:block}
+.gppl-view .gppl-tools button{all:unset;box-sizing:border-box;min-width:28px;height:28px;padding:0 7px;text-align:center;line-height:26px;font:14px/26px system-ui,sans-serif;color:#1f2328;background:#f6f8fa;border:1px solid #d0d7de;border-radius:6px;cursor:pointer}
+.gppl-view .gppl-tools button:hover{background:#eaeef2}
+.gppl-view .gppl-tools button:focus-visible{outline:2px solid #0969da}
+.gppl-view [data-node],.gppl-view [data-from]{transition:opacity .12s}
+.gppl-view.gppl-focus [data-node]:not(.gppl-on),.gppl-view.gppl-focus [data-from]:not(.gppl-on){opacity:.18}
+.gppl-view.gppl-dark{background:#0d1117;border-color:#30363d}
+.gppl-dark .gppl-note{color:#e6edf3;background:#21262d;border-color:#30363d}
+.gppl-dark .gppl-tools button{color:#e6edf3;background:#21262d;border-color:#30363d}
+.gppl-dark .gppl-tools button:hover{background:#30363d}
+.gppl-dark svg [fill="#ffffff"]:not(text){fill:#0d1117}
+.gppl-dark svg [stroke="#ffffff"]{stroke:#0d1117}
+.gppl-dark svg [fill="#ddf4ff"]{fill:#0c2d4a}
+.gppl-dark svg [stroke="#0969da"]{stroke:#4493f8}
+.gppl-dark svg [fill="#d0d7de"]{fill:#3d444d}
+.gppl-dark svg [stroke="#1f2328"]{stroke:#c9d1d9}
+.gppl-dark svg [fill="#1f2328"]{fill:#e6edf3}
+.gppl-dark svg [fill="#57606a"]{fill:#9198a1}
+.gppl-dark svg [stroke="#8d96a0"]{stroke:#656c76}
+.gppl-dark svg [stroke="#6e7781"]{stroke:#8b949e}
+.gppl-dark svg [fill="#6e7781"]{fill:#8b949e}
+.gppl-dark svg [stroke="#8250df"]{stroke:#ab7df8}
+.gppl-dark svg [fill="#8250df"]{fill:#ab7df8}
+.gppl-dark svg [fill="#fff1e5"]{fill:#4a2a10}
+.gppl-dark svg [fill="#bc4c00"]{fill:#ffa657}
+.gppl-dark svg [stroke="#bc4c00"]{stroke:#ffa657}
+.gppl-dark svg [fill="#ffeff7"]{fill:#42182f}
+.gppl-dark svg [fill="#bf3989"]{fill:#ff8bc7}
+.gppl-dark svg [stroke="#bf3989"]{stroke:#ff8bc7}
+.gppl-dark svg [stroke="#1a7f37"]{stroke:#3fb950}
+.gppl-dark svg [fill="#1a7f37"]{fill:#3fb950}
+.gppl-dark svg [fill="#0a5cff"]{fill:#5b93ff}
+.gppl-dark svg [stroke="#0a5cff"]{stroke:#5b93ff}
+.gppl-dark svg [fill="#e6261f"]{fill:#ff6a61}
+.gppl-dark svg [stroke="#e6261f"]{stroke:#ff6a61}
+.gppl-dark svg [fill="#00915a"]{fill:#35c488}
+.gppl-dark svg [stroke="#00915a"]{stroke:#35c488}
+.gppl-dark svg [fill="#c47f00"]{fill:#ffb400}
+.gppl-dark svg [stroke="#c47f00"]{stroke:#ffb400}
+.gppl-dark svg [fill="#8a3ffc"]{fill:#b58cff}
+.gppl-dark svg [stroke="#8a3ffc"]{stroke:#b58cff}
+.gppl-dark svg [fill="#00889e"]{fill:#3cc7dd}
+.gppl-dark svg [stroke="#00889e"]{stroke:#3cc7dd}
+</style><img alt="The structure of the model" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxODEuOCIgaGVpZ2h0PSIzNTIuMCIgdmlld0JveD0iLTEyLjAgLTEyLjAgMTgxLjggMzUyLjAiIGZvbnQtZmFtaWx5PSJ1aS1tb25vc3BhY2UsU0ZNb25vLVJlZ3VsYXIsTWVubG8sbW9ub3NwYWNlIj48cmVjdCB4PSItMTIuMCIgeT0iLTEyLjAiIHdpZHRoPSIxODEuOCIgaGVpZ2h0PSIzNTIuMCIgZmlsbD0iI2ZmZmZmZiIvPjxkZWZzPjxtYXJrZXIgaWQ9ImdwcGwtYXJyb3ciIHZpZXdCb3g9IjAgMCA4IDgiIHJlZlg9IjciIHJlZlk9IjQiIG1hcmtlcldpZHRoPSI3IiBtYXJrZXJIZWlnaHQ9IjciIG9yaWVudD0iYXV0byI+PHBhdGggZD0iTTAsMEw4LDRMMCw4eiIgZmlsbD0iIzZlNzc4MSIvPjwvbWFya2VyPjxtYXJrZXIgaWQ9ImdwcGwtZWFybGllciIgdmlld0JveD0iMCAwIDggOCIgcmVmWD0iNyIgcmVmWT0iNCIgbWFya2VyV2lkdGg9IjciIG1hcmtlckhlaWdodD0iNyIgb3JpZW50PSJhdXRvIj48cGF0aCBkPSJNMCwwTDgsNEwwLDh6IiBmaWxsPSIjODI1MGRmIi8+PC9tYXJrZXI+PG1hcmtlciBpZD0iZ3BwbC1saW5rIiB2aWV3Qm94PSIwIDAgOCA4IiByZWZYPSI3IiByZWZZPSI0IiBtYXJrZXJXaWR0aD0iNyIgbWFya2VySGVpZ2h0PSI3IiBvcmllbnQ9ImF1dG8iPjxwYXRoIGQ9Ik0wLDBMOCw0TDAsOHoiIGZpbGw9IiMxYTdmMzciLz48L21hcmtlcj48L2RlZnM+PHBhdGggZGF0YS1mcm9tPSIxIiBkYXRhLXRvPSIzIiBkPSJNNzcuOSw0NC4wQzc3LjksNzQuMCA3Ny45LDc0LjAgNzcuOSwxMDQuMCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjNmU3NzgxIiBtYXJrZXItZW5kPSJ1cmwoI2dwcGwtYXJyb3cpIi8+PHBhdGggZGF0YS1mcm9tPSIyIiBkYXRhLXRvPSI0IiBkPSJNNzcuOSwyMzguMEM3Ny45LDI2OC4wIDc3LjksMjY4LjAgNzcuOSwyOTguMCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjNmU3NzgxIiBtYXJrZXItZW5kPSJ1cmwoI2dwcGwtYXJyb3cpIi8+PHBhdGggZGF0YS1mcm9tPSIzIiBkYXRhLXRvPSIyIiBkPSJNNzcuOSwxMzQuMEM3Ny45LDE2NC4wIDc3LjksMTY0LjAgNzcuOSwxOTQuMCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjNmU3NzgxIiBtYXJrZXItZW5kPSJ1cmwoI2dwcGwtYXJyb3cpIi8+PHRleHQgeD0iNzcuOSIgeT0iMTgzLjAiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTAuMCIgZmlsbD0iIzU3NjA2YSIgc3Ryb2tlPSIjZmZmZmZmIiBzdHJva2Utd2lkdGg9IjQiIHBhaW50LW9yZGVyPSJzdHJva2UiPs68PC90ZXh0PjxnIGRhdGEtbm9kZT0iMSI+PHRpdGxlPnggfiBOb3JtYWwobWVhbiA9IDAuMCwgdmFyID0gMS4wKTwvdGl0bGU+PHJlY3QgeD0iMC4wIiB5PSIwLjAiIHdpZHRoPSIxNTUuOCIgaGVpZ2h0PSI0NC4wIiByeD0iNC4wIiBmaWxsPSIjZGRmNGZmIiBzdHJva2U9IiMwOTY5ZGEiIG9wYWNpdHk9IjEiLz48dGV4dCB4PSI3Ny45IiB5PSIxOS4wIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjEyLjAiIGZpbGw9IiMxZjIzMjgiPk5vcm1hbE1lYW5WYXJpYW5jZTwvdGV4dD48dGV4dCB4PSI3Ny45IiB5PSIzMy4wIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjEwLjUiIGZpbGw9IiM1NzYwNmEiPs68ID0gMC4wLCB2ID0gMS4wPC90ZXh0PjwvZz48ZyBkYXRhLW5vZGU9IjIiPjx0aXRsZT55IH4gTm9ybWFsKG1lYW4gPSB4LCB2YXIgPSAxLjApPC90aXRsZT48cmVjdCB4PSIwLjAiIHk9IjE5NC4wIiB3aWR0aD0iMTU1LjgiIGhlaWdodD0iNDQuMCIgcng9IjQuMCIgZmlsbD0iI2RkZjRmZiIgc3Ryb2tlPSIjMDk2OWRhIiBvcGFjaXR5PSIxIi8+PHRleHQgeD0iNzcuOSIgeT0iMjEzLjAiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTIuMCIgZmlsbD0iIzFmMjMyOCI+Tm9ybWFsTWVhblZhcmlhbmNlPC90ZXh0Pjx0ZXh0IHg9Ijc3LjkiIHk9IjIyNy4wIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjEwLjUiIGZpbGw9IiM1NzYwNmEiPnYgPSAxLjA8L3RleHQ+PC9nPjxnIGRhdGEtbm9kZT0iMyI+PHRpdGxlPng8L3RpdGxlPjxyZWN0IHg9IjU1LjkiIHk9IjEwNC4wIiB3aWR0aD0iNDQuMCIgaGVpZ2h0PSIzMC4wIiByeD0iMTUuMCIgZmlsbD0iI2ZmZmZmZiIgc3Ryb2tlPSIjMWYyMzI4IiBvcGFjaXR5PSIxIi8+PHRleHQgeD0iNzcuOSIgeT0iMTIzLjAiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTIuMCIgZmlsbD0iIzFmMjMyOCI+eDwvdGV4dD48L2c+PGcgZGF0YS1ub2RlPSI0Ij48dGl0bGU+eTwvdGl0bGU+PHJlY3QgeD0iNTUuOSIgeT0iMjk4LjAiIHdpZHRoPSI0NC4wIiBoZWlnaHQ9IjMwLjAiIHJ4PSIxNS4wIiBmaWxsPSIjZDBkN2RlIiBzdHJva2U9IiMxZjIzMjgiIG9wYWNpdHk9IjEiLz48dGV4dCB4PSI3Ny45IiB5PSIzMTcuMCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxMi4wIiBmaWxsPSIjMWYyMzI4Ij55PC90ZXh0PjwvZz48L3N2Zz4="><script>(function(){
+const root=document.getElementById("gppl-view-111-210f240a09a52477");if(!root||root.classList.contains("gppl-live"))return;
+const img=root.querySelector("img");const code=new TextDecoder().decode(Uint8Array.from(atob(img.src.split(",")[1]),c=>c.charCodeAt(0)));
+const parsed=new DOMParser().parseFromString(code,"image/svg+xml");if(parsed.querySelector("parsererror"))return;
+const svg=document.importNode(parsed.documentElement,true);
+svg.querySelectorAll("marker").forEach(m=>{const id=m.id,own=id+"-gppl-view-111-210f240a09a52477";m.id=own;svg.querySelectorAll(`[marker-end="url(#${id})"]`).forEach(e=>e.setAttribute("marker-end",`url(#${own})`))});
+svg.setAttribute("role","group");svg.setAttribute("aria-label",img.alt+". Arrow keys move the picture, + and - zoom, 0 shows the complete model.");svg.setAttribute("tabindex","0");
+img.replaceWith(svg);
+const parts=[...svg.querySelectorAll("[data-constraints]")],splitTitle="Cut each factor into the clusters of the constraints";let cutted=false;
+const split=()=>{cutted=!cutted;parts.forEach(e=>{if((e.dataset.constraints==="clusters")===cutted)e.removeAttribute("display");else e.setAttribute("display","none")});
+const e=root.querySelector("[data-act=split]");e.textContent=cutted?"Areas":"Clusters";e.title=cutted?"Show the variables that stay joint as areas":splitTitle;e.setAttribute("aria-label",e.title);bar()};
+const tools=document.createElement("div");tools.className="gppl-tools";root.appendChild(tools);
+[["in","+","Zoom in (Ctrl or ⌘ and scroll)"],["out","−","Zoom out"],["fit","Fit","Show the complete model"],["save","↓ SVG","Download the complete picture as an SVG file"],...(parts.length?[["split","Clusters",splitTitle]]:[])].forEach(([act,text,title])=>{
+const e=document.createElement("button");e.dataset.act=act;e.textContent=text;e.title=title;e.setAttribute("aria-label",title);tools.appendChild(e)});
+const b=svg.viewBox.baseVal;const home={x:b.x,y:b.y,w:b.width,h:b.height};let v={...home};
+const height=Math.min(home.h,560);root.style.height=height+"px";root.classList.add("gppl-live");
+const draw=()=>svg.setAttribute("viewBox",[v.x,v.y,v.w,v.h].join(" "));
+const paint=document.createElement("canvas").getContext("2d",{willReadFrequently:true});const page=new AbortController(),watch=[];
+const theme=()=>{if(!root.isConnected){page.abort();watch.forEach(o=>o.disconnect());return}
+paint.fillStyle=getComputedStyle(root.parentElement).color;paint.fillRect(0,0,1,1);const [r,g,b]=paint.getImageData(0,0,1,1).data;root.classList.toggle("gppl-dark",.299*r+.587*g+.114*b>140)};
+const later=()=>{theme();setTimeout(theme,300)};
+theme();addEventListener("load",later,{signal:page.signal});matchMedia("(prefers-color-scheme: dark)").addEventListener("change",later,{signal:page.signal});
+[document.documentElement,document.body].forEach(e=>{const o=new MutationObserver(later);o.observe(e,{attributes:true});watch.push(o)});
+const bar=()=>{root.classList.remove("gppl-bar");const t=root.querySelector(".gppl-tools").getBoundingClientRect();if(!t.width)return;const hit=(l,o,r,b)=>r>t.left-6&&l<t.right+6&&b>t.top-6&&o<t.bottom+6;
+const covered=e=>{if(!e.dataset.from){const r=e.getBoundingClientRect();return hit(r.left,r.top,r.right,r.bottom)}const m=e.getScreenCTM(),n=e.getTotalLength();for(let i=0;i<=60;i++){const p=e.getPointAtLength(n*i/60).matrixTransform(m);if(hit(p.x,p.y,p.x,p.y))return true}return false};
+if([...svg.querySelectorAll("g[data-node],text,path[data-from]")].some(covered))root.classList.add("gppl-bar")};
+bar();addEventListener("load",bar,{signal:page.signal});
+const width=root.clientWidth,scale=0.7;if(width&&Math.min(width/home.w,height/home.h)<0.45){v={w:width/scale,h:height/scale,x:0,y:home.y};v.x=home.w<v.w?home.x+(home.w-v.w)/2:home.x;draw()}
+const point=(x,y)=>{const m=svg.getScreenCTM().inverse();return{x:x*m.a+m.e,y:y*m.d+m.f}};
+const zoom=(k,p)=>{const w=Math.min(home.w*4,Math.max(Math.min(home.w/20,(root.clientWidth||home.w)/3),v.w*k));k=w/v.w;v={x:p.x-(p.x-v.x)*k,y:p.y-(p.y-v.y)*k,w:w,h:v.h*k};draw()};
+const center=()=>({x:v.x+v.w/2,y:v.y+v.h/2});
+const save=()=>{const s=svg.cloneNode(true);s.setAttribute("viewBox",[home.x,home.y,home.w,home.h].join(" "));s.setAttribute("width",home.w);s.setAttribute("height",home.h);
+s.style.background="#fff";s.querySelectorAll(".gppl-on").forEach(e=>e.classList.remove("gppl-on"));
+const url=URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(s)],{type:"image/svg+xml"}));
+const a=document.createElement("a");a.href=url;a.download="model.svg";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000)};
+const act={in:()=>zoom(1/1.3,center()),out:()=>zoom(1.3,center()),fit:()=>{v={...home};draw()},save:save,split:split};
+root.querySelectorAll("button").forEach(e=>e.addEventListener("click",()=>act[e.dataset.act]()));
+svg.addEventListener("wheel",e=>{if(!(e.ctrlKey||e.metaKey))return;e.preventDefault();zoom(Math.exp(Math.max(-60,Math.min(60,e.deltaY))*0.01),point(e.clientX,e.clientY))},{passive:false});
+svg.addEventListener("dblclick",e=>{e.preventDefault();zoom(e.shiftKey?1.6:1/1.6,point(e.clientX,e.clientY))});
+const fingers=new Map();let dragged=false;
+svg.addEventListener("pointerdown",e=>{if(e.button!==0)return;fingers.set(e.pointerId,{x:e.clientX,y:e.clientY});svg.setPointerCapture(e.pointerId);dragged=true;root.classList.add("gppl-drag")});
+svg.addEventListener("pointermove",e=>{const last=fingers.get(e.pointerId);if(!last)return;const now={x:e.clientX,y:e.clientY};
+if(fingers.size===1){const s=svg.getScreenCTM().a;v.x-=(now.x-last.x)/s;v.y-=(now.y-last.y)/s;draw()}
+else{const other=[...fingers].find(([id])=>id!==e.pointerId)[1],far=p=>Math.hypot(p.x-other.x,p.y-other.y);if(far(now)>0)zoom(far(last)/far(now),point((now.x+other.x)/2,(now.y+other.y)/2))}
+fingers.set(e.pointerId,now)});
+const stop=e=>{fingers.delete(e.pointerId);if(!fingers.size){dragged=false;root.classList.remove("gppl-drag")}};svg.addEventListener("pointerup",stop);svg.addEventListener("pointercancel",stop);
+const move=(x,y)=>()=>{v.x+=x*v.w/10;v.y+=y*v.h/10;draw()};
+const keys={ArrowLeft:move(-1,0),ArrowRight:move(1,0),ArrowUp:move(0,-1),ArrowDown:move(0,1),"+":act.in,"=":act.in,"-":act.out,"0":act.fit};
+svg.addEventListener("keydown",e=>{if(e.ctrlKey||e.metaKey||e.altKey||!keys[e.key])return;e.preventDefault();e.stopPropagation();keys[e.key]()});
+const note=document.createElement("div");note.className="gppl-note";note.setAttribute("role","status");root.appendChild(note);
+const tell=text=>{note.textContent=text;note.classList.toggle("gppl-on",!!text)};
+svg.querySelectorAll("[data-mark]").forEach(m=>{const text=m.querySelector("title").textContent;m.setAttribute("tabindex","0");m.setAttribute("role","note");m.setAttribute("aria-label",text);
+m.addEventListener("focus",()=>tell(text));m.addEventListener("blur",()=>tell(""));m.addEventListener("pointerup",()=>tell(text))});
+const nodes=svg.querySelectorAll("[data-node]"),edges=svg.querySelectorAll("[data-from]");
+nodes.forEach(n=>{const i=n.dataset.node;
+n.addEventListener("mouseenter",()=>{if(dragged)return;const on=new Set([i]);edges.forEach(e=>{const t=e.dataset.from===i||e.dataset.to===i;e.classList.toggle("gppl-on",t);if(t){on.add(e.dataset.from);on.add(e.dataset.to)}});nodes.forEach(m=>m.classList.toggle("gppl-on",on.has(m.dataset.node)));root.classList.add("gppl-focus")});
+n.addEventListener("mouseleave",()=>root.classList.remove("gppl-focus"))});
+})();
+</script></div><h2 id="Session-Summary"><a class="docs-heading-anchor" href="#Session-Summary">Session Summary</a><a id="Session-Summary-1"></a><a class="docs-heading-anchor-permalink" href="#Session-Summary" title="Permalink"></a></h2><p>You can view a tabular summary of these statistics at any time to understand how your inference tasks are performing:</p><div class="admonition is-info" id="Note-663e6091faf4a3e5"><header class="admonition-header">Note<a class="admonition-anchor" href="#Note-663e6091faf4a3e5" title="Permalink"></a></header><div class="admonition-body"><p>Session statistics below are collected during the documentation build.</p></div></div><p>The main function for viewing session statistics is <code>summarize_session</code>:</p><article><details class="docstring" open="true"><summary id="RxInfer.summarize_session"><a class="docstring-binding" href="#RxInfer.summarize_session"><code>RxInfer.summarize_session</code></a> — <span class="docstring-category">Function</span></summary><section><div><pre><code class="language-julia hljs">summarize_session([io::IO], session::Session, label::Symbol = :inference; n_last = 5)</code></pre><p>Print a concise summary of session statistics for invokes with the specified label. The default label is <code>:inference</code> which gathers statistics of the <code>infer</code> function calls.</p><div class="admonition is-info" id="Note-352569b4ae5da494"><header class="admonition-header">Note<a class="admonition-anchor" href="#Note-352569b4ae5da494" title="Permalink"></a></header><div class="admonition-body"><p>You may want to additionally install <code>PrettyTables.jl</code> package to see the nicely formatted output of the <code>summarize_session</code> function. It is not bundled with <code>RxInfer</code> by default, but, if installed manually, it makes the output more readable.</p></div></div></div><a class="docs-sourcelink" target="_blank" href="https://github.com/ReactiveBayes/RxInfer.jl/blob/3e28923db2db834d221065d61694754c82f340a8/src/session.jl#L365-L374">source</a></section></details></article><pre><code class="language-julia hljs"># Additionaly install `PrettyTables.jl` to see the nicely formatted output
+using PrettyTables
+
+RxInfer.summarize_session(; n_last = 25)</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">
+Session Summary (label: inference)
+Total invokes: 148
+Session invokes limit: 1000
+Success rate: 93.2%
+Failed invokes: 10
+Average execution time 1658.98ms (min: 0.0ms, max: 45709.0ms)
+Context keys: free_energy, allow_node_contraction, returnvars, showprogress, initialization, annotations, options, error, data, model_name, predictvars, historyvars, callbacks, datastream_type, meta, model, catch_exception, constraints, iterations, keephistory, autoupdates, fallback
+
+Inference specific:
+  Unique models: 51
+
+Last 25 invokes, use `n_last` keyword argument to see more or less.
+*  Note that benchmarking with `BenchmarkTools` or similar will pollute the session with test invokes.
+   It is advised to explicitly pass `session = nothing` when benchmarking code involving the `infer` function.
+
+Legend:
+  ✓ - Present/Success   ✗ - Absent/Failure   ⚠ - Error
+┌─────────────┬────────┬──────────┬─────────────────────────┬──────┬──────┬─────
+│          ID │ Status │ Duration │                   Model │ Cstr │ Meta │ In ⋯
+├─────────────┼────────┼──────────┼─────────────────────────┼──────┼──────┼─────
+│ b840ad2e... │      ✗ │    0.0ms │       problematic_model │    ✗ │    ✗ │    ⋯
+│ ed51ed14... │      ✓ │   34.0ms │            simple_model │    ✗ │    ✗ │    ⋯
+│ db39c8f8... │      ✓ │   32.0ms │          beta_bernoulli │    ✗ │    ✗ │    ⋯
+│ 0d44e157... │      ✓ │  254.0ms │   probit_model_per_node │    ✗ │    ✗ │    ⋯
+│ 621678ab... │      ✓ │ 1496.0ms │            probit_model │    ✗ │    ✗ │    ⋯
+│ 8caf8925... │      ✓ │ 3883.0ms │         nonlinear_model │    ✗ │    ✗ │    ⋯
+│ 2093071e... │      ✓ │ 2022.0ms │                   Model │    ✗ │    ✗ │    ⋯
+│ 39e56a8c... │      ✓ │ 1098.0ms │                   Model │    ✗ │    ✗ │    ⋯
+│ f32fa5d9... │      ✓ │   31.0ms │               coin_toss │    ✗ │    ✗ │    ⋯
+│ f7ffd1eb... │      ✓ │  954.0ms │              coin_model │    ✗ │    ✗ │    ⋯
+│ 5b1d2cf5... │      ✗ │    0.0ms │      normal_gamma_model │    ✗ │    ✗ │    ⋯
+│ c5d987bb... │      ✓ │ 1051.0ms │           my_coin_model │    ✗ │    ✗ │    ⋯
+│ 83af46a0... │      ✓ │  376.0ms │              coin_model │    ✗ │    ✗ │    ⋯
+│ d5b2f0bd... │      ✓ │  231.0ms │ binomial_model_per_node │    ✗ │    ✗ │    ⋯
+│ b9c86a5d... │      ✓ │ 3181.0ms │          binomial_model │    ✗ │    ✗ │    ⋯
+│ 3980d87d... │      ✓ │ 1273.0ms │  square_model_unscented │    ✗ │    ✗ │    ⋯
+│           ⋮ │      ⋮ │        ⋮ │                       ⋮ │    ⋮ │    ⋮ │    ⋱
+└─────────────┴────────┴──────────┴─────────────────────────┴──────┴──────┴─────
+                                                    3 columns and 9 rows omitted
+
+Tip: Share this session with `RxInfer.share_session_data()` to help improve RxInfer
+     and get better support when reporting issues.</code></pre><p>The summary includes:</p><ul><li>Total number of inference invocations and success rate</li><li>Execution time statistics (mean, min, max)</li><li>List of context keys present</li><li>Number of unique models used</li><li>Table of most recent invocations showing:<ul><li>Status (success/failed)</li><li>Duration in milliseconds</li><li>Model name</li><li>Data variables used</li></ul></li></ul><h2 id="Programmatic-Access"><a class="docs-heading-anchor" href="#Programmatic-Access">Programmatic Access</a><a id="Programmatic-Access-1"></a><a class="docs-heading-anchor-permalink" href="#Programmatic-Access" title="Permalink"></a></h2><p>If you need to access the statistics programmatically, use <code>get_session_stats</code>:</p><article><details class="docstring" open="true"><summary id="RxInfer.get_session_stats"><a class="docstring-binding" href="#RxInfer.get_session_stats"><code>RxInfer.get_session_stats</code></a> — <span class="docstring-category">Function</span></summary><section><div><pre><code class="language-julia hljs">get_session_stats(session::Session, label::Symbol = :inference)</code></pre><p>Get statistics for invokes with the specified label. If the label doesn&#39;t exist in the session, returns a new empty <code>SessionStats</code> instance.</p><p><strong>Arguments</strong></p><ul><li><code>session::Union{Nothing, Session}</code>: The session to get statistics from, or nothing</li><li><code>label::Symbol</code>: The label to get statistics for, defaults to :inference</li></ul></div><a class="docs-sourcelink" target="_blank" href="https://github.com/ReactiveBayes/RxInfer.jl/blob/3e28923db2db834d221065d61694754c82f340a8/src/session.jl#L444-L454">source</a></section></details></article><pre><code class="language-julia hljs">session = RxInfer.default_session()
+stats = RxInfer.get_session_stats(session, :inference)</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">SessionStats(id=c28d17f1-9c06-4f46-acc7-7b0007d8c616, label=:inference, total=148, success_rate=93.2%, invokes=148/1000)</code></pre><h2 id="Benchmarking-Considerations"><a class="docs-heading-anchor" href="#Benchmarking-Considerations">Benchmarking Considerations</a><a id="Benchmarking-Considerations-1"></a><a class="docs-heading-anchor-permalink" href="#Benchmarking-Considerations" title="Permalink"></a></h2><p>When benchmarking code that involves the <code>infer</code> function, it&#39;s important to be aware of session logging behavior:</p><h3 id="Why-Disable-Session-Logging-During-Benchmarking?"><a class="docs-heading-anchor" href="#Why-Disable-Session-Logging-During-Benchmarking?">Why Disable Session Logging During Benchmarking?</a><a id="Why-Disable-Session-Logging-During-Benchmarking?-1"></a><a class="docs-heading-anchor-permalink" href="#Why-Disable-Session-Logging-During-Benchmarking?" title="Permalink"></a></h3><ol><li><p><strong>Multiple Executions</strong>: Benchmarking tools like <code>BenchmarkTools.jl</code> execute the code multiple times to gather accurate performance metrics. Each execution is logged as a separate invoke in the session, which can quickly fill up the session buffer.</p></li><li><p><strong>Session Pollution</strong>: These benchmark runs can pollute your session history with test invocations, making it harder to track and analyze your actual inference calls.</p></li><li><p><strong>Performance Impact</strong>: While minimal, session logging does add some overhead to each <code>infer</code> call, which could affect benchmark results.</p></li></ol><h3 id="Best-Practices-2"><a class="docs-heading-anchor" href="#Best-Practices-2">Best Practices</a><a class="docs-heading-anchor-permalink" href="#Best-Practices-2" title="Permalink"></a></h3><p>To get accurate benchmarking results and maintain a clean session history:</p><pre><code class="language-julia hljs"># DON&#39;T: This will fill your session with benchmark invocations
+@benchmark infer(model = my_model, data = my_data)
+
+# DO: Explicitly disable session logging during benchmarking
+@benchmark infer(model = my_model, data = my_data, session = nothing)</code></pre><p>You can also temporarily disable session logging globally:</p><pre><code class="language-julia hljs"># Disable session logging
+previous_session = RxInfer.default_session()
+RxInfer.set_default_session!(nothing)
+# Run your benchmarks
+# ...
+# Re-enable session logging reusing the previous session
+RxInfer.set_default_session!(previous_session)</code></pre><p>or disable it explicitly:</p><pre><code class="language-julia hljs">RxInfer.disable_session_logging!() # works after Julia restart</code></pre><h1 id="Developers-Reference"><a class="docs-heading-anchor" href="#Developers-Reference">Developers Reference</a><a id="Developers-Reference-1"></a><a class="docs-heading-anchor-permalink" href="#Developers-Reference" title="Permalink"></a></h1><article><details class="docstring" open="true"><summary id="RxInfer.Session"><a class="docstring-binding" href="#RxInfer.Session"><code>RxInfer.Session</code></a> — <span class="docstring-category">Type</span></summary><section><div><pre><code class="language-julia hljs">Session</code></pre><p>A structure that maintains a log of RxInfer usage. Each session has a unique identifier and saves when it was created together with its environment.  The session maintains a dictionary of labeled statistics, each tracking a series of invocations (<code>SessionInvoke</code>)  and computing real-time statistics.</p><p><strong>Fields</strong></p><ul><li><code>id::UUID</code>: A unique identifier for the session</li><li><code>created_at::DateTime</code>: Timestamp when the session was created</li><li><code>environment::Dict{Symbol, Any}</code>: Information about the Julia &amp; RxInfer versions and system when the session was created</li><li><code>semaphore::Base.Semaphore</code>: Thread-safe semaphore for updating stats</li><li><code>stats::Dict{Symbol, SessionStats}</code>: Statistics per label</li></ul><p>The session logging is transparent and only collects non-sensitive information about calls. Users can inspect the session at any time using <code>get_current_session()</code> and reset it using <code>reset_session!()</code>.</p></div><a class="docs-sourcelink" target="_blank" href="https://github.com/ReactiveBayes/RxInfer.jl/blob/3e28923db2db834d221065d61694754c82f340a8/src/session.jl#L104-L121">source</a></section></details></article><article><details class="docstring" open="true"><summary id="RxInfer.with_session"><a class="docstring-binding" href="#RxInfer.with_session"><code>RxInfer.with_session</code></a> — <span class="docstring-category">Function</span></summary><section><div><pre><code class="language-julia hljs">with_session(f::F, session, label::Symbol) where {F}</code></pre><p>Execute function <code>f</code> within a session context with the specified label. If <code>session</code> is provided, logs execution details including timing and errors, and updates the session statistics for the given label. If <code>session</code> is <code>nothing</code>, executes <code>f</code> without logging.</p></div><a class="docs-sourcelink" target="_blank" href="https://github.com/ReactiveBayes/RxInfer.jl/blob/3e28923db2db834d221065d61694754c82f340a8/src/session.jl#L260-L266">source</a></section></details></article><article><details class="docstring" open="true"><summary id="RxInfer.append_invoke_context"><a class="docstring-binding" href="#RxInfer.append_invoke_context"><code>RxInfer.append_invoke_context</code></a> — <span class="docstring-category">Function</span></summary><section><div><pre><code class="language-julia hljs">append_invoke_context(f, invoke)</code></pre><p>Append context information to a session invoke. If <code>invoke</code> is a <code>SessionInvoke</code>, executes function <code>f</code> with the invoke&#39;s context. If <code>invoke</code> is <code>nothing</code>, does nothing.</p></div><a class="docs-sourcelink" target="_blank" href="https://github.com/ReactiveBayes/RxInfer.jl/blob/3e28923db2db834d221065d61694754c82f340a8/src/session.jl#L291-L296">source</a></section></details></article><article><details class="docstring" open="true"><summary id="RxInfer.update_session!"><a class="docstring-binding" href="#RxInfer.update_session!"><code>RxInfer.update_session!</code></a> — <span class="docstring-category">Function</span></summary><section><div><pre><code class="language-julia hljs">update_session!(session::Session, label::Symbol, invoke::SessionInvoke)</code></pre><p>Thread-safely update session statistics for a given label with a new invoke. Uses a semaphore to ensure thread safety when multiple threads try to update statistics simultaneously.</p><p><strong>Arguments</strong></p><ul><li><code>session::Session</code>: The session to update</li><li><code>label::Symbol</code>: Label for the invoke</li><li><code>invoke::SessionInvoke</code>: The invoke to add to statistics</li></ul></div><a class="docs-sourcelink" target="_blank" href="https://github.com/ReactiveBayes/RxInfer.jl/blob/3e28923db2db834d221065d61694754c82f340a8/src/session.jl#L224-L234">source</a></section></details></article><article><details class="docstring" open="true"><summary id="RxInfer.update_stats!"><a class="docstring-binding" href="#RxInfer.update_stats!"><code>RxInfer.update_stats!</code></a> — <span class="docstring-category">Function</span></summary><section><div><pre><code class="language-julia hljs">update_stats!(stats::SessionStats, invoke::SessionInvoke)</code></pre><p>Update session statistics with a new invoke.</p></div><a class="docs-sourcelink" target="_blank" href="https://github.com/ReactiveBayes/RxInfer.jl/blob/3e28923db2db834d221065d61694754c82f340a8/src/session.jl#L190-L194">source</a></section></details></article><script type="module">import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/+esm';
+mermaid.initialize({
+    startOnLoad: true,
+    theme: "neutral"
+});
+</script></article><nav class="docs-footer"><a class="docs-footer-prevpage" href="../debugging/">« Debugging</a><a class="docs-footer-nextpage" href="../telemetry/">Sharing sessions &amp; telemetry »</a><div class="flexbox-break"></div><p class="footer-message">Created in <a href="https://biaslab.github.io/">BIASlab</a>, maintained by <a href="https://github.com/ReactiveBayes">ReactiveBayes</a>, powered by <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> and the <a href="https://julialang.org/">Julia Programming Language</a>.</p></nav></div><div class="modal" id="documenter-settings"><div class="modal-background"></div><div class="modal-card"><header class="modal-card-head"><p class="modal-card-title">Settings</p><button class="delete"></button></header><section class="modal-card-body"><p><label class="label">Theme</label><div class="select"><select id="documenter-themepicker"><option value="auto">Automatic (OS)</option><option value="documenter-light">documenter-light</option><option value="documenter-dark">documenter-dark</option><option value="catppuccin-latte">catppuccin-latte</option><option value="catppuccin-frappe">catppuccin-frappe</option><option value="catppuccin-macchiato">catppuccin-macchiato</option><option value="catppuccin-mocha">catppuccin-mocha</option></select></div></p><hr/><p>This document was generated with <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> version 1.20.0 on <span class="colophon-date" title="Thursday 24 December 2026 22:12">Thursday 24 December 2026</span>. Using Julia version 1.13.5.</p></section><footer class="modal-card-foot"></footer></div></div></div></body></html>
